@@ -1,0 +1,35 @@
+# Session log (newest first)
+
+## 2026-12-02 — Intro added to the game build
+
+**Asked for by the user:** a discreet skip control, the cinematic in the game build, pushed.
+
+**Built:** `src/game/IntroScene.ts` (boot → intro → menu), `skip >>` bottom right plus ESC / Enter / Space, a tap
+anywhere on the title card, and an `intro` link on the menu to watch it again. Version 0.10.0.
+
+**Chosen without asking (Q-11, still his call):** it plays on every launch. `?nointro` turns it off for a session.
+
+**Checked:** `npm run check`, `npm run perf`, `npm run shots` pass. In headless Chrome: frames from five moments of
+the intro looked at, skip by tap and by key, running to the end, and `?bot` going straight to the menu — all work,
+no console errors. Not seen in motion, not run on a phone.
+
+**Next:** his notes on the shots; story questions Q-01…Q-04; phone check (see BACKLOG, "Needs human playtest").
+
+## 2026-11-29 — Story system set up; intro POC built
+
+**Decided by the user:** crew of four with a comp to win; PaRappa as the model; the lead is whoever you play;
+mixed wheel setups; intro is a ~30 s title sequence; H-block skates in cutscene art only for now.
+
+**Built:** `src/cine/` (engine, lettering, close-up art, intro scene, animatic player), `tools/board.ts`,
+`cine.html`, this folder. Intro is 13 shots, 31.1 s.
+
+**Checked:** storyboard sheet and single frames looked at for every shot. Not seen in motion by Claude
+(no browser in that session) — motion and timing are unreviewed.
+
+**Placeholders in the intro:** comp name CURB CROWN; who rides which setup; portrait style; block-capital
+lettering (the game's graffiti fonts are browser-only); no sound (the `sound` line on each shot is a plan).
+
+**Next, in order:**
+1. User watches the animatic and gives notes as `intro S## @ time: note`.
+2. Story room: answer Q-01…Q-04 in `BIBLE.md` (crew name, comp, setups, what they want it for).
+3. Fix the intro from his notes. Then decide how it goes into the game (`CRAFT.md`, "From animatic to game").

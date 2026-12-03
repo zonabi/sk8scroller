@@ -14,6 +14,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.**
 - `npm run sprites` — dumps every skater pose to `shots/sprites.png`. Look at it after touching `src/game/art/`.
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
+- `npm run board -- intro` — paints the storyboard sheet and shot table for a cutscene into `docs/story/boards/`. `--shot S09` gives eight frames of one shot, `--at 21.4` one full frame. The animatic player is `/cine.html?scene=intro` on the dev server.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
 - `npm run dev` — dev server. `?seed=N` fixes the level, `?bot` autoplays, `?pads` shows the touch button pads without a touch screen.
 
@@ -48,6 +49,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Menus over the game (how to play, pause, settings) | HTML sheets: `src/game/panels.ts` + `howto.ts` / `pause.ts`, styled by `.panel` in `index.html`. Only open on the menu or while paused |
 | HUD, layout | `src/game/` scenes — palette is `PAL` in `view.ts`, stay inside it |
 | Run recording / analysis | `src/core/replay.ts` (pure), `src/game/recording.ts`, collector in `vite.config.ts`, CLI in `tools/replay.ts` |
+| Story, cutscenes, storyboards | Start at `docs/story/README.md`. Scenes are data in `src/cine/scenes/`; engine, close-up art and lettering in `src/cine/` (pure TypeScript like `core/`: no Phaser, no DOM except `player.ts`). The intro plays in the game through `src/game/IntroScene.ts` (boot → intro → menu; `?nointro` skips it, `?intro` forces it, and `?bot` / `?seed` / `?replay` never show it); `cine.html` is the dev-only animatic player |
 | Sounds | `src/game/audio.ts` — add a recipe to `ONE_SHOTS`, trigger it from `event()`. Synthesised only, no audio files yet |
 | Controls | `src/game/input.ts` (must keep producing the core `Input` shape). Touch layouts are numbered (`CFG.touchLayout`): 0 = zones and swipes, 1 = button pads drawn by `src/game/pads.ts`. Add a variation as a new number; leave the others working. The player-facing description of every control is the how-to-play card, `src/game/howto.ts` — update it with any control change |
 

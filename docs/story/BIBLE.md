@@ -1,0 +1,53 @@
+# Story bible
+
+Each line is tagged. **LOCKED** = the user said so (with the date). **PROPOSED** = Claude's suggestion, safe to
+build placeholders on, never to be treated as decided. **OPEN** = needs his answer.
+
+## Premise
+
+- **LOCKED 2026-11-29** — Four skaters are a crew that rolls together. There is a skate competition they want to win.
+- **LOCKED 2026-11-29** — The emotional model is *PaRappa the Rapper*: someone working to get better so they can
+  reach a goal. Light, funny, sincere. Problems get solved by learning something and believing you can do it.
+- **LOCKED 2026-11-29** — The one with something to prove is **whoever the player picks**. The other three back them up.
+- **LOCKED 2026-11-29** — Look: the game's 16-bit Genesis style ("think Sonic"). Cutscenes use zooms, pans and dynamic angles.
+- **LOCKED 2026-11-29** — The skates are aggressive skates with an H-block between the middle wheels, and they get shown off.
+- **LOCKED 2026-11-29** — The crew rides **mixed setups**, one per skater.
+- **LOCKED 2026-11-29** — The intro is a ~30 s title sequence: fast cuts, no dialogue.
+- **LOCKED 2026-11-29** — H-block skates appear in cutscene art only for now; the approved in-game sprites stay as they are.
+
+## The crew (from `src/core/skaters.ts` — names, looks and stats are already in the game)
+
+| | In the game today | Rides (PROPOSED, Q-03) | Something to get better at (PROPOSED, Q-05) |
+|---|---|---|---|
+| **RIO** | All-rounder. Pink beanie | Flat — does a bit of everything | Good at everything, great at nothing: has to find a style of their own |
+| **DEX** | Fast, sketchy on rails. Green mohawk | Hi-lo — built for speed | Slowing down enough to lock a grind |
+| **NOVA** | Big air. Puffs | Anti-rocker — small grind wheels | Committing: lands big, bails when it counts |
+| **TANK** | Locked-in grinds. Backwards cap | Freestyle — the whole middle is grind block | Leaving the ground |
+
+Because the lead is whoever you play, each skater's "thing to get better at" is the same story told four ways.
+The stats already say what each one is bad at; the story can simply make that the point.
+
+## The goal
+
+- **PROPOSED** — The comp is called **CURB CROWN** (placeholder used in the intro). Winner takes a crown. Q-02.
+- **OPEN** — What winning means to them. PaRappa's stakes are small and human (impress someone, fix a mistake). Q-04.
+
+## Shape of the story (PROPOSED — detail in `ARC.md`)
+
+Each city in `docs/CITIES.md` is a chapter: arrive, meet a local who is the best at one thing, learn it, use it.
+That is PaRappa's teacher-per-stage structure laid over the city plan that already exists, and the city plan
+already teaches in order (basics → speed → ledges → long balance → everything under pressure).
+
+## Open questions
+
+- **Q-01** Crew name?
+- **Q-02** Comp name — keep CURB CROWN? Is it one event at the end, or a tour with a stop in each city?
+- **Q-03** Which setup does each skater ride? (He skates: his call. The pairing above is a guess from the stats.)
+- **Q-04** What do they want it *for*? (Respect, a sponsor, saving their spot, beating one rival crew, just to say they did.)
+- **Q-05** Is each skater's weakness the right "thing to get better at"?
+- **Q-06** Is there a rival crew, or is the obstacle always the skater's own skill?
+- **Q-07** A mentor per city (PaRappa-style teachers), or does the crew teach each other?
+- **Q-08** Do cutscenes have words? Wordless like the intro, caption cards, or speech bubbles?
+- **Q-09** A catchphrase — the crew's "I gotta believe"?
+- **Q-10** Portraits: the busts in the intro are placeholders. Keep this direction, or a different face style?
+- **Q-11** When does the intro play — every launch (skippable), first launch only, or after idling on the menu?

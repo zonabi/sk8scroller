@@ -2,6 +2,9 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-02 — The intro ships on the software cutscene renderer, at 30 pictures a second
+The plan in `docs/story/CRAFT.md` was to rewrite cutscenes as Phaser textures before shipping. The user asked for the intro in the build now, so `IntroScene` paints each frame with the same pure-TypeScript renderer the storyboard uses and uploads it as one 640×360 texture, every other display frame. Measured in headless Chrome: about 6 ms of JS per frame averaged over the intro, against 1.2 ms in a run — acceptable because nothing else is happening and the scene can be skipped at once. Only the first shot is built at boot (one loading step); each later shot's backdrop is built during the shot before it. The game's 3 ms budget still applies to play, and `npm run perf` does not see the intro (`?bot` goes straight to the menu). Unmeasured on a phone: if it stutters there, do the textured rewrite.
+
 ## 2026-11-21 — Courses, not one bigger level
 Multi-level rails went in as a second course (`stacks`) rather than new patterns in the street pool: the street
 course is what every recording and all the balance numbers were made on, and stacked rails change what a jump lands on.

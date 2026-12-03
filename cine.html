@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SK8SCROLLER — animatic</title>
+<style>
+  html, body { margin: 0; background: #1a1026; color: #f2ead8; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  main { max-width: 1280px; margin: 0 auto; padding: 12px; }
+  canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; cursor: pointer; }
+  #bar { width: 100%; margin: 10px 0 4px; accent-color: #ffd23f; }
+  #chips { display: flex; gap: 2px; }
+  #chips button { flex: 1 1 0; min-width: 0; padding: 4px 0; border: 0; background: #54206e; color: #f2ead8; font: inherit; font-size: 11px; cursor: pointer; overflow: hidden; }
+  #chips button.on { background: #ffd23f; color: #1a1026; }
+  #row { display: flex; gap: 12px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  #play { padding: 6px 16px; border: 0; background: #3dff8f; color: #1a1026; font: inherit; font-weight: 700; cursor: pointer; }
+  #info { color: #00d9ff; }
+  #note { white-space: pre-wrap; margin: 0; color: #f2ead8; }
+  small { color: #b8c2d8; display: block; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="screen"></canvas>
+  <input id="bar" type="range" min="0" value="0">
+  <div id="chips"></div>
+  <div id="row"><button id="play">Pause</button><span id="info"></span></div>
+  <pre id="note"></pre>
+  <small>space play/pause · ← → one frame · [ ] previous/next shot · L loop this shot · 1 2 3 speed ¼ ½ 1 · B beat click · N copy a note stamp for feedback</small>
+</main>
+<script type="module" src="/src/cine/player.ts"></script>
+</body>
+</html>

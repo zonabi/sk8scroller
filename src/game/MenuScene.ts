@@ -6,7 +6,7 @@ import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { showFullscreenButton } from './fullscreen';
 import { howToIsDue, openHowTo } from './howto';
-import { bootMark, bootSummary, loading } from './loading';
+import { bootMark, firstDraw, loading } from './loading';
 import { openSettings } from './pause';
 import { loadSave, writeSave, type Save } from './storage';
 import { SPRITE, skaterTex } from './textures';
@@ -135,19 +135,14 @@ export class MenuScene extends Phaser.Scene {
     const showTune = () => tune.setText(tuningCount() ? `tuning: ${tuningCount()} changed` : 'tuning');
     showTune();
     tune.button(() => sheet(done => openTuningPanel(() => { done(); showTune(); })));
+    // watch the opening again
+    graf(this, AW - 10, 64, 'intro', { size: 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
   }
 
   update(t: number): void {
     if (this.frames === 0) bootMark('menu');
     this.bg.scroll(t * 0.03);
     this.bg.flush();
-    // Hide the loading screen on the SECOND frame, so the first real render (GPU shader compile etc.) happens under it.
-    if (++this.frames === 2 && loading.done()) {
-      bootMark('first-draw'); uiPerf.bootMs = performance.now();
-      const line = `boot ${uiPerf.bootMs.toFixed(0)} ms — ${bootSummary()} · (lettering ${uiPerf.stampMs.toFixed(0)} ms in ${uiPerf.stamps})`;
-      console.info('[sk8] ' + line);
-      const f = new URLSearchParams(location.search).has('fps') ? document.getElementById('fps') : null;
-      if (f) f.textContent = line;
-    }
+    if (++this.frames === 2) firstDraw(uiPerf);
   }
 }

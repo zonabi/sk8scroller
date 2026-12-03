@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { sfx } from './audio';
 import { BootScene } from './BootScene';
 import { initFullscreen } from './fullscreen';
+import { IntroScene } from './IntroScene';
 import { GameScene } from './GameScene';
 import { bootMark, loading } from './loading';
 import { MenuScene } from './MenuScene';
@@ -44,7 +45,7 @@ const game = new Phaser.Game({
   maxTextures: 1,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
-  scene: [BootScene, MenuScene, GameScene],
+  scene: [BootScene, IntroScene, MenuScene, GameScene],
 });
 // handy for debugging and for agents driving the game from a browser console
 (window as unknown as { __sk8: unknown }).__sk8 = game;

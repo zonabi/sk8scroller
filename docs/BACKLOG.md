@@ -6,6 +6,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
+- **Intro cutscene (T-20, 0.10.0):** plays on every launch before the menu, 31 s, skip bottom right. Unseen by him in motion. On a phone: does it hold its 30 pictures a second, is the skip easy to hit, and should it play every launch or only the first? No sound yet.
 - Balance tuning: approved on Mac keyboard after P-01 (S2, S3). Not yet felt on a phone.
 - Tilt axis/sign in `game/input.ts` is untested on a real device.
 - Trick descriptions in TRICKS.md should be checked by someone who skates.
@@ -56,6 +57,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 - [ ] **T-07 [H] Art bible + one hero sprite.** Decide final skater size and animation list (roll, push, crouch, jump, fall, land, 4 grind stances, 3 grabs, spin, flip, bail). Produce one skater sheet in Aseprite as the reference.
 - [ ] **T-08 Sprite pipeline.** Load atlases from `public/assets/`, keep texture keys, fall back to generated placeholders when a file is missing. Animation state chosen from sim state in one function.
 - [x] **T-09 Graffiti lettering + HUD pass.** Done 2026-11-18 (`ui.ts`).
+- [x] **T-20 Intro cutscene, first cut.** Done 2026-12-02 (0.10.0): the 13-shot intro from `src/cine/scenes/intro.ts` plays between boot and menu (`game/IntroScene.ts`), with a skip control (bottom right, or ESC / Enter / Space) and an `intro` link on the menu to watch it again. Story system: `docs/story/README.md`. Follow-ups: his review notes on the shots, sound, graffiti lettering for the titles, a textured (GPU) renderer if phones can't keep up.
 - [x] **T-10 Environment sprites.** Done 2026-11-18 (`art/world.ts`). Follow-ups: more wall/obstacle variety, a foreground layer.
 - [ ] **T-10b Animation depth.** In-between frames: push cycle to 6–8 frames, take-off and landing frames, per-trick grab-in/out. (Spins already use an 8-frame turnaround, `drawSpin`.) Next candidate: give flips and Misty the same 3D treatment.
 
