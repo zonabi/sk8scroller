@@ -69,7 +69,7 @@ export const MAKES: Record<string, Make> = {
  */
 export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0, only: 'all' | 'gear' | 'boot' = 'all'): Pix {
   const p = new Pix(SKATE_W, SKATE_H), C = sk.colors, G = SKATE_GROUND, M = MAKES[sk.id] ?? MAKES.rio;
-  const boot = ramp(C.skate), wheel = ramp(C.wheel), accent = ramp(C.hair), frame = ramp(0x4a4a5c), block = ramp(0xe8dcc0), liner = ramp(mix(C.skate, 0xf5f5f5, 0.75));
+  const boot = ramp(C.skate), wheel = ramp(C.wheel), accent = ramp(C.hair), frame = ramp(0x4a4a5c), block = ramp(0x74748c), liner = ramp(mix(C.skate, 0xf5f5f5, 0.75));
   const plate = ramp(mix(C.skate, INK, 0.45));
   const WX = [38, 80, 146, 188];
   // anti-rocker: the inner grind wheels are about 70% of the outer ones (his number)
@@ -163,13 +163,13 @@ export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0, only
  */
 const VX = 300, VY = -70, VL = Math.hypot(VX, VY), DX = VX / VL, DY = VY / VL, RAIL_R = 12;
 export const railAt = (d: number): [x: number, y: number, s: number] => { const k = 1 - 1 / (1 + d); return [VX * k, VY * k, 1 / (1 + d)]; };
-export const RAIL_AX = 60, RAIL_AY = 190;
+export const RAIL_AX = 380, RAIL_AY = 190;
 /** A length of the rail between two depths, as a sprite anchored on the lock point. `posts` adds its legs; `cap` its cut end. */
 export function railSeg(d0: number, d1: number, opts: { posts?: boolean; cap?: boolean } = {}): Pix {
   return once(`rail|${d0}|${d1}|${opts.posts}|${opts.cap}`, () => {
-    const p = new Pix(440, 340), r = ramp(0xb8c2d8), post = ramp(0x8a94ae), DROP = 150;
+    const p = new Pix(780, 470), r = ramp(0xb8c2d8), post = ramp(0x8a94ae), DROP = 150;
     const at = (d: number): [number, number, number] => { const [x, y, s] = railAt(d); return [RAIL_AX + x, RAIL_AY + y, s]; };
-    if (opts.posts) part2(p, q => { for (const d of [6.5, 4.2, 2.6, 1.6, 0.9, 0.3]) if (d >= d0 && d <= d1) { const [x, y, s] = at(d); q.capsule(x, y, x, y + DROP * s, 3.6 * s + 0.5, 3.6 * s + 0.5, post); q.rect(x - 8 * s, y + DROP * s, 16 * s + 1, 3 * s + 1, post[0]); } });
+    if (opts.posts) part2(p, q => { for (const d of [6.5, 4.2, 2.6, 1.6, 0.9, 0.3, -0.22]) if (d >= d0 && d <= d1) { const [x, y, s] = at(d); q.capsule(x, y, x, y + DROP * s, 3.6 * s + 0.5, 3.6 * s + 0.5, post); q.rect(x - 8 * s, y + DROP * s, 16 * s + 1, 3 * s + 1, post[0]); } });
     part2(p, q => { const N = 60; for (let i = 0; i < N; i++) { const [x0, y0, s0] = at(d0 + ((d1 - d0) * i) / N), [x1, y1, s1] = at(d0 + ((d1 - d0) * (i + 1)) / N); q.capsule(x0, y0, x1, y1, RAIL_R * s0, RAIL_R * s1, r); } });
     if (opts.cap) part2(p, q => { const [x, y, s] = at(d0); q.disc(x, y, RAIL_R * s * 0.8, RAIL_R * s, [r[0], r[1], r[2]]); q.disc(x, y, RAIL_R * s * 0.42, RAIL_R * s * 0.55, [mix(r[0], INK, 0.5), mix(r[0], INK, 0.35), r[0]]); });
     return p;
@@ -184,7 +184,7 @@ export function railSeg(d0: number, d1: number, opts: { posts?: boolean; cap?: b
  *     get a far side and a toe face. The boot is wide, the frame narrow and centred under it.
  * `pt(x, y)` maps a point of the side view (e.g. SKATE_AT) onto the result; `lock` is where the rail's centre goes.
  */
-const Q_MX = 12, Q_MY = 44, Q_SX = 0.9, Q_DROP = 0.075, Q_BOOT = 30, Q_GEAR = 12, Q_INSET = 9;
+const Q_MX = 12, Q_MY = 44, Q_SX = 0.9, Q_DROP = 0.075, Q_BOOT = 20, Q_GEAR = 9, Q_INSET = 6;
 export const SKATE3_W = 290, SKATE3_H = 262;
 const q3 = (x: number, y: number, off = 0): [number, number] => {
   const s = 0.93 + (0.14 * x) / SKATE_W;
@@ -215,21 +215,35 @@ export function skate3q(sk: SkaterDef, setup: Setup, far = false): Pix {
       for (let k = depth - 1; k >= 1; k--) lay(src, near + k, 0.2 + (0.12 * k) / depth, side);
       lay(src, near, 0);
     };
+    // dark lines along the edges that run back through the skate, so the far side reads as a shape, not a slab
+    const edges = (pts: number[][], near: number, depth: number): void => {
+      for (const [x, y] of pts) { const a = q3(x, y, near), b = q3(x, y, near + depth); out.line(a[0], a[1], b[0], b[1], INK); }
+    };
     sweep(bigSkate(sk, setup, 1, 0, 'gear'), Q_INSET, Q_GEAR, mix(0x4a4a5c, INK, 0.35));
+    edges([[212, 128], [207, 146], [198, 153]], Q_INSET, Q_GEAR);
     sweep(bigSkate(sk, setup, 1, 0, 'boot'), 0, Q_BOOT, mix(sk.colors.skate, INK, 0.38));
+    edges([[217, 108], [206, 98], [228, 123], [223, 130], [172, 92], [122, 85], [92, 22], [72, 11], [13, 18], [86, 43]], 0, Q_BOOT);
+    lay(bigSkate(sk, setup, 1, 0, 'boot'), 0, 0);                                      // the near face again, over the ends of those lines
+    out.outline(INK);
     if (far) out.each((_x, _y, c) => (c === -1 ? -1 : mix(c, 0x26134c, 0.28)));
     return out;
   });
 }
-/** A baggy trouser leg dropping into the skate's cuff, as tall as the screen so it always runs out of frame. Anchor: bottom centre of the hem. */
-export const LEG_AX = 70, LEG_AY = 292;
-export function leg(sk: SkaterDef, far = false): Pix {
-  return once(`leg|${sk.id}|${far}`, () => {
-    const p = new Pix(190, 300), r = ramp(sk.colors.pants);
+/**
+ * A baggy trouser leg dropping into the skate's cuff, tall enough to always run out of frame. The skater is crouched
+ * on the grind (his note): knees pushed apart, so each calf bows — `bend` < 0 leans the leg to the left as it goes
+ * up (the near leg), > 0 to the right (the far leg). Anchor: bottom centre of the hem.
+ */
+export const LEG_AX = 150, LEG_AY = 292;
+export function leg(sk: SkaterDef, bend: number, far = false): Pix {
+  return once(`leg|${sk.id}|${bend}|${far}`, () => {
+    const p = new Pix(300, 300), r = ramp(sk.colors.pants);
+    // centre line: leaves the boot nearly upright, then bows over toward the knee
+    const at = (t: number): [number, number, number] => [LEG_AX + 4 + bend * (t * t * 0.75 + t * 0.25), LEG_AY - 22 - t * 290, 40 + t * 12];
     part2(p, q => {
-      q.capsule(LEG_AX + 4, LEG_AY - 22, LEG_AX + 52, -20, 40, 50, r);
+      for (let i = 0; i < 24; i++) { const a = at(i / 24), b = at((i + 1) / 24); q.capsule(a[0], a[1], b[0], b[1], a[2], b[2], r); }
       q.disc(LEG_AX + 4, LEG_AY - 14, 44, 15, [r[0], r[1], r[1]]);                       // the hem bunching over the boot
-      for (let i = 0; i < 4; i++) q.line(LEG_AX - 24 + i * 16, LEG_AY - 40 - i * 5, LEG_AX - 10 + i * 16, LEG_AY - 70 - i * 9, r[0]);   // folds
+      for (let i = 0; i < 5; i++) { const a = at(0.12 + i * 0.1), b = at(0.2 + i * 0.1), k = (i % 2 ? 1 : -1) * 16; q.line(a[0] + k, a[1], b[0] + k * 0.3 - Math.sign(bend) * 10, b[1], r[0]); }   // folds on the inside of the bend
     });
     if (far) p.each((_x, _y, c) => (c === -1 ? -1 : mix(c, 0x26134c, 0.28)));
     return p;

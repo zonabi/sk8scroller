@@ -60,3 +60,15 @@ Checked as stills only. He should watch S08 looped for the rail, and S10 for the
 6. Brand names for the four makes: "unnamed for now. Will likely make up some brands later." → nothing shown; Q-12 parked.
 
 Known weak spots to judge: the swept "far side" of the boot is a flat tone; the rail stub is drawn in front of the H-block rather than visibly inside its groove. Checked as stills only — loop S08 for the slide.
+
+
+### 2026-12-03 — revision 3 (on branch `intro-review`, awaiting approval — not in the game)
+
+7. "The '3d' depth of the skate looks a bit off… adding some dark lines and reducing the depth slightly could fix it. It looks boxy." → boot depth 30 → 20, frame 12 → 9; ink lines along the edges that run back through the skate, and an ink outline round the whole shape (`skate3q()`).
+8. "Make the H-block a slightly different gray to match the frame better." → bone colour replaced by a lighter grey of the frame's family, on every big skate (S02–S03 and S08).
+9. "Two new pill-shapes on S08… they slide with the skate… can we just remove them completely?" → they were short lengths of rail drawn in front of each skate so the rail would pass in front of its far wheels. Removed.
+10. "Make the rail continue towards the camera and go off-screen. Don't wanna see the end." → the rail is one sprite running from the distance past the camera, drawn behind the skates and again (clipped) in front of each one on the camera side of its H-block. No cut end. Engine: `Sprite.clipX`.
+11. "Shorten S08 a tad, cut out the section that shows the skate parts, and cut to the next scene as soon as the camera starts zooming back out." → S08 is 2.4 s (was 3.8 s); the callouts are gone. The camera hits tight on the lock, eases back to both boots while tracking the slide, and the shot cuts on that move. Intro is now 29.9 s.
+12. "The legs and skate look too rigid and straight… crouched… the leg closer to the camera would be bending outward to the left a bit, and the opposite for the back leg… the skates would also slightly tilt." → legs are bowed (`leg(sk, bend)`): near one leans left going up, far one right. Near skate rolled −7°, far +5°, with a small wobble while grinding. Engine: `Sprite.rot`.
+
+Judgement call to check: to show the legs at all, the camera now eases back during the grind (to about 1.2×) rather than staying tight until the cut. Checked as stills only.

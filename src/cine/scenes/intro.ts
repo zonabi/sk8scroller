@@ -11,7 +11,7 @@
 import { SKATERS, type SkaterDef } from '../../core/skaters';
 import { INK, Pix, mix } from '../../game/art/pixel';
 import { GY, OX, POSES, drawSkater, type PoseName } from '../../game/art/skater';
-import { GROUND, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, callout, city, flyer, portrait, leg, rail, railAt, railSeg, skate3At, skate3q, speedCard, LEG_AX, LEG_AY, RAIL_AX, RAIL_AY, SKATE3_LOCK, SKATE3_MID } from '../art';
+import { GROUND, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, city, flyer, portrait, leg, rail, railAt, railSeg, skate3At, skate3q, speedCard, LEG_AX, LEG_AY, RAIL_AX, RAIL_AY, SKATE3_LOCK, SKATE3_MID } from '../art';
 import { SH, SW, camAt, lerp, once, ramp01, type Cam, type CamKey, type Ctx, type Scene, type Shot, type Sprite } from '../engine';
 import { label, tag } from '../font';
 
@@ -108,40 +108,38 @@ function card(id: string, n: number): Shot {
 
 // ---- S08: the skate -----------------------------------------------------------------------------------------------
 const s08: Shot = (() => {
-  const sk = NOVA, col = 0x7b2ff7, S = 1.25, OX8 = 246, OY8 = 288, LOCK = 0.16, D0 = 0.5, STANCE = 0.5;
-  /** How far up the rail the near skate is: it lands at D0 and slides toward us to 0. */
-  const depth = (t: number): number => (t < LOCK ? D0 : lerp(D0, 0, ramp01(t, LOCK, 0.62, 'out')));
+  const sk = NOVA, col = 0x7b2ff7, S = 1.25, OX8 = 246, OY8 = 288, LOCK = 0.25, D0 = 0.55, STANCE = 0.5;
+  /** How far up the rail the near skate is: it lands at D0 and is still sliding toward us when we cut away. */
+  const depth = (t: number): number => (t < LOCK ? D0 : lerp(D0, 0, ramp01(t, LOCK, 1.12, 'out')));
   /** Screen position and size of whatever is locked on the rail at depth d. */
   const on = (d: number): [number, number, number] => { const [x, y, s] = railAt(d); return [OX8 + x * S, OY8 + y * S, S * s]; };
-  /** A point of the side-view skate, for the skate locked at depth d. */
-  const pt = (d: number, x: number, y: number, off = 0): [number, number] => { const [px, py, sc] = on(d), q = skate3At(x, y, off); return [px + (q[0] - SKATE3_LOCK[0]) * sc, py + (q[1] - SKATE3_LOCK[1]) * sc]; };
-  const co = [callout('H-BLOCK', -70, 44, 0xffd23f), callout('SOUL PLATE', 60, -70, 0x3dff8f), callout('CUFF', -70, -24, 0x00d9ff), callout('GRIND WHEELS', 70, 34, 0xff3d6e)];
-  const REL: CamKey[] = [[0, { x: 0, y: -34, z: 2.4, r: -8 }], [LOCK, { x: 0, y: -8, z: 2.8, r: -5 }, 'in'], [0.4, { x: 10, y: -14, z: 2.2, r: -3 }, 'out'], [1, { x: 10, y: -14, z: 2.2, r: -3 }]];
+  // tracks the near foot; starts to pull back near the end, and we cut on that move
+  // hits tight on the lock, then eases back just far enough to see both boots and the bend of the legs; we cut on that move
+  const REL: CamKey[] = [[0, { x: 0, y: -34, z: 2.3, r: -8 }], [LOCK, { x: 0, y: -10, z: 2.7, r: -5 }, 'in'], [0.6, { x: 34, y: -98, z: 1.3, r: -3 }, 'io'], [1, { x: 50, y: -112, z: 1.15, r: -1 }, 'lin']];
+  const railPix = (): Pix => railSeg(-0.5, 14, { posts: true });
   return {
-    id: 'S08', type: 'ECU > CU', move: 'three-quarter view down the rail; tracks the slide toward camera; pull-out', dur: 3.8, in: 'wipe',
-    note: 'The hero prop. Two feet drop onto a rail and LOCK on their H-blocks, then grind down it toward us. Pull out to name the parts.',
-    sound: 'Metal CLANK on the lock, grind hiss rising as it comes toward us, cut to silence on the callouts.',
-    cam: (c: Ctx): Cam => {
-      const k = camAt(REL, c.t), [px, py] = on(depth(c.t)), w = ramp01(c.t, 0.42, 0.66, 'io');
-      return { x: lerp(px + k.x, 330, w), y: lerp(py + k.y, 178, w), z: lerp(k.z, 1, w), r: lerp(k.r ?? 0, 0, w) };
-    },
-    shake: c => (c.t > LOCK ? 7 * (1 - ramp01(c.t, LOCK, LOCK + 0.14)) : 0) + (c.t > LOCK && c.t < 0.62 ? 0.8 : 0),
+    id: 'S08', type: 'ECU > MCU', move: 'three-quarter view down the rail; tight on the lock, eases back to both boots while tracking the slide; cut', dur: 2.4, in: 'wipe',
+    note: 'The hero prop. Two feet drop onto a rail and LOCK on their H-blocks, knees out, then grind down it toward us.',
+    sound: 'Metal CLANK on the lock, grind hiss rising as it comes toward us.',
+    cam: (c: Ctx): Cam => { const k = camAt(REL, c.t), [px, py] = on(depth(c.t)); return { ...k, x: px + k.x, y: py + k.y }; },
+    shake: c => (c.t > LOCK ? 7 * (1 - ramp01(c.t, LOCK, LOCK + 0.2)) : 0) + (c.t > LOCK ? 0.8 : 0),
     layers: () => [{ pix: speedCard(SW, SH + 240, mix(col, INK, 0.72), mix(col, INK, 0.84), 9), par: 1, loop: true, y: -120 }],
     sprites: c => {
-      const d = depth(c.t), drop = (1 - ramp01(c.t, 0, LOCK, 'in')) * -150, sliding = c.t > LOCK && c.t < 0.62;
-      const out: Sprite[] = [{ pix: railSeg(-0.07, 14, { posts: true }), x: OX8, y: OY8, ax: RAIL_AX, ay: RAIL_AY, scale: S }];
-      // far foot first (further up the rail, smaller and dimmer), then the near one
+      const d = depth(c.t), drop = (1 - ramp01(c.t, 0, LOCK, 'in')) * -150, sliding = c.t > LOCK;
+      const rail = (clipX?: [number, number]): Sprite => ({ pix: railPix(), x: OX8, y: OY8, ax: RAIL_AX, ay: RAIL_AY, scale: S, clipX });
+      // The rail is one sprite drawn three times: all of it behind everything, then the part nearer than each
+      // skate over that skate — so it runs from the distance, through both grooves, and on past the camera.
+      const out: Sprite[] = [rail()];
       for (const far of [true, false]) {
-        const dd = d + (far ? STANCE : 0), [px, py, sc] = on(dd), cuff = pt(dd, 46, 18, SKATE3_MID);
-        out.push({ pix: skate3q(sk, RIDES[sk.id], far), x: px, y: py + drop, ax: SKATE3_LOCK[0], ay: SKATE3_LOCK[1], scale: sc });
-        out.push({ pix: leg(sk, far), x: cuff[0], y: cuff[1] + drop, ax: LEG_AX, ay: LEG_AY, scale: sc });
-        // the length of rail just in front of this skate passes in front of its far wheels
-        out.push({ pix: railSeg(-0.07, 0.03), x: px, y: py, ax: RAIL_AX, ay: RAIL_AY, scale: sc });
+        const dd = d + (far ? STANCE : 0), [px, py, sc] = on(dd);
+        // crouched: knees apart, so the near skate rolls one way and the far one the other, with a little grind wobble
+        const rot = (far ? 5 : -7) + (sliding ? Math.sin(c.time * 23 + (far ? 2 : 0)) * 1.2 : 0), ra = (rot * Math.PI) / 180;
+        const q = skate3At(46, 18, SKATE3_MID), lx = (q[0] - SKATE3_LOCK[0]) * sc, ly = (q[1] - SKATE3_LOCK[1]) * sc;
+        out.push({ pix: skate3q(sk, RIDES[sk.id], far), x: px, y: py + drop, ax: SKATE3_LOCK[0], ay: SKATE3_LOCK[1], scale: sc, rot });
+        out.push({ pix: leg(sk, far ? 95 : -95, far), x: px + lx * Math.cos(ra) - ly * Math.sin(ra), y: py + drop + lx * Math.sin(ra) + ly * Math.cos(ra), ax: LEG_AX, ay: LEG_AY, scale: sc, rot: rot * 0.6 });
+        out.push(rail([-1e6, px]));
         if (sliding) { sparks(out, px + 10 * sc, py - 2, c.time + (far ? 0.3 : 0), far ? 8 : 14, far ? 2 : 3, -70 * sc); sparks(out, px + 6 * sc, py + 4, c.time + 0.5, 6, 2, -40 * sc); }
       }
-      out.push({ pix: railSeg(-0.07, -0.069, { cap: true }), x: OX8, y: OY8, ax: RAIL_AX, ay: RAIL_AY, scale: S });   // the rail's cut end
-      const pts = [pt(0, 113, 150, 13), pt(0, 206, 123), pt(0, 30, 66), pt(0, 146, 164, 13)];
-      co.forEach((k, i) => { if (c.t > 0.66 + i * 0.07) out.push({ pix: k.pix, x: pts[i][0], y: pts[i][1], ax: k.ax, ay: k.ay }); });
       return out;
     },
   };

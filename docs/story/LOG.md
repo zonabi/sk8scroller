@@ -12,7 +12,9 @@ angled rail in S08, the new names on the flyer, title and freeze-frame. `main` a
 
 **Revision 2 (same day, same branch):** rev 1 not approved yet — he asked for S08's skate to turn toward the camera too, slide down the rail, and show both legs with the second foot further away. Built as `skate3q()`, `leg()`, `railSeg()` in `src/cine/art.ts`. Brand names: unnamed for now.
 
-**Next:** his verdict on revision 2. If approved: merge `intro-review` into `main`, run check / perf / shots, push.
+**Revision 3 (same day, same branch):** his notes on rev 2 — less boxy depth with dark edge lines, grey H-block, remove the rail stubs ("pill shapes"), rail runs past the camera, S08 shortened to 2.4 s without the parts callouts, bowed legs and tilted skates for a crouched grind. See the scene doc on the branch.
+
+**Next:** his verdict on revision 3 (was: revision 2). If approved: merge `intro-review` into `main`, run check / perf / shots, push.
 
 ## 2026-12-02 — Intro added to the game build
 

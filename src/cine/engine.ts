@@ -50,6 +50,10 @@ export interface Sprite {
   space?: 'world' | 'screen';
   /** Solid colour override (silhouettes, shadows). */
   tint?: number;
+  /** Turn the sprite about its anchor, degrees clockwise. */
+  rot?: number;
+  /** Only draw where world x is inside [min, max]: lets one long sprite pass behind one thing and in front of another. */
+  clipX?: [number, number];
 }
 export interface Ctx { t: number; s: number; dur: number; time: number }
 
@@ -135,10 +139,13 @@ function drawSprite(out: Pix, S: Sprite, cam: Cam): void {
   const sc = S.scale ?? 1, ax = S.ax ?? S.pix.w / 2, ay = S.ay ?? S.pix.h / 2, w = S.pix.w, h = S.pix.h, src = S.pix.d, dst = out.d;
   const screen = S.space === 'screen', z = screen ? 1 : cam.z, a = screen ? 0 : ((cam.r ?? 0) * Math.PI) / 180;
   const co = Math.cos(a), si = Math.sin(a), ccx = screen ? SW / 2 : cam.x, ccy = screen ? SH / 2 : cam.y;
+  const ra = ((S.rot ?? 0) * Math.PI) / 180, rc = Math.cos(ra), rs = Math.sin(ra);
+  const c0 = S.clipX ? S.clipX[0] : -Infinity, c1 = S.clipX ? S.clipX[1] : Infinity;
   // screen bounds of the sprite's four corners
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let k = 0; k < 4; k++) {
-    const wx = S.x + ((k & 1 ? w : 0) - ax) * sc - ccx, wy = S.y + ((k & 2 ? h : 0) - ay) * sc - ccy;
+    const lx = ((k & 1 ? w : 0) - ax) * sc, ly = ((k & 2 ? h : 0) - ay) * sc;
+    const wx = S.x + lx * rc - ly * rs - ccx, wy = S.y + lx * rs + ly * rc - ccy;
     const px = (wx * co + wy * si) * z + SW / 2, py = (-wx * si + wy * co) * z + SH / 2;
     if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
   }
@@ -146,8 +153,10 @@ function drawSprite(out: Pix, S: Sprite, cam: Cam): void {
   for (let sy = ya; sy <= yb; sy++) for (let sx = xa; sx <= xb; sx++) {
     const dx = (sx + 0.5 - SW / 2) / z, dy = (sy + 0.5 - SH / 2) / z;
     const wx = ccx + dx * co - dy * si, wy = ccy + dx * si + dy * co;
-    let u = Math.floor((wx - S.x) / sc + ax);
-    const v = Math.floor((wy - S.y) / sc + ay);
+    if (wx < c0 || wx > c1) continue;
+    const ox = wx - S.x, oy = wy - S.y;
+    let u = Math.floor((ox * rc + oy * rs) / sc + ax);
+    const v = Math.floor((-ox * rs + oy * rc) / sc + ay);
     if (u < 0 || u >= w || v < 0 || v >= h) continue;
     if (S.flip) u = w - 1 - u;
     const c = src[v * w + u];
