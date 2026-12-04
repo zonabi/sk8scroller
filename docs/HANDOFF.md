@@ -70,7 +70,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## Known gaps
 
-- Phone: fps readout, tilt axis, audio unlock, full-screen on Android/iPad — still unreported. Touch pads unfelt.
+- Phone: fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
 - Touches in the black bars beside the game on a wide phone do nothing (Phaser only hears the canvas); the pads sit inside the picture.
 - Flips still rotate the side-view sprite (spins have a proper 8-frame turnaround).
 - Trick descriptions in `TRICKS.md` not yet checked by the user.

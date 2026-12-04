@@ -145,3 +145,13 @@ SK8 SCROLLER
    game has never had.
 6. Any cities to swap? Tokyo, London, Paris, São Paulo and Los Angeles are the obvious others.
 7. Does anything in the concept screens look wrong for the city, especially Austin?
+
+## 9. His answers, 2026-12-03
+
+- **Q1: a stage is finite, with a finish line** (option B).
+- **Stage length:** a minute or longer. He expects tweaks are needed to get there. The current street course ("the demo stage") is medium difficulty; the first stages of the new buildouts start easier.
+- **Pickups:** a few items to collect along the way, floating and clearly not obstacles. His first idea: power-ups that last the stage (more speed, or a stat raised). Not settled.
+- **Stars:** he asked what was meant; not yet agreed.
+- **Several tracks to ride:** early cities have 1–2, maybe 3 levels of rails and ledges; later ones 4–5. Lots of vertical action, and "lines" (routes that link several rails, objects and tricks) that connect if you can jump across, or by going up a ramp or slope to jump higher.
+- Questions 2–7 are still open.
+- **Bails on a finite stage (2026-12-04):** lives everywhere, with a checkpoint or two per stage. His reason: it lets stages grow toward 3–5 minutes long.

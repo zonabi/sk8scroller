@@ -89,7 +89,7 @@ How to chase a performance problem (learned the hard way):
 3. **Fix the biggest number, then re-measure.** Record before/after in DECISIONS.md.
 4. If a step can't be made fast, hide it behind the loading screen (`textureSteps`) — never let it land mid-run.
 
-Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms per frame; boot 551 ms. Phone numbers: not yet measured.
+Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms per frame; boot 551 ms. iPhone (Safari, zoom Z3, testers' build 0.10.1, 2026-12-04): 60 fps / 16.7 ms per frame during STREET and STACKS runs; boot 810 ms (code 479 · fonts 114 · first-draw 66 · wall 36). Same phone on the dev server over Wi-Fi boots in 2695 ms (code 1516, first-draw 441) — dev-server boot numbers are not representative. A repeat load booted in 569 ms.
 
 ## Committing and pushing — the route that works
 

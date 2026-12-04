@@ -114,3 +114,10 @@ Each step ships on its own, behind a switch, with a playtest — the way the rai
 3. Should slopes change speed a lot (a mechanic) or a little (flavour)?
 4. Is a moving camera acceptable, or should levels stay within one screen height?
 5. Start with slopes as a test course now, or wait until the cities decisions are made?
+
+## 8. His notes, 2026-12-03
+
+- **Stairs mockup looks wrong:** the way the road and sidewalk step down looks unnatural. The slopes mockups (diagonal lines) look right. Redraw the stairs concept before building piece 2.
+- He wants ramps or slopes that send you higher into a jump, to reach upper lines (see `CITIES.md` §9). With 4–5 levels of rails this needs the moving camera (question 4), which he has not answered directly.
+- **Moving camera: yes** (2026-12-04, answers question 4). He suggests parallax on the background as the camera moves ("this can look cool").
+- **Stairs concept redrawn 2026-12-04:** the steps are the sidewalk's (eight small steps with a concrete front); the road beside them slopes, as in the slopes mockup. `terrain()` in `tools/cities.ts` takes a separate `roadGy` for this. Awaiting his verdict.
