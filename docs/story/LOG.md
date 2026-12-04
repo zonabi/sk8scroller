@@ -10,7 +10,9 @@ S08's rail should be seen from a slight angle, running away from the camera, not
 **Built for review, NOT in the game:** branch `intro-review` — the four makes of skate, bigger grind wheels, the
 angled rail in S08, the new names on the flyer, title and freeze-frame. `main` and the testers' build still show the first cut.
 
-**Next:** his verdict on the review branch. If approved: merge `intro-review` into `main`, run check / perf / shots, push.
+**Revision 2 (same day, same branch):** rev 1 not approved yet — he asked for S08's skate to turn toward the camera too, slide down the rail, and show both legs with the second foot further away. Built as `skate3q()`, `leg()`, `railSeg()` in `src/cine/art.ts`. Brand names: unnamed for now.
+
+**Next:** his verdict on revision 2. If approved: merge `intro-review` into `main`, run check / perf / shots, push.
 
 ## 2026-12-02 — Intro added to the game build
 

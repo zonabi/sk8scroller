@@ -51,3 +51,12 @@ In 30 seconds, with no words: there is a comp → these four are a crew → thei
    → Flyer and title line say GLOBAL GRIND (globe in place of the crown); SK8ATX slams in under the freeze-frame in S10.
 
 Checked as stills only. He should watch S08 looped for the rail, and S10 for the name landing.
+
+
+### 2026-12-03 — revision 2 (on branch `intro-review`, awaiting approval — not in the game)
+
+5. "Skate needs to also turn slightly to look right. Have it slide down the rail a bit too (add legs, and maybe the other leg foot further away from camera)."
+   → S08 is now a three-quarter view. `skate3q()` turns the side-view skate toward the camera (toe nearer: bigger and lower) and gives the boot, frame and wheels thickness by sweeping each part back along the rail's direction. Two feet with trouser legs land on the rail, the second one further up it, smaller and dimmer. They lock at 0.6 s and grind toward the camera until 2.4 s; the camera tracks the near foot, then pulls out for the callouts. S08 grew from 3.6 s to 3.8 s (later timecodes shift by 0.2 s).
+6. Brand names for the four makes: "unnamed for now. Will likely make up some brands later." → nothing shown; Q-12 parked.
+
+Known weak spots to judge: the swept "far side" of the boot is a flat tone; the rail stub is drawn in front of the H-block rather than visibly inside its groove. Checked as stills only — loop S08 for the slide.
