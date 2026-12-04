@@ -166,8 +166,9 @@ export class Sim {
   /** Stages: out of lives. Back to the last checkpoint (or the start) with every life, and the score banked when it was passed. */
   private respawn(ev: SimEvent[]): void {
     const s = this.s, st = this.stage!;
-    s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] : 0;
-    s.y = 0; s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed;
+    // T-23a: a little before the checkpoint and almost standing, so you see where you are and roll through it again
+    s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] - CFG.respawnBack : 0;
+    s.y = 0; s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed * CFG.respawnSpeed; s.pushCd = 0;
     s.lives = CFG.lives; s.score = s.checkpointScore; s.invuln = CFG.invulnTime; s.continues++;
     ev.push({ type: 'respawn', index: s.checkpoint });
   }

@@ -558,7 +558,7 @@ describe('stages (T-23)', () => {
   it('keeps the street clear around checkpoints and before the finish line', () => {
     const sim = stage(), st = STAGES[0];
     for (const f of sim.level.features) {
-      for (const c of st.checkpoints) expect(f.x + f.w < c - 50 || f.x > c + 100).toBe(true);
+      for (const c of st.checkpoints) expect(f.x + f.w < c - 250 || f.x > c + 100).toBe(true);
       expect(f.x + f.w).toBeLessThan(st.length - 300);
     }
   });
@@ -597,7 +597,23 @@ describe('stages (T-23)', () => {
     expect(seen.filter(t => t === 'respawn').length).toBeGreaterThan(0);
     expect(sim.s.checkpoint).toBe(0);
     expect(sim.s.score).toBe(500);                 // …is lost when you are sent back
-    expect(sim.s.x).toBeGreaterThanOrEqual(st.checkpoints[0]);
+  });
+  it('T-23a: being sent back starts you nearly standing, a little before the checkpoint, and you roll through it without a second reward', () => {
+    const sim = stage(), st = STAGES[0];
+    sim.level.features.length = 0;
+    sim.s.x = st.checkpoints[0] - 5; run(sim, 5);
+    sim.s.lives = 1; sim.level.add('barrier', sim.s.x + 60, 12, 22);
+    let ev: string[] = [];
+    for (let i = 0; i < 600 && !ev.includes('respawn'); i++) ev = types(sim, 1, NO_INPUT);
+    expect(sim.s.x).toBeCloseTo(st.checkpoints[0] - CFG.respawnBack, 0);
+    expect(sim.s.speed).toBeLessThan(CFG.baseSpeed * 0.2);
+    expect(sim.s.lives).toBe(CFG.lives);
+    sim.level.features.length = 0;
+    const after = types(sim, 240);                 // four seconds on: up to speed and past the flag again
+    expect(sim.s.x).toBeGreaterThan(st.checkpoints[0]);
+    expect(sim.s.speed).toBeGreaterThan(CFG.baseSpeed * 0.9);
+    expect(after).not.toContain('checkpoint');
+    expect(sim.s.lives).toBe(CFG.lives);
   });
   it('lives never go above the starting number at a checkpoint', () => {
     const sim = stage();
