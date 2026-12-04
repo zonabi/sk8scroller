@@ -16,7 +16,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
 - `npm run board -- intro` — paints the storyboard sheet and shot table for a cutscene into `docs/story/boards/`. `--shot S09` gives eight frames of one shot, `--at 21.4` one full frame. The animatic player is `/cine.html?scene=intro` on the dev server.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
-- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`) picks the course, `?bot` autoplays, `?pads` shows the touch button pads without a touch screen.
+- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`) picks the course, `?bot` autoplays, `?pads` shows the touch button pads without a touch screen.
 
 ## Architecture — the one rule
 
@@ -42,6 +42,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Add a skater | `src/core/skaters.ts` |
 | Tutorial lessons | `src/core/tutorial.ts` (what each lesson lays out and what passes it) + `src/game/tutorialText.ts` (the prompt for pads / keys / zones) |
 | Stages (finish line, checkpoints, stars) | `src/core/stage.ts` — a stage is data (`STAGES`); the rules are in `core/sim.ts` (`step` → `checkpoint` / `respawn` / `finish`), the layout in `Level.layOutStage`, the flags, gate and crew pals in `GameScene.buildStage`. `npm run sim` checks the bot finishes every stage without a restart |
+| Slopes (ground that climbs and drops) | `Level.terrain` / `baseY` / `slopeAt` and `Feature.base` in `src/core/level.ts`; the speed and jump terms in `core/sim.ts` (`slopeSpeed`, `slopeJump`); the sheared street art in `art/world.ts` (`streetSlope`) drawn by `GameScene.drawTerrain`. The world layer draws hidden objects too — park spares off screen |
 | Add a level pattern | `PATTERNS` (street course) or `STACK_PATTERNS` (stacks course) in `src/core/level.ts`. `npm run sim` bot-checks both courses |
 | New mechanic | `src/core/sim.ts` + a test in `tests/` + bot support in `src/core/bot.ts` if the bot must handle it |
 | Skater look / poses | `src/game/art/skater.ts` — poses are data (hip, feet, hands; IK does the rest) |

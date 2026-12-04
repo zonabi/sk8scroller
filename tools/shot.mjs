@@ -35,6 +35,16 @@ await page.goto('http://localhost:4179/?bot&seed=7&course=stacks');
 await wait(1200);
 await page.keyboard.press('Space');
 for (const [name, ms] of [['stacks-1', 5200], ['stacks-2', 3300], ['stacks-3', 4100]]) { await wait(ms); await page.screenshot({ path: `${out}/${name}.png` }); }
+// T-24: the slopes test course — a climb, the raised stretch, a drop
+await page.goto('http://localhost:4179/?bot&seed=7&course=slopes');
+await wait(1200);
+await page.keyboard.press('Space');
+const slopeAt = () => page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return g.sim ? [g.sim.s.x, g.sim.level.slopeAt(g.sim.s.x), g.sim.level.baseY(g.sim.s.x)] : [0, 0, 0]; });
+for (const [name, want] of [['slopes-up', s => s[1] > 0], ['slopes-high', s => s[1] === 0 && s[2] > 0], ['slopes-down', s => s[1] < 0]]) {
+  for (let i = 0; i < 1500 && !want(await slopeAt()); i++) await wait(30);
+  await wait(name === 'slopes-high' ? 900 : 350);
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
 // T-23: a finite stage — the start, a checkpoint with its crew pal, the finish gate, the results
 await page.goto('http://localhost:4179/?bot&seed=7&course=stage');
 await wait(1200);

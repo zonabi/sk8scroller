@@ -11,28 +11,41 @@ export interface Feature {
   h2?: number;
   /** Rails only, looks only: what the grindable edge belongs to. It skates exactly like a rail. */
   skin?: RailSkin;
+  /** T-24: height of the ground this stands on, when that is not street level. `h` and `h2` are measured from it. */
+  base?: number;
 }
+/** T-24: a stretch where the ground itself climbs or drops, from height y0 to y1. Between slopes the ground is flat at the last y1. */
+export interface Slope { x: number; w: number; y0: number; y1: number }
+/**
+ * Every slope is one size for now, and starts on a multiple of its own length: the art is one street tile sheared
+ * (192 world px = 256 art px), so the paving and the lane markings line up at both ends.
+ */
+export const SLOPE_RUN = 192, SLOPE_RISE = 30;
 export type RailSkin = 'fence' | 'awning';
 
 export const isGrindable = (f: Feature): boolean => f.kind === 'rail' || f.kind === 'ledge';
 export const isObstacle = (f: Feature): boolean => f.kind === 'cone' || f.kind === 'barrier';
 /** Height of a grindable surface at world x. */
 export function railY(f: Feature, x: number): number {
-  if (f.h2 === undefined) return f.h;
+  const base = f.base ?? 0;
+  if (f.h2 === undefined) return base + f.h;
   const t = Math.min(1, Math.max(0, (x - f.x) / f.w));
-  return f.h + (f.h2 - f.h) * t;
+  return base + f.h + (f.h2 - f.h) * t;
 }
+/** Height of the top of an obstacle, ledge or kicker lip above street level. */
+export const topY = (f: Feature): number => (f.base ?? 0) + f.h;
 
 /**
  * Which course a level is. 'street' and 'stacks' are endless generated runs with different pattern pools; 'tutorial' starts empty
  * and is laid out lesson by lesson (core/tutorial.ts); 'stage' is finite, with a finish line and checkpoints (core/stage.ts).
  */
-export type Course = 'street' | 'stacks' | 'tutorial' | 'stage';
+export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes';
 /** Courses a player can pick on the menu. */
 export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
   { id: 'street', name: 'STREET', blurb: 'one level of rails' },
   { id: 'stacks', name: 'STACKS', blurb: 'rails above rails' },
   { id: 'stage', name: 'STAGE 1', blurb: 'finish line · 2 checkpoints' },
+  { id: 'slopes', name: 'SLOPES', blurb: 'test course · hills' },
 ];
 
 /** Length of the practice rail: about 10 seconds of grinding at early-run speed. */
@@ -152,6 +165,13 @@ const STACK_PATTERNS: typeof PATTERNS = [
 
 export class Level {
   features: Feature[] = [];
+  /** T-24: where the ground climbs and drops, in order. Empty on every course but 'slopes'. */
+  terrain: Slope[] = [];
+  /** Ground height behind the first slope still listed (slopes far behind are dropped, like features). */
+  elevBehind = 0;
+  /** Ground height where the next pattern will be laid. */
+  private elev = 0;
+  private sinceSlope = 0;
   readonly rng: Rng;
   private genX = 500; // empty runway at the start
   private nextId = 1;
@@ -191,6 +211,7 @@ export class Level {
   add(kind: FeatureKind, x: number, w: number, h: number, h2?: number, skin?: RailSkin): Feature {
     const f: Feature = { id: this.nextId++, kind, x, w, h, h2 };
     if (skin) f.skin = skin;
+    if (this.elev) f.base = this.elev;   // laid on raised ground
     this.features.push(f);
     return f;
   }
@@ -204,7 +225,17 @@ export class Level {
         this.genX += LONG_RAIL + 320; this.longRailAt = 0;
         continue;
       }
-      const d = Math.min(1, this.genX / 15000);
+      // T-24: the slopes test course is the street course with the ground going up to a raised stretch and back down.
+      // Patterns sit on the flats, on whichever level the ground is at; a slope has clear street either side.
+      if (this.course === 'slopes' && this.sinceSlope >= 2 && this.rng.next() < 0.55) {
+        const sx = Math.ceil(this.genX / SLOPE_RUN) * SLOPE_RUN, to = this.elev ? 0 : SLOPE_RISE;
+        this.terrain.push({ x: sx, w: SLOPE_RUN, y0: this.elev, y1: to });
+        this.elev = to; this.sinceSlope = 0;
+        this.genX = sx + SLOPE_RUN + (to ? 110 : 220);   // more room at the bottom of a drop: you arrive faster
+        continue;
+      }
+      this.sinceSlope++;
+      const d = Math.min(this.course === 'slopes' ? 0.3 : 1, this.genX / 15000);
       const pool = (this.course === 'stacks' ? STACK_PATTERNS : PATTERNS).filter(p => p.minD <= d);
       let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
       let p = pool[0];
@@ -216,6 +247,7 @@ export class Level {
     }
     if (behindX > -Infinity) {
       while (this.features.length && this.features[0].x + this.features[0].w < behindX - 600) this.features.shift();
+      while (this.terrain.length && this.terrain[0].x + this.terrain[0].w < behindX - 600) this.elevBehind = this.terrain.shift()!.y1;
     }
   }
 
@@ -229,9 +261,24 @@ export class Level {
     for (const f of this.features) if (f.kind === 'kicker' && x >= f.x && x < f.x + f.w) return f;
     return null;
   }
-  /** Rideable ground height at x (kicker ramps rise above the street). */
+  /** T-24: height of the ground itself at x, before anything standing on it. */
+  baseY(x: number): number {
+    let y = this.elevBehind;
+    for (const s of this.terrain) {
+      if (x < s.x) break;
+      if (x < s.x + s.w) return s.y0 + ((s.y1 - s.y0) * (x - s.x)) / s.w;
+      y = s.y1;
+    }
+    return y;
+  }
+  /** T-24: how steeply the ground climbs at x (rise over run; negative = downhill, 0 on the flat). */
+  slopeAt(x: number): number {
+    for (const s of this.terrain) { if (x < s.x) break; if (x < s.x + s.w) return (s.y1 - s.y0) / s.w; }
+    return 0;
+  }
+  /** Rideable ground height at x (kicker ramps rise above the ground they stand on). */
   groundY(x: number): number {
-    const k = this.kickerAt(x);
-    return k ? (k.h * (x - k.x)) / k.w : 0;
+    const k = this.kickerAt(x), base = this.terrain.length || this.elevBehind ? this.baseY(x) : 0;
+    return k ? base + (k.h * (x - k.x)) / k.w : base;
   }
 }

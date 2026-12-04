@@ -8,6 +8,7 @@ import { trickForSlot } from '../src/core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../src/core/tutorial';
 import { CFG, withTuning } from '../src/core/config';
 import { STAGES, stageStars } from '../src/core/stage';
+import { SLOPE_RISE, SLOPE_RUN, railY } from '../src/core/level';
 
 const mk = (seed = 1, playerLevel = 1) => {
   const sim = new Sim({ seed, skater: SKATERS[0], playerLevel });
@@ -649,5 +650,87 @@ describe('stages (T-23)', () => {
     const seen: string[] = []; for (let i = 0; i < 90 * 60; i++) for (const e of sim.step(NO_INPUT)) seen.push(e.type);
     expect(seen).toContain('over');
     expect(seen).not.toContain('respawn');
+  });
+});
+
+describe('slopes (T-24)', () => {
+  /** An empty street with one climb at x=384 up to a raised stretch and one drop back down at x=1152. */
+  const hill = () => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'slopes' });
+    sim.level.features.length = 0;
+    sim.level.terrain = [{ x: 384, w: SLOPE_RUN, y0: 0, y1: SLOPE_RISE }, { x: 1152, w: SLOPE_RUN, y0: SLOPE_RISE, y1: 0 }];
+    (sim.level as unknown as { genX: number }).genX = 1e9;   // nothing more is generated
+    return sim;
+  };
+  const flat = () => { const sim = mk(); (sim.level as unknown as { genX: number }).genX = 1e9; return sim; };
+  const until = (sim: Sim, x: number, input: Input = press({})) => { for (let i = 0; i < 3000 && sim.s.x < x; i++) sim.step(input); };
+
+  it('the ground climbs, stays up, and comes back down', () => {
+    const lv = hill().level;
+    expect(lv.baseY(100)).toBe(0);
+    expect(lv.baseY(384 + SLOPE_RUN / 2)).toBeCloseTo(SLOPE_RISE / 2);
+    expect(lv.baseY(800)).toBe(SLOPE_RISE);
+    expect(lv.baseY(1152 + SLOPE_RUN / 2)).toBeCloseTo(SLOPE_RISE / 2);
+    expect(lv.baseY(1500)).toBe(0);
+    expect(lv.slopeAt(450)).toBeGreaterThan(0);
+    expect(lv.slopeAt(1200)).toBeLessThan(0);
+    expect(lv.slopeAt(800)).toBe(0);
+  });
+  it('the skater follows the ground without leaving it', () => {
+    const sim = hill();
+    until(sim, 480); expect(sim.s.mode).toBe('ground'); expect(sim.s.y).toBeCloseTo(sim.level.baseY(sim.s.x));
+    until(sim, 800); expect(sim.s.y).toBe(SLOPE_RISE);
+    until(sim, 1500); expect(sim.s.mode).toBe('ground'); expect(sim.s.y).toBe(0);
+  });
+  it('uphill is slower and downhill faster than the same street flat', () => {
+    const a = hill(), b = flat();
+    until(a, 384 + SLOPE_RUN - 5); until(b, 384 + SLOPE_RUN - 5);
+    expect(a.s.speed).toBeLessThan(b.s.speed * 0.9);
+    until(a, 1152 + SLOPE_RUN - 5); until(b, 1152 + SLOPE_RUN - 5);
+    expect(a.s.speed).toBeGreaterThan(b.s.speed * 1.1);
+    until(a, 1152 + SLOPE_RUN + 400); until(b, 1152 + SLOPE_RUN + 400);
+    expect(a.s.speed).toBeLessThan(b.s.speed * 1.03);   // the extra speed has faded about two seconds on
+  });
+  it('a jump off the up-slope goes higher than one on the flat, and one off the down-slope lower', () => {
+    const peak = (sim: Sim, at: number) => { until(sim, at); const from = sim.level.groundY(sim.s.x); sim.step(press({ jumpPressed: true })); let top = 0; for (let i = 0; i < 200 && sim.s.mode === 'air'; i++) { sim.step(press({})); top = Math.max(top, sim.s.y - from); } return top; };
+    const onFlat = peak(flat(), 450), up = peak(hill(), 450), down = peak(hill(), 1200);
+    expect(up).toBeGreaterThan(onFlat + 4);
+    expect(down).toBeLessThan(onFlat);
+  });
+  it('things on the raised stretch stand on it: a cone there is hit at its own height and cleared by a jump', () => {
+    const lay = () => { const sim = hill(); (sim.level as unknown as { elev: number }).elev = SLOPE_RISE; return { sim, cone: sim.level.add('cone', 800, 8, 10) }; };
+    const a = lay();
+    expect(a.cone.base).toBe(SLOPE_RISE);
+    const seen: string[] = []; for (let i = 0; i < 600 && a.sim.s.x < 900; i++) for (const e of a.sim.step(press({}))) seen.push(e.type);
+    expect(seen).toContain('bail');
+    const b = lay(); until(b.sim, 770); b.sim.step(press({ jumpPressed: true }));
+    const seen2: string[] = []; for (let i = 0; i < 200 && b.sim.s.x < 900; i++) for (const e of b.sim.step(press({}))) seen2.push(e.type);
+    expect(seen2).not.toContain('bail');
+  });
+  it('a rail on the raised stretch is ground at its height above that ground', () => {
+    const sim = hill(); (sim.level as unknown as { elev: number }).elev = SLOPE_RISE;
+    const rail = sim.level.add('rail', 760, 260, 24);
+    for (let i = 0; i < 900 && sim.s.mode !== 'grind' && sim.s.x < 1000; i++) sim.step(botInput(sim));
+    expect(sim.s.mode).toBe('grind');
+    expect(sim.s.y).toBe(SLOPE_RISE + 24);
+    expect(railY(rail, 800)).toBe(SLOPE_RISE + 24);
+  });
+  it('the slopes course has slopes that start on the tile grid, and the other courses have none', () => {
+    const s = new Sim({ seed: 5, skater: SKATERS[0], playerLevel: 1, course: 'slopes' });
+    s.level.ensure(12000);
+    expect(s.level.terrain.length).toBeGreaterThan(4);
+    for (const t of s.level.terrain) { expect(t.x % SLOPE_RUN).toBe(0); expect(t.w).toBe(SLOPE_RUN); }
+    s.level.terrain.forEach((t, i) => { if (i) expect(t.y0).toBe(s.level.terrain[i - 1].y1); });
+    // nothing stands on a slope
+    for (const f of s.level.features) for (const t of s.level.terrain) expect(f.x + f.w <= t.x || f.x >= t.x + t.w).toBe(true);
+    for (const course of ['street', 'stacks', 'stage'] as const) { const o = new Sim({ seed: 5, skater: SKATERS[0], playerLevel: 1, course }); o.level.ensure(12000); expect(o.level.terrain.length).toBe(0); expect(o.level.features.every(f => f.base === undefined)).toBe(true); }
+  });
+  it('the ground height survives slopes being dropped behind the skater', () => {
+    const sim = new Sim({ seed: 5, skater: SKATERS[0], playerLevel: 1, course: 'slopes' });
+    runBot(sim, 120);
+    expect(sim.s.mode).not.toBe('over');
+    const lv = sim.level, here = lv.baseY(sim.s.x);
+    expect(here === 0 || here === SLOPE_RISE || lv.slopeAt(sim.s.x) !== 0).toBe(true);
+    if (sim.s.mode === 'ground') expect(sim.s.y).toBeCloseTo(lv.groundY(sim.s.x));
   });
 });

@@ -2,6 +2,9 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-04 — Slopes: two ground heights, one slope size, no camera yet
+T-24's first cut keeps the camera still, so the ground only has street level and one raised level (30 world px, 40 art px), and every slope is one street tile long (192 world px) starting on the tile grid. That lets the art be the street tile sheared — paving, kerb, road and lane markings climb together, like the concept he approved — with no seams, from three textures made once. The raised street hides the foot of the back wall (graffiti gets cut off); that goes away with the moving camera (T-25), which is also what more heights need. Rules are general (`Level.baseY` / `slopeAt`, `Feature.base`); only the generator and the art assume two heights. Nothing stands on a slope yet.
+
 ## 2026-12-04 — A stage sends you back to a checkpoint by itself; it never ends in game over
 His call was "lives everywhere with a checkpoint or two". Built as: a bail costs a life as always, a checkpoint hands one back (`CFG.checkpointLives`), and at zero lives the sim itself puts you at the last checkpoint with full lives and the score you passed it with. No "continue?" prompt: a prompt would be a player choice the recording has to carry, and the pause sheet already has restart and quit. So a stage can always be finished and the stars carry the challenge (finish · score target · no restarts). Would change: if finishing feels unearned, cap the restarts or cost a star for each.
 

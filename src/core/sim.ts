@@ -1,5 +1,5 @@
 import { CFG } from './config';
-import { Level, isGrindable, isObstacle, railY, type Course, type Feature } from './level';
+import { Level, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
 import { Rng } from './rng';
 import { stageById, type StageDef } from './stage';
 import type { SkaterDef } from './skaters';
@@ -201,8 +201,10 @@ export class Sim {
       case 'ground': {
         // P-05: a push lifts the target speed for a moment and gets there quickly; it fades at the normal rate
         if (input.push && CFG.pushBoost > 0 && s.pushCd <= 0) { s.pushT = CFG.pushSecs; s.pushCd = CFG.pushCooldown; ev.push({ type: 'push' }); }
-        if (s.pushT > 0) s.speed += (this.targetSpeed * (1 + CFG.pushBoost) - s.speed) * Math.min(1, CFG.accel * 3 * dt);
-        else s.speed += (this.targetSpeed - s.speed) * Math.min(1, CFG.accel * dt);
+        // T-24: downhill you roll faster, uphill slower; the difference fades on the flat at the normal rate
+        const slope = this.level.slopeAt(s.x), hill = 1 - clamp(slope * CFG.slopeSpeed, -CFG.slopeMax, CFG.slopeMax);
+        if (s.pushT > 0) s.speed += (this.targetSpeed * hill * (1 + CFG.pushBoost) - s.speed) * Math.min(1, CFG.accel * 3 * dt);
+        else s.speed += (this.targetSpeed * hill - s.speed) * Math.min(1, CFG.accel * dt);
         s.x += s.speed * dt;
         // P-06: turn round. Remember when, so a swipe that turns out to be a pre-jump trick can undo it.
         s.turnAge += dt;
@@ -210,11 +212,12 @@ export class Sim {
         if (CFG.preJumpMs > 0) { if (input.trick) { s.groundSwipe = input.trick; s.groundSwipeAge = 0; } else s.groundSwipeAge += dt; }
         const k = this.level.kickerAt(prevX);
         if (k && s.x >= k.x + k.w) {
-          s.y = k.h; s.vy = CFG.kickerV * this.skater.air; s.mode = 'air';
+          s.y = topY(k); s.vy = CFG.kickerV * this.skater.air; s.mode = 'air';
           ev.push({ type: 'launch' });
         } else {
           s.y = this.level.groundY(s.x);
-          if (input.jumpPressed) { s.vy = CFG.jumpV * this.skater.air; s.mode = 'air'; ev.push({ type: 'jump' }); }
+          // T-24: a jump leaves along the slope — higher off an up-slope, flatter off a down-slope
+          if (input.jumpPressed) { s.vy = CFG.jumpV * this.skater.air + s.speed * slope * CFG.slopeJump; s.mode = 'air'; ev.push({ type: 'jump' }); }
         }
         // P-07: a swipe made a moment before leaving the ground was meant for the air
         if (s.mode === 'air' && s.groundSwipe) {
@@ -348,10 +351,10 @@ export class Sim {
     if (s.invuln <= 0) {
       for (const f of this.level.near(s.x)) {
         if (isObstacle(f)) {
-          if (s.x + CFG.halfW > f.x && s.x - CFG.halfW < f.x + f.w && s.y < f.h) { this.bail('obstacle', ev); break; }
+          if (s.x + CFG.halfW > f.x && s.x - CFG.halfW < f.x + f.w && s.y < topY(f)) { this.bail('obstacle', ev); break; }
         } else if (f.kind === 'ledge' && s.grind !== f) {
           // only the front face hurts: crossing it below the top
-          if (prevX < f.x && s.x >= f.x && s.y < f.h - 3) { this.bail('obstacle', ev); break; }
+          if (prevX < f.x && s.x >= f.x && s.y < topY(f) - 3) { this.bail('obstacle', ev); break; }
         }
       }
     }

@@ -114,6 +114,25 @@ export function street(w: number, h: number): Pix {
   return p;
 }
 
+/** T-24: the street tile with `rise` more rows of road under it — the street as it looks where the ground is raised by that much. */
+export function streetRaised(w: number, h: number, rise: number): Pix {
+  const p = new Pix(w, h + rise), s = street(w, h), r = new Rng(9);
+  p.each((x, y) => { if (y < h) return s.get(x, y); const n = r.next(); return n < 0.07 ? 0x45455e : n < 0.12 ? 0x2a2a3e : 0x363650; });
+  return p;
+}
+/**
+ * T-24: one street tile on a slope. The whole street is sheared — paving, kerb, road and lane markings climb together —
+ * the way the approved slopes concept shows it. `up` climbs to the right. Same size as streetRaised, so the three line up.
+ */
+export function streetSlope(w: number, h: number, rise: number, up: boolean): Pix {
+  const src = streetRaised(w, h, rise), p = new Pix(w, h + rise);
+  for (let x = 0; x < w; x++) {
+    const lift = Math.round((rise * (up ? x : w - 1 - x)) / (w - 1)), top = rise - lift;
+    for (let y = top; y < h + rise; y++) p.set(x, y, src.get(x, y - top));
+  }
+  return p;
+}
+
 const K = 4 / 3; // world units → art pixels (kept in sync with view.ts)
 
 /** 5×7 capitals for shop signs (only the letters the shop names use). */

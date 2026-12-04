@@ -4,7 +4,7 @@ import { Rng } from '../core/rng';
 import { INK, Pix, mix } from './art/pixel';
 import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from './art/skater';
 import { skaterById } from '../core/skaters';
-import { featureSprite, shadow, sky, skyline, street, wall, wheelIcon } from './art/world';
+import { featureSprite, shadow, sky, skyline, street, streetRaised, streetSlope, wall, wheelIcon } from './art/world';
 import { AH, AW, FONT, GROUND, STREET_TOP } from './view';
 
 export const SPRITE = { frame: FRAME, ox: OX, gy: GY };
@@ -107,6 +107,16 @@ export function warmSkater(scene: Phaser.Scene, id: string): void {
   for (let i = 0; i < SPIN_FRAMES; i++) skaterTex(scene, id, `spin${i}`);
   for (let i = 0; i < FAKIE_FRAMES; i++) skaterTex(scene, id, `fk${i}`);
   for (const n of POSE_NAMES) if (hasFakieVersion(n)) skaterTex(scene, id, `fg-${n}`);
+}
+
+/** T-24: art px the ground is raised by on a slope's high side, and the three textures that draw raised and sloping street. */
+export const RISE_PX = 40;
+export function terrainTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists('street-high')) return;
+  const h = AH - STREET_TOP;
+  pixTex(scene, 'street-high', streetRaised(256, h, RISE_PX));
+  pixTex(scene, 'slope-up', streetSlope(256, h, RISE_PX, true));
+  pixTex(scene, 'slope-down', streetSlope(256, h, RISE_PX, false));
 }
 
 const artCache = new Map<string, { ox: number; oy: number }>();

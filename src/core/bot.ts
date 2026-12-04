@@ -17,7 +17,7 @@ export function botInput(sim: Sim): Input {
     }
   } else if (s.mode === 'air') {
     // only trick when there is clearly time: early in the rise
-    if (!s.airTrick && s.vy > 180 && s.y > 12) input.trick = 'up';
+    if (!s.airTrick && s.vy > 180 && s.y - sim.level.groundY(s.x) > 12) input.trick = 'up';
   } else if (s.mode === 'grind') {
     input.balance = Math.max(-1, Math.min(1, -(s.balance * 6 + s.balanceVel * 2)));
     if (s.grindTime > 0.35 && s.grindTime < 0.37) input.trick = 'up';

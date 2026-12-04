@@ -93,6 +93,10 @@ const DEF = {
   stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
   // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)
   checkpointLives: 1,       // lives handed back when you pass a checkpoint (never above the starting number)
+  // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
+  slopeSpeed: 1.6,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±25%)
+  slopeMax: 0.3,            // the most a slope may add or take, as a fraction
+  slopeJump: 1.5,           // a jump leaves along the slope: this much of the ground's own climb is added to (or taken off) the jump
   // T-23a being sent back has to be felt: you start again from nearly standing, a little before the checkpoint, and roll through it
   respawnBack: 180,         // how far before the checkpoint you are put back, world px (the street there is kept clear)
   respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
@@ -118,6 +122,9 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 1.6 = about a quarter faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
+  { key: 'slopeMax', group: 'T-24 Slopes', label: 'Most speed a slope can add or take', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
+  { key: 'slopeJump', group: 'T-24 Slopes', label: 'Uphill jumps go higher', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'How much of the climb is added to a jump made on an up-slope (and taken off one made downhill). 0 = every jump is the same' },
   { key: 'respawnBack', group: 'T-23 Stages', label: 'Sent back: how far before the checkpoint', kind: 'slider', min: 0, max: 220, step: 10, hint: 'World px. 0 = on the checkpoint itself (before T-23a)' },
   { key: 'respawnSpeed', group: 'T-23 Stages', label: 'Sent back: starting speed', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'Fraction of the starting speed. 1 = already rolling (before T-23a)' },
   { key: 'checkpointLives', group: 'T-23 Stages', label: 'Lives given back at a checkpoint', kind: 'slider', min: 0, max: 3, step: 1, hint: 'Stages only. Out of lives = back to the last checkpoint with all of them' },

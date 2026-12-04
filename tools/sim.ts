@@ -11,7 +11,7 @@ import { SKATERS } from '../src/core/skaters';
 const runs = Number(process.argv[2] ?? 200);
 const MIN_MEDIAN_DISTANCE = 600; // metres-ish (px/10) over a 180s cap
 let fail = false;
-for (const course of ['street', 'stacks'] as const) for (const skater of SKATERS) {
+for (const course of ['street', 'stacks', 'slopes'] as const) for (const skater of SKATERS) {
   const dist: number[] = [], score: number[] = [];
   let survived = 0;
   for (let seed = 1; seed <= runs; seed++) {
