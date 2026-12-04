@@ -44,22 +44,46 @@ export const SKATE_W = 240, SKATE_H = 184, SKATE_GROUND = 176;
 export const SKATE_AT = { hblock: [113, 162], soul: [200, 123], cuff: [30, 66], frame: [170, 140], buckle: [58, 40], wheel: [188, 158] } as const;
 
 /**
+ * Each skater bought a different make of skate (his note, 2026-12-03). The makes are invented — no real brands —
+ * and differ in the parts you can tell apart at a glance: cuff height, how the instep closes, the shell's side
+ * panel, the toe, the soul plate and the frame.
+ */
+export interface Make {
+  cuff: 'high' | 'low';
+  instep: 'laces' | 'strap' | 'both';
+  panel: 'plain' | 'vents' | 'band' | 'split';
+  toe: 'round' | 'box';
+  soul: 'slim' | 'wide';
+  frame: 'plain' | 'slots' | 'ribbed';
+}
+export const MAKES: Record<string, Make> = {
+  rio: { cuff: 'high', instep: 'laces', panel: 'plain', toe: 'round', soul: 'slim', frame: 'plain' },     // the classic all-round boot
+  dex: { cuff: 'low', instep: 'strap', panel: 'vents', toe: 'round', soul: 'slim', frame: 'slots' },      // light and fast: low cuff, vents, drilled frame
+  nova: { cuff: 'high', instep: 'laces', panel: 'band', toe: 'round', soul: 'slim', frame: 'ribbed' },    // park boot with a loud side band
+  tank: { cuff: 'high', instep: 'both', panel: 'split', toe: 'box', soul: 'wide', frame: 'plain' },       // a brick: box toe, huge soul plate, everything strapped down
+};
+
+/**
  * Side view of one aggressive skate, toe to the right, ~14× the in-game one.
  * `buckle` 0 = cuff buckle open, 1 = snapped shut. `spin` turns the wheels (radians).
  */
 export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0): Pix {
-  const p = new Pix(SKATE_W, SKATE_H), C = sk.colors, G = SKATE_GROUND;
+  const p = new Pix(SKATE_W, SKATE_H), C = sk.colors, G = SKATE_GROUND, M = MAKES[sk.id] ?? MAKES.rio;
   const boot = ramp(C.skate), wheel = ramp(C.wheel), accent = ramp(C.hair), frame = ramp(0x4a4a5c), block = ramp(0xe8dcc0), liner = ramp(mix(C.skate, 0xf5f5f5, 0.75));
   const plate = ramp(mix(C.skate, INK, 0.45));
   const WX = [38, 80, 146, 188];
-  const radius = (i: number): number => setup === 'anti' ? (i === 1 || i === 2 ? 10 : 18) : setup === 'hilo' ? (i < 2 ? 20 : 15) : 18;
+  // anti-rocker: the inner grind wheels are about 70% of the outer ones (his number)
+  const radius = (i: number): number => setup === 'anti' ? (i === 1 || i === 2 ? 13 : 18) : setup === 'hilo' ? (i < 2 ? 20 : 15) : 18;
   const axleY = (i: number): number => setup === 'anti' ? G - 18 : G - radius(i);
+  const wide = M.soul === 'wide';
 
   // frame: one long plate hanging from the soul plate
   part2(p, q => {
     shaded(q, [[14, 128], [212, 128], [207, 146], [198, 153], [28, 153], [19, 146]], frame, 0.25, 0.7);
     if (setup === 'free') shaded(q, [[58, 140], [168, 140], [168, 166], [58, 166]], frame, 0.2, 0.7);
   });
+  if (M.frame === 'slots') for (const x of [52, 62, 160, 170]) { p.rect(x, 133, 5, 7, INK); p.rect(x + 1, 134, 3, 5, frame[0]); }
+  if (M.frame === 'ribbed') for (let x = 22; x < 208; x += 7) if (x < 94 || x > 132) p.rect(x, 131, 1, 12, frame[0]);
   // H-block: replaceable grind block between the middle wheels, with the groove a rail locks into
   part2(p, q => {
     const x0 = setup === 'free' ? 62 : 99, x1 = setup === 'free' ? 164 : 127;
@@ -80,23 +104,41 @@ export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0): Pix
     });
   }
   // soul plate: the wide flat sole you grind on
-  part2(p, q => { shaded(q, [[4, 117], [222, 117], [228, 123], [223, 130], [4, 130]], plate, 0.3, 0.72); });
+  part2(p, q => {
+    if (wide) { shaded(q, [[0, 114], [226, 114], [234, 122], [228, 132], [0, 132]], plate, 0.3, 0.72); shaded(q, [[0, 104], [16, 104], [18, 114], [0, 114]], plate, 0.3, 0.8); }
+    else shaded(q, [[4, 117], [222, 117], [228, 123], [223, 130], [4, 130]], plate, 0.3, 0.72);
+  });
+  if (wide) for (let x = 10; x < 222; x += 14) p.rect(x, 126, 6, 2, plate[0]);              // grip grooves
   // lower shell + toe cap
   part2(p, q => {
     shaded(q, [[14, 118], [9, 96], [16, 72], [42, 64], [88, 70], [122, 85], [172, 92], [206, 98], [217, 108], [216, 118]], boot);
-    shaded(q, [[172, 93], [206, 99], [217, 108], [216, 118], [178, 118]], [boot[1], boot[2], mix(boot[2], 0xffffff, 0.5)], 0.3, 0.8);
-    for (let i = 0; i < 5; i++) { const lx = 96 + i * 13, ly = 76 + i * 3.4; q.line(lx, ly, lx + 9, ly - 6, accent[1]); q.line(lx, ly + 1, lx + 9, ly - 5, accent[0]); }  // laces
-    q.rect(22, 106, 150, 2, boot[0]);
+    const cap: Ramp = [boot[1], boot[2], mix(boot[2], 0xffffff, 0.5)];
+    if (M.toe === 'box') shaded(q, [[158, 88], [208, 92], [219, 100], [219, 118], [160, 118]], cap, 0.3, 0.8);
+    else shaded(q, [[172, 93], [206, 99], [217, 108], [216, 118], [178, 118]], cap, 0.3, 0.8);
+    if (M.panel === 'split') { for (let x = 12; x < 160; x++) for (let y = 100; y < 118; y++) if (q.get(x, y) !== -1) q.set(x, y, y === 100 ? boot[2] : mix(boot[0], INK, 0.25)); }
+    if (M.panel === 'band') { const t = new Pix(q.w, q.h); t.poly([[20, 118], [44, 118], [112, 78], [96, 72]], 1); q.each((x, y, c) => (c !== -1 && t.get(x, y) !== -1 ? (bayer(x, y) > 0.2 ? accent[1] : accent[2]) : c)); }
+    if (M.panel === 'vents') for (let i = 0; i < 12; i++) q.rect(30 + (i % 4) * 9 + (Math.floor(i / 4) % 2) * 4, 82 + Math.floor(i / 4) * 7, 3, 3, mix(boot[0], INK, 0.55));   // perforated side: a grid of holes
+    const laceTo = M.instep === 'both' ? 3 : 5;
+    if (M.instep !== 'strap') for (let i = 0; i < laceTo; i++) { const lx = (M.instep === 'both' ? 122 : 96) + i * 13, ly = (M.instep === 'both' ? 82.8 : 76) + i * 3.4; q.line(lx, ly, lx + 9, ly - 6, accent[1]); q.line(lx, ly + 1, lx + 9, ly - 5, accent[0]); }
+    if (M.panel !== 'split') q.rect(22, 106, 150, 2, boot[0]);
+  });
+  // 45° instep strap with its own small buckle
+  if (M.instep !== 'laces') part2(p, q => {
+    shaded(q, [[58, 104], [70, 110], [124, 78], [114, 70]], accent, 0.3, 0.7);
+    q.capsule(96, 86, 114, 75, 4, 3.5, STEEL);
   });
   // liner and tongue peeking out of the cuff
+  const low = M.cuff === 'low' ? 13 : 0;
   part2(p, q => {
-    shaded(q, [[17, 22], [70, 14], [67, 3], [21, 8]], liner, 0.4, 0.8);
-    shaded(q, [[70, 14], [92, 22], [97, 52], [84, 62], [78, 30]], dim(liner, 0.12), 0.3, 0.8);
+    shaded(q, [[17, 22 + low], [70, 14 + low], [67, 3 + low], [21, 8 + low]], liner, 0.4, 0.8);
+    shaded(q, [[70, 14 + low], [92, 22 + low], [97, 52], [84, 62], [78, 30 + low * 0.5]], dim(liner, 0.12), 0.3, 0.8);
   });
   // cuff, hinge rivet
   part2(p, q => {
-    shaded(q, [[12, 82], [7, 42], [13, 18], [72, 11], [80, 30], [85, 60], [70, 79], [40, 86]], boot, 0.2, 0.78);
+    shaded(q, [[12, 82], [7, 42 + low * 0.4], [13, 18 + low], [72, 11 + low], [80, 30 + low * 0.5], [85, 60], [70, 79], [40, 86]], boot, 0.2, 0.78);
     q.disc(47, 76, 5, 5, STEEL); q.disc(47, 76, 2, 2, INK);
+    if (M.panel === 'band') q.rect(16, 62, 62, 3, accent[1]);
+    if (M.panel === 'vents') for (let i = 0; i < 3; i++) q.rect(22 + i * 9, 60, 5, 2, mix(boot[0], INK, 0.55));
   });
   // ratchet strap + buckle lever
   part2(p, q => {
@@ -111,12 +153,34 @@ export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0): Pix
   return p;
 }
 
-/** A rail seen end-on, sized to sit in the H-block groove of `bigSkate`. */
-export function railEnd(): Pix {
-  const p = new Pix(60, 120), r = ramp(0xb8c2d8);
-  part2(p, q => { q.rect(24, 22, 12, 98, r[0]); q.rect(24, 22, 4, 98, r[1]); });
-  part2(p, q => { q.disc(30, 14, 12, 10, r); q.disc(30, 14, 6, 5, [r[0], mix(r[0], INK, 0.3), r[1]]); });
-  return p;
+/**
+ * A rail seen from a slight angle, running away from the camera into the distance (his note on S08: not end-on).
+ * The near end cap sits just in front of the H-block groove; the bar shrinks toward a vanishing point up and to
+ * the right, with posts closing up as they recede. Returned in two pieces so the skate can sit between them:
+ * `far` goes behind the skate, `near` (the last stub and its cap) in front. Both anchor on the groove point.
+ */
+export const RAIL_AX = 40, RAIL_AY = 150;
+export function railAway(): { far: Pix; near: Pix } {
+  const W = 420, H = 300, r = ramp(0xb8c2d8), post = ramp(0x8a94ae);
+  const VX = 300, VY = -70;                                   // vanishing point, relative to the groove
+  // position along the rail at depth d (0 at the groove, larger = further away); perspective shrink 1/(1+d)
+  const at = (d: number): [number, number, number] => { const k = 1 - 1 / (1 + d); return [RAIL_AX + VX * k, RAIL_AY + VY * k, 1 / (1 + d)]; };
+  const R0 = 12, DROP = 150;                                  // bar radius and post height at the groove
+  const far = new Pix(W, H), near = new Pix(W, H);
+  const bar = (q: Pix, d0: number, d1: number): void => {
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const [x0, y0, s0] = at(d0 + ((d1 - d0) * i) / N), [x1, y1, s1] = at(d0 + ((d1 - d0) * (i + 1)) / N);
+      q.capsule(x0, y0, x1, y1, R0 * s0, R0 * s1, r);
+    }
+  };
+  // posts, far to near, each from the bar down to the floor line (which recedes to the same vanishing point)
+  part2(far, q => { for (const d of [6.5, 4.2, 2.6, 1.6, 0.9]) { const [x, y, s] = at(d); q.capsule(x, y, x, y + DROP * s, 3.6 * s + 0.5, 3.6 * s + 0.5, post); q.rect(x - 8 * s, y + DROP * s, 16 * s + 1, 3 * s + 1, post[0]); } });
+  part2(far, q => bar(q, 0, 14));
+  // the stub that comes toward the camera, and its cut end
+  part2(near, q => { bar(q, -0.04, 0.02); });
+  part2(near, q => { const [x, y, s] = at(-0.04); q.disc(x, y, R0 * s * 0.8, R0 * s, [r[0], r[1], r[2]]); q.disc(x, y, R0 * s * 0.42, R0 * s * 0.55, [mix(r[0], INK, 0.5), mix(r[0], INK, 0.35), r[0]]); });
+  return { far, near };
 }
 
 // ---- portraits ----------------------------------------------------------------------------------------------------
@@ -201,18 +265,19 @@ function tall(src: Pix, extra: number, fill: number): Pix {
 
 /** A flyer taped to the wall. The goal of the whole story on one piece of paper. */
 export function flyer(lines: { title: [string, string]; sub: string[] }): Pix {
-  const w = 76, h = 92, p = new Pix(w + 4, h + 4);
+  const w = 86, h = 92, p = new Pix(w + 4, h + 4);
   p.rect(3, 3, w, h, mix(INK, 0x351c34, 0.5));
   p.rect(0, 0, w, h, 0xf2ead8); p.rect(0, 0, w, 1, 0xffffff); p.rect(0, h - 1, w, 1, 0xc8bca0); p.rect(w - 1, 0, 1, h, 0xc8bca0);
   p.rect(0, 0, w, 31, 0xc2255c);
   for (let x = 0; x < w; x++) for (let y = 27; y < 31; y++) if (bayer(x, y) > (31 - y) / 5) p.set(x, y, 0xf2ead8);
-  textC(p, w / 2, 3, lines.title[0], 2, 0xffd23f, INK); textC(p, w / 2, 16, lines.title[1], 2, 0xffd23f, INK);
-  // crown
-  const cx = w / 2, cy = 44;
-  p.part(q => { q.poly([[cx - 13, cy + 8], [cx - 15, cy - 6], [cx - 7, cy + 1], [cx, cy - 9], [cx + 7, cy + 1], [cx + 15, cy - 6], [cx + 13, cy + 8]], 0xffd23f); q.rect(cx - 13, cy + 6, 26, 3, 0xff7b00); });
-  p.set(cx, cy - 4, 0xff3d6e); p.set(cx - 9, cy + 3, 0x00d9ff); p.set(cx + 9, cy + 3, 0x00d9ff);
+  for (const tx of [0, w - 9]) p.rect(tx, 0, 9, 3, 0xd8d0a8);                                  // tape
+  textC(p, w / 2, 4, lines.title[0], 2, 0xffd23f, INK); textC(p, w / 2, 16, lines.title[1], 2, 0xffd23f, INK);
+  // globe on a rail: the comp travels
+  const cx = w / 2, cy = 43;
+  p.part(q => { q.disc(cx, cy, 10, 10, ramp(0x00a8e0)); });
+  for (const [gx, gy, gw, gh] of [[-6, -6, 5, 4], [-2, -3, 6, 6], [3, 2, 4, 4], [-7, 2, 3, 3]]) p.rect(cx + gx, cy + gy, gw, gh, 0x3dff8f);
+  p.rect(cx - 16, cy + 11, 32, 2, INK); p.rect(cx - 16, cy + 10, 32, 1, 0xb8c2d8);
   lines.sub.forEach((s, i) => textC(p, w / 2, 58 + i * 10, s, 1, i === 0 ? 0xc2255c : INK, -1));
-  for (const [tx, ty] of [[-2, -2], [w - 10, -2]]) p.rect(tx + 2, ty + 2, 10, 5, 0xd8d0a8);      // tape
   return p;
 }
 

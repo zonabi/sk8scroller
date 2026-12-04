@@ -11,12 +11,13 @@
 import { SKATERS, type SkaterDef } from '../../core/skaters';
 import { INK, Pix, mix } from '../../game/art/pixel';
 import { GY, OX, POSES, drawSkater, type PoseName } from '../../game/art/skater';
-import { GROUND, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, callout, city, flyer, portrait, rail, railEnd, speedCard } from '../art';
+import { GROUND, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, callout, city, flyer, portrait, rail, railAway, speedCard, RAIL_AX, RAIL_AY } from '../art';
 import { SH, SW, camAt, lerp, once, ramp01, type Cam, type CamKey, type Ctx, type Scene, type Shot, type Sprite } from '../engine';
 import { label, tag } from '../font';
 
 // ---- story placeholders (decide these in the story room; see docs/story/BIBLE.md) -----------------------------------
-const COMP: [string, string] = ['CURB', 'CROWN'];
+const COMP: [string, string] = ['GLOBAL', 'GRIND'];   // tentative (2026-12-03)
+const CREW = 'SK8ATX';                                // tentative (2026-12-03)
 const GAME = 'SK8SCROLLER';
 
 // ---- cast ---------------------------------------------------------------------------------------------------------
@@ -34,6 +35,8 @@ const skate = (sk: SkaterDef, buckle: number, spin = 0): Pix => {
   const b = Math.round(buckle * 6), sp = Math.round(spin * 8) % 8;
   return once(`bs|${sk.id}|${b}|${sp}`, () => bigSkate(sk, RIDES[sk.id], b / 6, (sp * Math.PI * 2) / 24));
 };
+let railPix: ReturnType<typeof railAway> | undefined;
+const RAIL = (): ReturnType<typeof railAway> => (railPix ??= railAway());
 const dot = (c: number, n = 2): Pix => once(`dot|${c}|${n}`, () => { const p = new Pix(n, n); p.rect(0, 0, n, n, c); return p; });
 const shadow = (): Pix => once('shadow', () => { const p = new Pix(26, 4); p.disc(13, 2, 13, 2, mix(INK, 0x363650, 0.3)); return p; });
 const fract = (x: number): number => x - Math.floor(x);
@@ -53,7 +56,7 @@ const s01: Shot = {
   sound: 'City hum, distant train. Kick drum starts on the push-in.',
   cam: [
     [0, { x: 320, y: 180, z: 1 }], [0.42, { x: 320, y: 180 + LIFT, z: 1 }, 'io'], [0.55, { x: 320, y: 180 + LIFT, z: 1 }],
-    [0.92, { x: FLYER_X + 38, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 38, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
+    [0.92, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
   ],
   layers: () => city(900, LIFT, (p, dy) => p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), FLYER_X, WALL_TOP + dy + 2)).layers,
 };
@@ -107,22 +110,24 @@ function card(id: string, n: number): Shot {
 
 // ---- S08: the skate -----------------------------------------------------------------------------------------------
 const s08: Shot = (() => {
-  const sk = NOVA, col = 0x7b2ff7, S = 1.6, sx = 128, sy = 24;
+  const sk = NOVA, col = 0x7b2ff7, S = 1.6, sx = 96, sy = 24;
   const at = (k: keyof typeof SKATE_AT): [number, number] => [sx + SKATE_AT[k][0] * S, sy + SKATE_AT[k][1] * S];
   const [hx, hy] = at('hblock'), LOCK = 0.16;
   const co = [callout('H-BLOCK', -70, 44, 0xffd23f), callout('SOUL PLATE', 40, -64, 0x3dff8f), callout('CUFF', -64, -30, 0x00d9ff), callout('GRIND WHEELS', 56, 40, 0xff3d6e)];
   return {
     id: 'S08', type: 'ECU > CU', move: 'low angle, whip-settle on the lock, pull-out', dur: 3.6, in: 'wipe',
-    note: 'The hero prop. An aggressive skate drops onto a rail and LOCKS on its H-block. Pull out to name the parts.',
+    note: 'The hero prop. An aggressive skate drops onto a rail and LOCKS on its H-block. The rail runs away from us into the distance. Pull out to name the parts.',
     sound: 'Metal CLANK on the lock, then a sustained grind hiss under the callouts.',
     cam: [[0, { x: hx, y: hy - 30, z: 2.6, r: -8 }], [LOCK, { x: hx, y: hy - 4, z: 2.9, r: -5 }, 'in'], [0.34, { x: hx + 4, y: hy - 6, z: 2.6, r: -3 }, 'out'], [0.6, { x: 330, y: 176, z: 1.06, r: 0 }, 'io'], [1, { x: 324, y: 178, z: 1, r: 0 }, 'lin']],
     shake: c => (c.t > LOCK ? 7 * (1 - ramp01(c.t, LOCK, LOCK + 0.14)) : 0) + (c.t > LOCK && c.t < 0.6 ? 0.8 : 0),
     layers: () => [{ pix: speedCard(SW, SH + 240, mix(col, INK, 0.72), mix(col, INK, 0.84), 9), par: 1, loop: true, y: -120 }],
     sprites: c => {
       const drop = (1 - ramp01(c.t, 0, LOCK, 'in')) * -150;
+      // the rail runs away from the camera: its far length goes behind the skate, the cut end sits in front
       const out: Sprite[] = [
+        { pix: RAIL().far, x: hx, y: hy + 16, ax: RAIL_AX, ay: RAIL_AY, scale: S },
         { pix: skate(sk, 1, c.t > LOCK ? 0 : c.s * 3), x: sx, y: sy + drop, ax: 0, ay: 0, scale: S },
-        { pix: once('railend', railEnd), x: hx, y: hy + 14, ax: 30, ay: 14, scale: S },
+        { pix: RAIL().near, x: hx, y: hy + 16, ax: RAIL_AX, ay: RAIL_AY, scale: S },
       ];
       if (c.t > LOCK && c.t < 0.7) sparks(out, hx - 8, hy + 4, c.time, 14, 3, 90);
       if (c.t > LOCK && c.t < 0.7) sparks(out, hx + 8, hy + 4, c.time + 0.4, 10, 3, -70);
@@ -172,14 +177,19 @@ const s09: Shot = {
 // ---- S10: freeze ---------------------------------------------------------------------------------------------------
 const s10: Shot = {
   id: 'S10', type: 'WS (freeze-frame)', move: 'static, punch-in settle', dur: 1.8,
-  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab. This is the crew.',
+  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab. Their name slams in: this is the crew.',
   sound: 'Music cuts to one held chord. Record-scratch stab.',
   cam: [[0, { x: 320, y: 180, z: 1.3 }], [0.14, { x: 320, y: 180, z: 1 }, 'back'], [1, { x: 320, y: 176, z: 1.05 }, 'lin']],
   layers: () => [{ pix: burst(SW, SH, 320, 210, 0x54206e, 0x26134c), par: 1 }],
-  sprites: c => CAST.map(({ sk, air }, i) => ({
-    pix: frame(sk, air), x: 110 + i * 140, y: [262, 214, 236, 280][i] - c.t * 6, ax: OX, ay: GY,
-    scale: 3 * ramp01(c.t, i * 0.04, 0.12 + i * 0.04, 'back'),
-  })).filter(s => s.scale > 0.05),
+  sprites: c => {
+    const out: Sprite[] = CAST.map(({ sk, air }, i) => ({
+      pix: frame(sk, air), x: 110 + i * 140, y: [250, 204, 224, 266][i] - c.t * 6, ax: OX, ay: GY,
+      scale: 3 * ramp01(c.t, i * 0.04, 0.12 + i * 0.04, 'back'),
+    })).filter(s => s.scale > 0.05);
+    // the crew's name lands under them
+    if (c.t > 0.3) out.push({ pix: tag(CREW, 6, 0xffffff, 0x3dff8f), x: SW / 2, y: 316, scale: lerp(2.2, 1, ramp01(c.t, 0.3, 0.42, 'back')), space: 'screen' });
+    return out;
+  },
 };
 
 // ---- S11: title ----------------------------------------------------------------------------------------------------

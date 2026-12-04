@@ -39,4 +39,15 @@ In 30 seconds, with no words: there is a comp → these four are a crew → thei
 
 ## Review notes
 
-_None yet._
+### 2026-12-03 — his first notes (revision 1, on branch `intro-review`, awaiting approval — not in the game)
+
+1. "The H block looks alright, however I would say the two smaller inner wheels on the skate look way too small. They should be roughly 70% the size of the outer wheels."
+   → Inner wheels on the anti-rocker went from 10 to 13 against 18 (72%). `bigSkate()` in `src/cine/art.ts`.
+2. "The camera angle / perspective on S08 might look better if it was not directly front-on. Try making it from a slight angle so you can see that it is a rail bar going away from the camera into the distance."
+   → The end-on disc is replaced by `railAway()`: the cut end of the rail sits in front of the groove and the bar recedes up and to the right behind the skate, with posts closing up. The skate itself is still drawn side-on. The skate moved left to give the rail room.
+3. "I would prefer if their skates each looked slightly different (instead of being identical, picture them buying different brands). This is just for the animated scenes."
+   → Four invented makes (`MAKES` in `art.ts`): RIO classic lace-up; DEX low cuff, instep strap, perforated side, slotted frame; NOVA side band, ribbed frame; TANK box toe, wide soul plate, laces plus strap, two-tone shell. Sheet: `../boards/skates.png` (`npm run board -- --skates`).
+4. Names: crew SK8ATX, comp Global Grind (tentative).
+   → Flyer and title line say GLOBAL GRIND (globe in place of the crown); SK8ATX slams in under the freeze-frame in S10.
+
+Checked as stills only. He should watch S08 looped for the rail, and S10 for the name landing.

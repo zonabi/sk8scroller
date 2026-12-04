@@ -3,12 +3,15 @@
  *   npm run board -- intro              → docs/story/boards/intro.png  +  docs/story/boards/intro.shots.md
  *   npm run board -- intro --at 12.5    → docs/story/boards/intro@12.50.png   (one full-size frame, for checking a note)
  *   npm run board -- intro --shot S09   → docs/story/boards/intro-S09.png     (8 frames across one shot)
+ *   npm run board -- --skates           → docs/story/boards/skates.png        (every skater's skate, side by side)
  */
 import fs from 'node:fs';
 import { INK, Pix } from '../src/game/art/pixel';
 import { SH, SW, duration, renderFrame, type Scene } from '../src/cine/engine';
 import { text, textW } from '../src/cine/font';
 import { SCENES } from '../src/cine/scenes';
+import { SKATERS } from '../src/core/skaters';
+import { RIDES, SETUP_NAME, SKATE_H, SKATE_W, bigSkate } from '../src/cine/art';
 import { writePng } from './sprites';
 
 const args = process.argv.slice(2), id = args.find(a => !a.startsWith('--')) ?? 'intro';
@@ -31,7 +34,14 @@ function wrap(s: string, max: number): string[] {
 }
 const tc = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
-if (opt('at') !== undefined) {
+if (args.includes('--skates')) {
+  const sheet = new Pix((SKATE_W + 16) * 2 + 16, (SKATE_H + 30) * 2 + 16); sheet.d.fill(0x26134c);
+  SKATERS.forEach((sk, i) => {
+    const x = 16 + (i % 2) * (SKATE_W + 16), y = 12 + Math.floor(i / 2) * (SKATE_H + 30);
+    sheet.blit(bigSkate(sk, RIDES[sk.id]), x, y); text(sheet, x + 4, y + SKATE_H + 4, `${sk.name} - ${SETUP_NAME[RIDES[sk.id]]}`, 2, 0xffd23f);
+  });
+  writePng(`${dir}/skates.png`, sheet, 2); console.log(`${dir}/skates.png`);
+} else if (opt('at') !== undefined) {
   const t = Number(opt('at')), file = `${dir}/${id}@${t.toFixed(2)}.png`;
   writePng(file, grab(t), 2); console.log(file);
 } else if (opt('shot')) {

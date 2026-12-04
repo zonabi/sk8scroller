@@ -11,9 +11,9 @@
 | **S05** | 0:08.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | NOVA — big air. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
 | **S06** | 0:10.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | DEX — fast, sketchy on rails. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
 | **S07** | 0:12.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | TANK — locked-in grinds. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
-| **S08** | 0:14.5 | 3.6s | ECU → CU | wipe in; low angle, whip-settle on the lock, pull-out | The hero prop. An aggressive skate drops onto a rail and LOCKS on its H-block. Pull out to name the parts. | Metal CLANK on the lock, then a sustained grind hiss under the callouts. |
+| **S08** | 0:14.5 | 3.6s | ECU → CU | wipe in; low angle, whip-settle on the lock, pull-out | The hero prop. An aggressive skate drops onto a rail and LOCKS on its H-block. The rail runs away from us into the distance. Pull out to name the parts. | Metal CLANK on the lock, then a sustained grind hiss under the callouts. |
 | **S09** | 0:18.1 | 8.0s | CU → WS → MS → WS | wipe in; tracking; pull-out to reveal the crew; dutch push-in on the grind; pull-out; punch on the jump | Tight on one skater. Pull out: four of them, rolling as one. They take the same rail one after another, then launch together. | Full beat drops on the pull-out. Wheel rumble, four grind hisses stacking up, silence in the air. |
-| **S10** | 0:26.1 | 1.8s | WS (freeze-frame) | static, punch-in settle | Freeze at the top of the jump: all four mid-trick, each a different grab. This is the crew. | Music cuts to one held chord. Record-scratch stab. |
+| **S10** | 0:26.1 | 1.8s | WS (freeze-frame) | static, punch-in settle | Freeze at the top of the jump: all four mid-trick, each a different grab. Their name slams in: this is the crew. | Music cuts to one held chord. Record-scratch stab. |
 | **S11** | 0:27.9 | 3.2s | TITLE over WS | wipe in; slow track right | Title slams in over the street. The crew rolls through underneath. Hand-off to the menu. | Beat back in for one bar, ends on a hit. Menu loop takes over. |
 
 Total: 0:31.1
