@@ -14,10 +14,14 @@ build placeholders on, never to be treated as decided. **OPEN** = needs his answ
 - **LOCKED 2026-11-29** — The crew rides **mixed setups**, one per skater.
 - **LOCKED 2026-11-29** — The intro is a ~30 s title sequence: fast cuts, no dialogue.
 - **LOCKED 2026-11-29** — H-block skates appear in cutscene art only for now; the approved in-game sprites stay as they are.
+- **LOCKED 2026-12-03** — Setups: RIO flat, DEX hi-lo, NOVA anti-rocker, TANK freestyle ("these are good assignments").
+- **LOCKED 2026-12-03** — Each skater's skates look different from the others', as if they bought different brands. Cutscene art only; in-game characters unchanged for now. Brands are invented, never real ones.
+- **LOCKED 2026-12-03** — On an anti-rocker setup the two inner wheels are roughly 70% the size of the outer ones.
+- **TENTATIVE 2026-12-03 (his words: "tentative names")** — The crew is **SK8ATX**. The comp is **Global Grind**. Use them everywhere; expect them to change.
 
 ## The crew (from `src/core/skaters.ts` — names, looks and stats are already in the game)
 
-| | In the game today | Rides (PROPOSED, Q-03) | Something to get better at (PROPOSED, Q-05) |
+| | In the game today | Rides (LOCKED 2026-12-03) | Something to get better at (PROPOSED, Q-05) |
 |---|---|---|---|
 | **RIO** | All-rounder. Pink beanie | Flat — does a bit of everything | Good at everything, great at nothing: has to find a style of their own |
 | **DEX** | Fast, sketchy on rails. Green mohawk | Hi-lo — built for speed | Slowing down enough to lock a grind |
@@ -29,8 +33,8 @@ The stats already say what each one is bad at; the story can simply make that th
 
 ## The goal
 
-- **PROPOSED** — The comp is called **CURB CROWN** (placeholder used in the intro). Winner takes a crown. Q-02.
-- **OPEN** — What winning means to them. PaRappa's stakes are small and human (impress someone, fix a mistake). Q-04.
+- **TENTATIVE 2026-12-03** — The comp is called **Global Grind** (it replaced the placeholder CURB CROWN). The name suggests a world tour, which fits a chapter per city; whether it is one event or a tour is still open (Q-02).
+- **PARKED by him 2026-12-03** — What winning means to them (Q-04): "parking this for now, will think on it". Do not press; do not write chapters 3–5 until he brings it back.
 
 ## Shape of the story (PROPOSED — detail in `ARC.md`)
 
@@ -40,10 +44,11 @@ already teaches in order (basics → speed → ledges → long balance → every
 
 ## Open questions
 
-- **Q-01** Crew name?
-- **Q-02** Comp name — keep CURB CROWN? Is it one event at the end, or a tour with a stop in each city?
-- **Q-03** Which setup does each skater ride? (He skates: his call. The pairing above is a guess from the stats.)
-- **Q-04** What do they want it *for*? (Respect, a sponsor, saving their spot, beating one rival crew, just to say they did.)
+- ~~Q-01 Crew name~~ — SK8ATX, tentative (2026-12-03).
+- **Q-02** Comp name is Global Grind, tentative. Still open: is it one event at the end, or a tour with a stop in each city?
+- ~~Q-03 Setups~~ — locked 2026-12-03.
+- **Q-04** *(parked by him)* What do they want it *for*? (Respect, a sponsor, saving their spot, beating one rival crew, just to say they did.)
+- **Q-12** Do the four skate makes get invented brand names (shown on the cards), or stay unnamed?
 - **Q-05** Is each skater's weakness the right "thing to get better at"?
 - **Q-06** Is there a rival crew, or is the obstacle always the skater's own skill?
 - **Q-07** A mentor per city (PaRappa-style teachers), or does the crew teach each other?

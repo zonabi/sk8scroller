@@ -45,6 +45,10 @@ on a board whose shot order isn't approved. Cheap things first.
 
 ## Rules that always apply
 
+- **Review first (his rule, 2026-12-03):** any change to a scene that is already in the game is made in isolation —
+  on a branch other than `main`, shown to him as the animatic and stills — and goes into the game build only after he
+  approves it. `main` deploys to the testers on every push, so never commit scene, cutscene-art or engine changes there unreviewed.
+  Story documents (this folder's `.md` files) may go straight to `main`.
 - Same look as the game: 640×360, 16-bit console style, the helpers in `src/game/art/pixel.ts`. Reuse game art
   (`art/world.ts`, `art/skater.ts`) before drawing anything new, so cutscenes and play are the same place.
 - Original characters only. No real skaters, brands, logos, songs or other games' characters.

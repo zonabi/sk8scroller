@@ -1,5 +1,17 @@
 # Session log (newest first)
 
+## 2026-12-03 — His first answers; intro revision 1 prepared for review
+
+**Decided by the user:** setups as proposed; each skater's skates look different (different makes), cutscenes only;
+anti-rocker inner wheels about 70% of the outer; crew SK8ATX and comp Global Grind (both tentative); Q-04 parked;
+S08's rail should be seen from a slight angle, running away from the camera, not end-on.
+**New working rule:** intro changes are made in isolation and reach the game only after he approves them.
+
+**Built for review, NOT in the game:** branch `intro-review` — the four makes of skate, bigger grind wheels, the
+angled rail in S08, the new names on the flyer, title and freeze-frame. `main` and the testers' build still show the first cut.
+
+**Next:** his verdict on the review branch. If approved: merge `intro-review` into `main`, run check / perf / shots, push.
+
 ## 2026-12-02 — Intro added to the game build
 
 **Asked for by the user:** a discreet skip control, the cinematic in the game build, pushed.
