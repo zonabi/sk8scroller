@@ -1,6 +1,7 @@
 import { CFG } from './config';
 import { Level, isGrindable, isObstacle, railY, type Course, type Feature } from './level';
 import { Rng } from './rng';
+import { stageById, type StageDef } from './stage';
 import type { SkaterDef } from './skaters';
 import { TRICKS, trickForSlot } from './tricks';
 
@@ -30,7 +31,9 @@ export type SimEvent =
   | { type: 'airTrickStart'; trickId: string } | { type: 'airTrickDone'; trickId: string; fakie?: boolean }
   | { type: 'bank'; points: number; count: number }
   | { type: 'bail'; reason: 'obstacle' | 'balance' | 'sketchy' }
-  | { type: 'over' };
+  | { type: 'over' }
+  /** Stages (T-23). `index` is the checkpoint number from 0; a respawn at the start line is -1. */
+  | { type: 'checkpoint'; index: number } | { type: 'respawn'; index: number } | { type: 'finish' };
 
 export interface SimState {
   t: number; x: number; y: number; vy: number; speed: number;
@@ -69,6 +72,10 @@ export interface SimState {
   combo: ComboEntry[]; comboTimer: number;
   score: number; bestCombo: number;
   lives: number; invuln: number; bailTimer: number;
+  /** How many times this run has slammed. */
+  bails: number;
+  /** Stages (T-23): last checkpoint passed (-1 = none yet), the banked score at that moment, times sent back, and whether the line is crossed. */
+  checkpoint: number; checkpointScore: number; continues: number; finished: boolean;
 }
 
 export interface SimOptions {
@@ -77,6 +84,8 @@ export interface SimOptions {
   longRail?: boolean;
   /** Which course to skate (default 'street'). The tutorial course never costs a life. */
   course?: Course;
+  /** Which stage, when the course is 'stage' (default: the first). */
+  stage?: string;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -106,9 +115,13 @@ export class Sim {
   private readonly skater: SkaterDef;
   private readonly playerLevel: number;
   private readonly freeLives: boolean;
+  /** The stage being skated, or null on the endless courses and the tutorial. */
+  readonly stage: StageDef | null;
 
   constructor(opts: SimOptions) {
-    this.level = new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course });
+    this.stage = opts.course === 'stage' ? stageById(opts.stage) : null;
+    // a stage's layout is its own; the run's seed still drives everything that is not layout
+    this.level = this.stage ? new Level(this.stage.layoutSeed, { course: 'stage', stage: this.stage }) : new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course });
     this.freeLives = opts.course === 'tutorial';
     this.rng = new Rng(opts.seed ^ 0x9e3779b9);
     this.skater = opts.skater;
@@ -118,17 +131,48 @@ export class Sim {
       grind: null, grindTrick: null, grindTime: 0, stanceTime: 0, switchAge: 99, rushChain: 0, dropFrom: -1, fatigue: 0, leftAt: -99, leftBalance: 0, leftVel: 0, leftFatigue: 0, balance: 0, balanceVel: 0, airTrick: null, swipeDir: null, swipeAge: 99, doneDir: null, queuedDir: null, queuedTurn: false, queuedAge: 0, coyote: 0, groundSwipe: null, groundSwipeAge: 0, pushT: 0, pushCd: 0, fakie: false, grindFakie: false, turnCd: 0, turnAge: 99,
       combo: [], comboTimer: 0, score: 0, bestCombo: 0,
       lives: CFG.lives, invuln: 0, bailTimer: 0,
+      bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false,
     };
     this.level.ensure(1500);
   }
 
-  get distance(): number { return Math.floor(this.s.x / 10); }
+  /** A stage's distance stops counting at the finish line. */
+  get distance(): number { return Math.floor((this.stage ? Math.min(this.s.x, this.stage.length) : this.s.x) / 10); }
   get totalScore(): number { return this.s.score + this.distance; }
   get targetSpeed(): number {
     return (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, this.s.x * CFG.speedRamp)) * this.skater.speed;
   }
 
   step(input: Input): SimEvent[] {
+    const st = this.stage;
+    if (!st) return this.advance(input);
+    // past the finish line the skater just rolls on: nothing more can be scored or lost
+    const s = this.s, ev = this.advance(s.finished ? NO_INPUT : input);
+    if (s.finished || s.mode === 'over') return ev;
+    const next = st.checkpoints[s.checkpoint + 1];
+    if (next !== undefined && s.x >= next) {
+      s.checkpoint++; s.checkpointScore = s.score;
+      s.lives = Math.min(CFG.lives, s.lives + CFG.checkpointLives);
+      ev.push({ type: 'checkpoint', index: s.checkpoint });
+    }
+    if (s.x >= st.length) {
+      if (s.combo.length && s.mode !== 'bail') this.bank(ev);
+      s.finished = true;
+      ev.push({ type: 'finish' });
+    }
+    return ev;
+  }
+
+  /** Stages: out of lives. Back to the last checkpoint (or the start) with every life, and the score banked when it was passed. */
+  private respawn(ev: SimEvent[]): void {
+    const s = this.s, st = this.stage!;
+    s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] : 0;
+    s.y = 0; s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed;
+    s.lives = CFG.lives; s.score = s.checkpointScore; s.invuln = CFG.invulnTime; s.continues++;
+    ev.push({ type: 'respawn', index: s.checkpoint });
+  }
+
+  private advance(input: Input): SimEvent[] {
     const s = this.s, dt = CFG.dt, ev: SimEvent[] = [];
     if (s.mode === 'over') return ev;
     s.t += dt;
@@ -147,7 +191,8 @@ export class Sim {
         s.y = Math.max(gy, s.y + s.vy * dt);
         s.bailTimer -= dt;
         if (s.bailTimer <= 0 && s.y <= gy) {
-          if (s.lives <= 0) { s.mode = 'over'; ev.push({ type: 'over' }); }
+          if (s.lives <= 0 && this.stage) this.respawn(ev);
+          else if (s.lives <= 0) { s.mode = 'over'; ev.push({ type: 'over' }); }
           else { s.mode = 'ground'; s.vy = 0; }
         }
         return ev;
@@ -372,6 +417,7 @@ export class Sim {
     s.leftAt = -99;   // a slam wipes the slate
     s.mode = 'bail'; s.combo = []; s.airTrick = null; s.grind = null; s.grindTrick = null; this.clearAir();
     if (!this.freeLives) s.lives -= 1;
+    s.bails++;
     s.bailTimer = CFG.bailTime; s.invuln = CFG.bailTime + CFG.invulnTime;
     s.speed *= CFG.bailSpeedFactor; s.vy = 0; s.pushT = 0; s.fakie = false;
     ev.push({ type: 'bail', reason });

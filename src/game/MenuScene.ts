@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COURSES } from '../core/level';
 import { MAX_LEVEL, levelForXp, xpForLevel } from '../core/progression';
 import { SKATERS } from '../core/skaters';
+import { STAGES } from '../core/stage';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { showFullscreenButton } from './fullscreen';
@@ -99,7 +100,8 @@ export class MenuScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-H', () => how(false));
 
     // which course: a sticker beside SKATE, tap to flip
-    const courseLabel = (c: Save['course']) => { const d = COURSES.find(x => x.id === c)!; return `${d.name}\n${d.blurb}`; };
+    // a stage shows the stars earned on it so far
+    const courseLabel = (c: Save['course']) => { const d = COURSES.find(x => x.id === c)!; return `${d.name}\n${c === 'stage' ? `finish line · ${this.save.stages[STAGES[0].id]?.stars ?? 0} of 3 stars` : d.blurb}`; };
     const courseStyle = { size: 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
     for (const c of COURSES) warm(this, courseLabel(c.id as Save['course']), courseStyle);
     const cx = AW / 2 + 196, cy = 268;
@@ -109,7 +111,7 @@ export class MenuScene extends Phaser.Scene {
     sticker.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-76, -19, 152, 38, 5);
     graf(this, cx, cy - 27, 'course — tap to change', { size: 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
     const course = graf(this, cx, cy, courseLabel(this.save.course), courseStyle).setOrigin(0.5);
-    const flip = () => { this.save.course = this.save.course === 'street' ? 'stacks' : 'street'; writeSave(this.save); course.setText(courseLabel(this.save.course)); sfx.play('tap'); };
+    const flip = () => { this.save.course = COURSES[(COURSES.findIndex(c => c.id === this.save.course) + 1) % COURSES.length].id as Save['course']; writeSave(this.save); course.setText(courseLabel(this.save.course)); sfx.play('tap'); };
     sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', flip);
     this.input.keyboard?.on('keydown-C', flip);
 

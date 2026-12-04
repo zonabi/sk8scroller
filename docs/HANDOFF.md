@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-03, version 0.10.1. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-04, version 0.11.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -20,6 +20,9 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 - Fakie mechanic and all fakie sprites (P-06, P-06a…h): "approved here on that fakie addition".
 
 ## On trial (shipped, no verdict yet)
+
+- **STAGE 1, the first finite stage** (T-23, 0.11.0) — his decisions of 2026-12-04: stages are finite with a finish line; lives everywhere with a checkpoint or two; a crew pal cheering at each checkpoint. On the menu's course sticker (STREET → STACKS → STAGE 1). Street art, about 65 s for the bot, two checkpoints, three stars (finish · 15,000 points · no restarts). Out of lives sends you back to the last checkpoint with full lives and the score you passed it with; it never ends in game over. Rules in `core/stage.ts` + `core/sim.ts`; `?course=stage` for tools. Every number is a guess until he plays it (see "Needs human playtest" in `BACKLOG.md`). **Unplayed by a person.**
+- **Stairs concept redrawn and approved** (2026-12-04: "the new road stairs look right"): steps belong to the sidewalk, the road beside them slopes.
 
 - **Intro cutscene and the story system** (T-20, 0.10.0) — a 31 s title sequence plays on every launch between the loading screen and the menu: the comp flyer, buckles, a card per skater, the H-block skate, the crew on a rail, title. Skip is bottom right (or ESC / Enter / Space); `intro` on the menu replays it. Built from data in `src/cine/`; the story, open questions and how to continue are in `docs/story/README.md`. **Intro revision 4 approved by him 2026-12-03 (0.10.1)** after four rounds of notes on S08 (three-quarter skate, two feet, rail past the camera). Decided: setups, four different makes of skate, crew SK8ATX and comp Global Grind (both tentative). Parked by him: what they want the win for. **His rule: changes to a scene that is in the game go on a review branch first and reach `main` only after he approves** (`docs/story/README.md`). Nothing has been seen on a phone. Three skills were proposed to him for this work: `sk8-story-room`, `sk8-storyboard`, `sk8-cutscene-animate`.
 
@@ -48,10 +51,12 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## Suggested next steps, in order
 
-1. **Second phone session on the P-13 pads (needs the user).** Then compare with S5 in `PLAYTEST.md`: bails per minute (was 6.4), mid-trick slams (4.8), jump presses that did nothing (5.0). Still wanted from the phone: the `?fps` readout, and whether audio starts.
-2. **P-09 mid-trick slams** — the one number that got worse in the last session (see `PLAYTEST.md`, "Open after S3"). Investigate in the recordings before changing anything.
-4. **T-03 manuals, T-06 landing quality** — he said wait on these (2026-11-21).
-5. **T-11 Capacitor iOS shell** once the phone playtest says the web build is worth wrapping.
+1. **His verdict on STAGE 1**, then tune length, checkpoints, the score star and the layout from his recordings (`npm run replay` reads stage runs; they end "at the finish line").
+2. **T-24 slopes** and **T-25 moving camera with parallax** — both approved to start (2026-12-04), separately or in parallel. Cards in `BACKLOG.md`.
+3. **T-26 pickups** once he says which effects he wants; **T-27 lines** (several tracks, 4–5 levels in later cities) after T-24 and T-25.
+4. **Ledge hits on STACKS** (S8 in `PLAYTEST.md`): find the pattern he keeps rolling into around 11–13 s.
+5. Still open in `CITIES.md`: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage. Stars are built but he has not said yes to the three goals.
+6. **T-03 manuals, T-06 landing quality, P-19 jump buffer** — parked by him. **T-11 Capacitor iOS shell** when the web build is worth wrapping.
 
 ## How to work with this user
 
@@ -70,7 +75,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## Known gaps
 
-- Phone: fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
+- Phone: STAGE 1 not yet run on it. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
 - Touches in the black bars beside the game on a wide phone do nothing (Phaser only hears the canvas); the pads sit inside the picture.
 - Flips still rotate the side-view sprite (spins have a proper 8-frame turnaround).
 - Trick descriptions in `TRICKS.md` not yet checked by the user.

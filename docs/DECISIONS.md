@@ -2,6 +2,15 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-04 — A stage sends you back to a checkpoint by itself; it never ends in game over
+His call was "lives everywhere with a checkpoint or two". Built as: a bail costs a life as always, a checkpoint hands one back (`CFG.checkpointLives`), and at zero lives the sim itself puts you at the last checkpoint with full lives and the score you passed it with. No "continue?" prompt: a prompt would be a player choice the recording has to carry, and the pause sheet already has restart and quit. So a stage can always be finished and the stars carry the challenge (finish · score target · no restarts). Would change: if finishing feels unearned, cap the restarts or cost a star for each.
+
+## 2026-12-04 — A stage's layout is fixed; the run's seed only drives the wobble
+`CITIES.md` question 2 (fixed or fresh layouts) is still his to answer. Built fixed (`StageDef.layoutSeed`) because checkpoints, stars and "learn the line" all assume a place you can come back to, and it is one number to make it fresh again. The layout is the street pattern pool at low difficulty (`maxD` 0.14), laid out whole so a restart can go backwards; the endless courses still generate and trim as before.
+
+## 2026-12-04 — Stage 1's numbers are guesses until he plays it
+12,000 world px (the bot takes 59–69 s), checkpoints at thirds, second star at 15,000 points (the bot, which does one trick a jump, scores about 12,000). He asked for a minute or longer and an easier start than the endless street; his own pace and scores on it are unknown.
+
 ## 2026-12-02 — The intro ships on the software cutscene renderer, at 30 pictures a second
 The plan in `docs/story/CRAFT.md` was to rewrite cutscenes as Phaser textures before shipping. The user asked for the intro in the build now, so `IntroScene` paints each frame with the same pure-TypeScript renderer the storyboard uses and uploads it as one 640×360 texture, every other display frame. Measured in headless Chrome: about 6 ms of JS per frame averaged over the intro, against 1.2 ms in a run — acceptable because nothing else is happening and the scene can be skipped at once. Only the first shot is built at boot (one loading step); each later shot's backdrop is built during the shot before it. The game's 3 ms budget still applies to play, and `npm run perf` does not see the intro (`?bot` goes straight to the menu). Unmeasured on a phone: if it stutters there, do the textured rewrite.
 

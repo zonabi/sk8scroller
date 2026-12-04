@@ -35,6 +35,25 @@ await page.goto('http://localhost:4179/?bot&seed=7&course=stacks');
 await wait(1200);
 await page.keyboard.press('Space');
 for (const [name, ms] of [['stacks-1', 5200], ['stacks-2', 3300], ['stacks-3', 4100]]) { await wait(ms); await page.screenshot({ path: `${out}/${name}.png` }); }
+// T-23: a finite stage — the start, a checkpoint with its crew pal, the finish gate, the results
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage');
+await wait(1200);
+await page.keyboard.press('Space');
+const stageX = () => page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return g.sim?.stage ? g.sim.s.x : -1; });
+for (const [name, x] of [['stage-1', 600], ['stage-checkpoint-before', 3880], ['stage-checkpoint', 4010], ['stage-finish-before', 11880]]) {
+  for (let i = 0; i < 1200 && (await stageX()) < x; i++) await wait(50);
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
+for (let i = 0; i < 200 && !(await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.finished)); i++) await wait(50);
+await wait(1200);
+await page.screenshot({ path: `${out}/stage-clear.png` });
+// no input on a stage: slams until the lives run out, and is sent back to the start instead of ending
+await page.goto('http://localhost:4179/?seed=7&course=stage');
+await wait(1200);
+await page.keyboard.press('Space');
+for (let i = 0; i < 400 && !(await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.continues > 0)); i++) await wait(100);
+await wait(150);
+await page.screenshot({ path: `${out}/stage-respawn.png` });
 // no-input run: the skater slams until the run ends, to capture the results screen
 await page.goto('http://localhost:4179/?seed=7');
 await wait(1200);

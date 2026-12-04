@@ -109,6 +109,14 @@ export function warmSkater(scene: Phaser.Scene, id: string): void {
   for (const n of POSE_NAMES) if (hasFakieVersion(n)) skaterTex(scene, id, `fg-${n}`);
 }
 
+const artCache = new Map<string, { ox: number; oy: number }>();
+/** A one-off piece of world art (finish gate, checkpoint flag), drawn the first time it is asked for. */
+export function artTexture(scene: Phaser.Scene, key: string, make: () => { pix: Pix; ox: number; oy: number }): { key: string; ox: number; oy: number } {
+  if (!scene.textures.exists(key) || !artCache.has(key)) { const s = make(); pixTex(scene, key, s.pix); artCache.set(key, { ox: s.ox, oy: s.oy }); }
+  const a = artCache.get(key)!;
+  return { key, ox: a.ox, oy: a.oy };
+}
+
 const featCache = new Map<number, { ox: number; oy: number }>();
 /** Lazily builds the sprite for one level feature. Returns its texture key and anchor. */
 export function featureTexture(scene: Phaser.Scene, f: Feature): { key: string; ox: number; oy: number } {

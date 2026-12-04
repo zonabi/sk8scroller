@@ -62,6 +62,8 @@ export const ONE_SHOTS = {
   },
   bail: (c, o, t) => { hiss(c, o, t, 'lowpass', 2600, 180, 0.8, 0.38, 0.75); tone(c, o, t, 'sawtooth', 210, 48, 0.3, 0.3); tone(c, o, t + 0.09, 'sine', 110, 40, 0.2, 0.5); },
   over: (c, o, t) => { [392, 330, 262, 196].forEach((f, i) => tone(c, o, t + i * 0.13, 'triangle', f, f * 0.97, 0.22, 0.24)); },
+  checkpoint: (c, o, t) => { [659, 784, 1047].forEach((f, i) => { tone(c, o, t + i * 0.07, 'square', f, f, 0.1, 0.11); tone(c, o, t + i * 0.07, 'triangle', f / 2, f / 2, 0.1, 0.16); }); hiss(c, o, t, 'highpass', 3000, 6000, 0.7, 0.3, 0.12); },
+  finish: (c, o, t) => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(c, o, t + i * 0.1, 'square', f, f, i === 6 ? 0.4 : 0.12, 0.11); tone(c, o, t + i * 0.1, 'triangle', f / 2, f / 2, i === 6 ? 0.4 : 0.12, 0.16); }); },
   tap: (c, o, t) => { tone(c, o, t, 'square', 880, 660, 0.05, 0.16); },
   go: (c, o, t) => { tone(c, o, t, 'square', 440, 440, 0.07, 0.12); tone(c, o, t + 0.07, 'square', 660, 660, 0.07, 0.12); tone(c, o, t + 0.14, 'square', 880, 880, 0.14, 0.14); },
 } satisfies Record<string, Recipe>;
@@ -130,6 +132,9 @@ class Sfx {
       case 'bank': this.play('bank', e.count); break;
       case 'bail': this.play('bail'); break;
       case 'over': this.play('over'); break;
+      case 'checkpoint': this.play('checkpoint'); break;
+      case 'respawn': this.play('turn'); break;
+      case 'finish': this.play('finish'); break;
     }
   }
 

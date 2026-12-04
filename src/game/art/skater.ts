@@ -48,6 +48,9 @@ export const POSES = {
   topsoul: { hip: [0, 21], lean: 24, footF: [9, 0, 0, 'front'], footB: [-6, 1, -22], handF: [14, 29], handB: [-9, 35] },
   fishbrain: { hip: [0, 23], lean: 20, footF: [9, 12, 26], footB: [-1, 1, -20], handF: [10, 21], handB: [-10, 39] },
   unity: { hip: [0, 23], lean: 0, footF: [-5, 0, 0, 'front'], footB: [6, 0, 0, 'front'], handF: [13, 35], handB: [-13, 35] },
+  // standing on the sidewalk, arms up: a crew pal at a checkpoint or the finish line (T-23), and you past the line
+  cheer0: { hip: [0, 30], lean: 0, footF: [5, 0], footB: [-5, 0], handF: [11, 54], handB: [-10, 54] },
+  cheer1: { hip: [0, 28], lean: 4, footF: [5, 0], footB: [-6, 0], handF: [13, 47], handB: [-12, 48] },
   // bails
   bail0: { hip: [0, 28], lean: -28, footF: [9, 12, 40], footB: [-6, 5, -30], handF: [5, 50], handB: [-13, 40], head: -15 },
   bail1: { hip: [-3, 7], lean: -72, footF: [13, 4, 55], footB: [10, 0, 15], handF: [-4, 3], handB: [-15, 9], head: 20 },

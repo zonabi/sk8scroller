@@ -21,13 +21,15 @@ export interface Recording {
   seed: number; skaterId: string; playerLevel: number; longRail: boolean;
   /** Which course (absent in recordings made before there was a choice = 'street'). */
   course?: Course;
+  /** Which stage, when the course is 'stage'. */
+  stage?: string;
   cfg: Record<string, number>;
   /** Run-length encoded steps: [count, flags, balance×100] triples, flattened. */
   steps: number[];
   /** Step indices the player flagged with "that felt wrong". */
   marks: number[];
   /** What the live run ended with — replay must reproduce this. */
-  result: { steps: number; score: number; distance: number; lives: number; over: boolean };
+  result: { steps: number; score: number; distance: number; lives: number; over: boolean; /** stages: crossed the finish line */ finished?: boolean };
 }
 
 const DIRS: (Dir | null)[] = [null, 'up', 'down', 'left', 'right'];
@@ -49,10 +51,10 @@ export class Recorder {
   }
   mark(): void { if (this.marks[this.marks.length - 1] !== this.n) this.marks.push(this.n); }
   get length(): number { return this.n; }
-  finish(meta: Pick<Recording, 'app' | 'device' | 'seed' | 'skaterId' | 'playerLevel' | 'longRail' | 'course'>, sim: Sim): Recording {
+  finish(meta: Pick<Recording, 'app' | 'device' | 'seed' | 'skaterId' | 'playerLevel' | 'longRail' | 'course' | 'stage'>, sim: Sim): Recording {
     return {
       v: 1, at: new Date().toISOString(), ...meta, cfg: { ...CFG }, steps: this.steps, marks: this.marks,
-      result: { steps: this.n, score: sim.totalScore, distance: sim.distance, lives: sim.s.lives, over: sim.s.mode === 'over' },
+      result: { steps: this.n, score: sim.totalScore, distance: sim.distance, lives: sim.s.lives, over: sim.s.mode === 'over', ...(sim.s.finished ? { finished: true } : {}) },
     };
   }
 }
@@ -60,7 +62,7 @@ export class Recorder {
 export function* inputsOf(rec: Recording): Generator<Input> {
   for (let k = 0; k < rec.steps.length; k += 3) for (let c = 0; c < rec.steps[k]; c++) yield unpack(rec.steps[k + 1], rec.steps[k + 2]);
 }
-export const simFor = (rec: Recording): Sim => new Sim({ seed: rec.seed, skater: skaterById(rec.skaterId), playerLevel: rec.playerLevel, longRail: rec.longRail, course: rec.course });
+export const simFor = (rec: Recording): Sim => new Sim({ seed: rec.seed, skater: skaterById(rec.skaterId), playerLevel: rec.playerLevel, longRail: rec.longRail, course: rec.course, stage: rec.stage });
 
 // ---- analysis -------------------------------------------------------------------------------
 
@@ -187,7 +189,7 @@ export function report(rec: Recording, a: Analysis = analyse(rec)): string {
   L.push(`device: ${rec.device}`);
   L.push(a.exact ? 'replay: exact match with the live run' : `replay: DOES NOT MATCH the live run (recorded score ${rec.result.score}, replay ${a.score}) — a change leaked outside its switch; treat details below as approximate`);
   if (a.tuningChanged.length) L.push(`played with settings that differ from the current game: ${a.tuningChanged.join(', ')}`);
-  L.push(`\n${a.seconds.toFixed(1)} s · ${a.distance} m · score ${a.score} · ended ${rec.result.over ? 'by running out of lives' : 'early (quit)'}`);
+  L.push(`\n${a.seconds.toFixed(1)} s · ${a.distance} m · score ${a.score} · ended ${rec.result.finished ? 'at the finish line' : rec.result.over ? 'by running out of lives' : 'early (quit)'}`);
   const tot = a.seconds || 1;
   L.push(`time: ${(['ground', 'air', 'grind', 'bail'] as const).map(m => `${m} ${Math.round((a.timeIn[m] / tot) * 100)}%`).join(' · ')}`);
   L.push(`counts: ${Object.entries(a.counts).map(([k, v]) => `${k} ${v}`).join(' · ')}`);

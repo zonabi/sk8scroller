@@ -267,6 +267,34 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
   return { pix: p, ox: 12 - Math.round(w / 2), oy: h + 7 };
 }
 
+/** T-23: the finish gate — two posts with a chequered banner between them, and a chequered strip on the pavement under it. The line is the middle. */
+export function finishGate(): { pix: Pix; ox: number; oy: number } {
+  const W = 84, H = 150, p = new Pix(W + 4, H + 5), gold = ramp(0xffd23f);
+  p.part(q => {
+    for (const x of [3, W - 3]) {
+      q.rect(x, 8, 1, H - 8, STEEL[1]); q.rect(x + 1, 8, 1, H - 8, STEEL[2]); q.rect(x + 2, 8, 1, H - 8, STEEL[3]);
+      q.rect(x - 2, H - 2, 7, 2, STEEL[3]); q.disc(x + 1, 6, 3, 3, gold);
+    }
+    for (let y = 0; y < 20; y++) for (let x = 6; x < W - 3; x++) q.set(x, 14 + y, (Math.floor((x - 6) / 5) + Math.floor(y / 5)) % 2 ? 0x2b2d42 : y < 2 ? 0xffffff : 0xe8e8f4);
+    q.rect(6, 12, W - 9, 2, 0xff3d6e); q.rect(6, 34, W - 9, 2, 0xc2255c);
+    for (let x = 12; x < W - 6; x += 12) q.poly([[x, 36], [x + 6, 36], [x + 3, 42]], [0xffd23f, 0x00d9ff, 0x3dff8f][(x / 12) % 3]);   // bunting under the banner
+  });
+  // painted on the pavement, so no outline
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 12; x++) p.set(W / 2 - 4 + x, H - 2 + y, (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? 0x2b2d42 : 0xf5f5f5);
+  return { pix: p, ox: W / 2 + 2, oy: H };
+}
+/** T-23: a checkpoint's pennant on a pole, in the colour of the crew pal who is standing by it. */
+export function checkpointFlag(color: number): { pix: Pix; ox: number; oy: number } {
+  const H = 70, p = new Pix(34, H + 2), c = ramp(color);
+  p.part(q => {
+    q.rect(3, 4, 1, H - 4, STEEL[1]); q.rect(4, 4, 1, H - 4, STEEL[3]); q.rect(1, H - 2, 6, 2, STEEL[3]); q.disc(3.5, 3, 2, 2, ramp(0xffd23f));
+    q.poly([[5, 6], [30, 14], [5, 22]], c[1]);
+    q.poly([[5, 6], [30, 14], [5, 10]], c[2]); q.poly([[5, 18], [30, 14], [5, 22]], c[0]);
+    q.rect(5, 12, 9, 4, 0xf5f5f5);
+  });
+  return { pix: p, ox: 3, oy: H };
+}
+
 export function wheelIcon(): Pix {
   const p = new Pix(16, 16);
   p.part(q => { q.disc(8, 8, 6.5, 6.5, ramp(0xffd23f)); q.disc(8, 8, 2.6, 2.6, ramp(0x8a94ae)); q.set(8, 8, INK); });

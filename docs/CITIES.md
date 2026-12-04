@@ -153,5 +153,6 @@ SK8 SCROLLER
 - **Pickups:** a few items to collect along the way, floating and clearly not obstacles. His first idea: power-ups that last the stage (more speed, or a stat raised). Not settled.
 - **Stars:** he asked what was meant; not yet agreed.
 - **Several tracks to ride:** early cities have 1–2, maybe 3 levels of rails and ledges; later ones 4–5. Lots of vertical action, and "lines" (routes that link several rails, objects and tricks) that connect if you can jump across, or by going up a ramp or slope to jump higher.
+- **Built from these answers as STAGE 1** (T-23, 0.11.0): see `HANDOFF.md`. Stars were built as finish · score target · no restarts, pending his view; layouts are fixed, pending question 2.
 - Questions 2–7 are still open.
 - **Bails on a finite stage (2026-12-04):** lives everywhere, with a checkpoint or two per stage. His reason: it lets stages grow toward 3–5 minutes long.

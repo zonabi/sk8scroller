@@ -5,21 +5,25 @@ import { isGrindable, type Feature } from '../core/level';
 import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, simFor } from '../core/replay';
 import { Sim, comboValue, type Input, type SimEvent } from '../core/sim';
-import { skaterById, type SkaterDef } from '../core/skaters';
+import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
+import { STAR_LABELS, stageStars } from '../core/stage';
 import { TRICKS, TRICK_LIST } from '../core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
+import { checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
 import { loadSave, writeSave } from './storage';
-import { SPRITE, dropFeatureTexture, featureTexture, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
+import { SPRITE, artTexture, dropFeatureTexture, featureTexture, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, AW, APP_VERSION, GROUND, K, PAL, PLAYER_X, Z, Z_KEY } from './view';
 
+/** T-23: something standing at a fixed place on a stage — a checkpoint flag or the finish gate, with a crew pal cheering beside it. */
+interface Marker { wx: number; img: Phaser.GameObjects.Image; ox: number; oy: number; pal: Phaser.GameObjects.Image; palDx: number; palKeys: [string, string]; passedAt: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: number; size: number }
 const TURN_SECS = 0.22;
 /** Tint for a deck with 0, 1 or 2 lower decks in front of it. */
@@ -72,6 +76,8 @@ export class GameScene extends Phaser.Scene {
   private popN = 0;
   private paused = false;
   /** The playable tutorial, when this run is one (started with { tutorial: true }). */
+  /** T-23: checkpoint flags and the finish gate, when this run is a stage. */
+  private markers: Marker[] = [];
   private tut: Tutorial | null = null;
   private tutKind: ControlKind = 'keys';
   private tutLefty = false;
@@ -89,7 +95,7 @@ export class GameScene extends Phaser.Scene {
     const wantTutorial = !!data?.tutorial && !this.bot && !playback;
     this.tut = null;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
-    const picked = q.get('course') === 'stacks' ? 'stacks' : q.get('course') === 'street' ? 'street' : save.course;
+    const asked = q.get('course'), picked = asked === 'stacks' || asked === 'street' || asked === 'stage' ? asked : save.course;
     this.sim = new Sim({ seed, skater: this.skater, playerLevel: levelForXp(save.xp), longRail: q.has('rail'), course: wantTutorial ? 'tutorial' : picked });
     // every human run is recorded (see core/replay.ts); ?replay=<file> plays one back instead
     this.rec = this.bot || playback || wantTutorial ? null : new Recorder();
@@ -126,6 +132,8 @@ export class GameScene extends Phaser.Scene {
     this.fakieTag = graf(this, 14, 52, 'FAKIE', { font: 'piece', size: 14, fill: [PAL.cyan, PAL.green], block: PAL.ink, angle: -5 });
     this.fakieTag.img.setVisible(false);
     for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
+    this.markers = [];
+    if (this.sim.stage) this.buildStage();
 
     this.ctl = new InputController(this, () => this.sim.s.mode, save.tilt, save.lefty);
     if (wantTutorial) this.startTutorial(save.lefty);
@@ -155,7 +163,7 @@ export class GameScene extends Phaser.Scene {
       if (this.frozen) { this.acc = 0; break; }
       let input: Input;
       if (this.replayIn) { const n = this.replayIn.next(); if (n.done) { this.frozen = true; break; } input = n.value; }
-      else input = this.bot ? botInput(this.sim) : this.rec ? this.rec.push(this.ctl.sample()) : this.ctl.sample();
+      else input = this.bot ? botInput(this.sim) : this.rec && !this.finished ? this.rec.push(this.ctl.sample()) : this.ctl.sample();   // the recording ends at the finish line
       const ev = this.sim.step(input);
       for (const e of ev) this.onEvent(e);
       if (this.tut) for (const e of this.tut.step(this.sim, ev)) this.onTutorial(e);
@@ -165,8 +173,46 @@ export class GameScene extends Phaser.Scene {
       if (this.turnAnim > 0) this.turnAnim -= CFG.dt;
     }
     const s = this.sim.s;
-    sfx.frame(s.mode, s.speed, s.grind ? (s.grind.kind as 'rail' | 'ledge') : null, s.balance);
+    sfx.frame(s.finished ? 'over' : s.mode, s.speed, s.grind ? (s.grind.kind as 'rail' | 'ledge') : null, s.balance);
     this.draw();
+  }
+
+  // ---- stages (T-23) ---------------------------------------------------------
+  /** Flags, the finish gate and the crew: everything is drawn here, before the run, so passing a checkpoint only moves sprites. */
+  private buildStage(): void {
+    const st = this.sim.stage!, pals = SKATERS.filter(k => k.id !== this.skater.id);
+    const stand = (wx: number, i: number, art: { key: string; ox: number; oy: number }, palDx: number): void => {
+      const pal = pals[i % pals.length], palKeys: [string, string] = [skaterTex(this, pal.id, 'cheer0'), skaterTex(this, pal.id, 'cheer1')];
+      this.markers.push({
+        wx, ox: art.ox, oy: art.oy, palDx, palKeys, passedAt: -99,
+        img: this.bg.add(this.add.image(-200, 0, art.key).setOrigin(0).setDepth(7)),
+        // the pal stands back on the sidewalk, by the wall: behind every rail and a shade darker
+        pal: this.bg.add(this.add.image(-200, 0, palKeys[0]).setOrigin(SPRITE.ox / SPRITE.frame, (SPRITE.gy + 1) / SPRITE.frame).setDepth(7.5).setTint(0xd4d4e6)),
+      });
+    };
+    st.checkpoints.forEach((wx, i) => stand(wx, i, artTexture(this, `cp-flag-${pals[i % pals.length].id}`, () => checkpointFlag(pals[i % pals.length].colors.hair)), 64));
+    stand(st.length, st.checkpoints.length, artTexture(this, 'finish-gate', finishGate), 58);
+    for (const t of ['CHECKPOINT!', 'BACK TO THE CHECKPOINT', 'BACK TO THE START']) warm(this, t, t === 'CHECKPOINT!' ? CALL.air : CALL.grind);
+  }
+  private drawStage(camW: number): void {
+    const s = this.sim.s, st = this.sim.stage!;
+    for (const m of this.markers) {
+      const x = Math.floor((m.wx - camW) * K), on = x > -120 && x < AW + 120;
+      m.img.setVisible(on); m.pal.setVisible(on);
+      if (!on) continue;
+      m.img.setPosition(x - m.ox, GROUND - m.oy - 4);
+      // the pal watches you come, goes wild as you arrive, and turns to watch you go
+      const hyped = (s.x < m.wx && m.wx - s.x < 260) || s.t - m.passedAt < 1.6, beat = Math.floor(s.t * (hyped ? 7 : 2.5)) % 2;
+      m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, GROUND - 5 - (hyped && beat ? 3 : 0));
+    }
+    // how far along: a strip on the road with a pip per checkpoint and a marker for you
+    const g = this.gfx, x0 = AW / 2 - 110, w = 220, y = AH - 8, at = Math.min(1, Math.max(0, s.x / st.length));
+    g.fillStyle(PAL.ink, 0.8).fillRoundedRect(x0 - 3, y - 3, w + 6, 8, 4);
+    g.fillStyle(PAL.steel, 0.5).fillRect(x0, y, w, 2);
+    g.fillStyle(PAL.green, 1).fillRect(x0, y, w * at, 2);
+    for (let i = 0; i < st.checkpoints.length; i++) g.fillStyle(i <= s.checkpoint ? PAL.green : PAL.white, 1).fillRect(x0 + (w * st.checkpoints[i]) / st.length - 1, y - 2, 2, 6);
+    g.fillStyle(PAL.yellow, 1).fillRect(x0 + w - 2, y - 2, 3, 6);
+    g.fillStyle(PAL.pink, 1).fillCircle(x0 + w * at, y + 1, 3);
   }
 
   // ---- tutorial ------------------------------------------------------------
@@ -233,6 +279,14 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(200, 0.01); this.burst(14, PAL.pink, 3);
         break;
       case 'over': this.finish(); break;
+      case 'checkpoint': {
+        this.popup('CHECKPOINT!', 'air');
+        const m = this.markers[e.index];
+        if (m) { m.passedAt = s.t; for (let i = 0; i < 18; i++) this.sparks.push({ x: PLAYER_X + 6, y: GROUND - 40, vx: Phaser.Math.Between(-90, 130), vy: Phaser.Math.Between(-220, -60), life: 0.7, color: HYPE[2 + (i % 5)], size: 3 }); }
+        break;
+      }
+      case 'respawn': this.popup(e.index < 0 ? 'BACK TO THE START' : 'BACK TO THE CHECKPOINT', 'grind'); this.landT = 0; break;
+      case 'finish': { const m = this.markers[this.markers.length - 1]; if (m) m.passedAt = s.t; this.finish(); break; }
     }
     this.lives.forEach((img, i) => img.setAlpha(i < s.lives ? 1 : 0.25).setTint(i < s.lives ? 0xffffff : 0x555577));
   }
@@ -262,6 +316,7 @@ export class GameScene extends Phaser.Scene {
     const s = this.sim.s;
     if (s.mode === 'grind') return s.grindTrick as PoseName;
     if (s.mode === 'bail') return s.bailTimer > CFG.bailTime * 0.45 ? 'bail0' : 'bail1';
+    if (s.finished && s.mode === 'ground') return Math.floor(s.t * 5) % 2 ? 'cheer1' : 'cheer0';   // past the line: arms up
     if (s.mode === 'over') return 'bail1';
     if (s.mode === 'air') {
       if (s.airTrick) {
@@ -335,6 +390,7 @@ export class GameScene extends Phaser.Scene {
     g.clear(); this.fx.clear();
     for (const p of this.sparks) { this.fx.fillStyle(p.color, 1); this.fx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size); }
     if (s.mode === 'grind') this.drawBalance(g, feetY - 78, s.balance);
+    if (this.markers.length) this.drawStage(camW);
 
     this.bg.flush();
 
@@ -376,7 +432,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---- end of run -----------------------------------------------------------
   private snapshot() {
-    return this.rec!.finish({ app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course }, this.sim);
+    return this.rec!.finish({ app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course, ...(this.sim.stage ? { stage: this.sim.stage.id } : {}) }, this.sim);
   }
 
   private finish(): void {
@@ -401,14 +457,39 @@ export class GameScene extends Phaser.Scene {
     // couldn't hold 60fps for a good part of a real run → render one zoom step lower from the next launch
     if (!this.bot && this.runMs > 8000 && this.slowMs / this.runMs > 0.3 && Z > 2) localStorage.setItem(Z_KEY, String(Z - 1));
 
+    const st = this.sim.stage, cleared = !!st && this.sim.s.finished;
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.72).setOrigin(0).setDepth(90);
-    graf(this, AW / 2, 62, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5);
-    num(this, AW / 2, 128, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0.5, '0123456789').setText(`${total}`).setScale(1.45);
-    graf(this, AW / 2, 176, `best combo ${this.sim.s.bestCombo}   ·   ${this.sim.distance} m   ·   +${gained} xp`, { size: 12, ephemeral: true }).setOrigin(0.5);
-    if (after > before) {
+    const levelUp = (y: number): void => {
+      if (after <= before) return;
       const names: string[] = [];
       for (let l = before + 1; l <= after; l++) names.push(...unlocksAt(l).map(t => t.name));
-      graf(this, AW / 2, 208, `LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), { font: 'piece', size: 20, fill: [PAL.green, PAL.cyan], angle: 2, ephemeral: true }).setOrigin(0.5);
+      graf(this, AW / 2, y, `LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), { font: 'piece', size: 20, fill: [PAL.green, PAL.cyan], angle: 2, ephemeral: true }).setOrigin(0.5);
+    };
+    const score = (y: number, scale: number) => num(this, AW / 2, y, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0.5, '0123456789').setText(`${total}`).setScale(scale);
+    if (cleared) {
+      // a stage: what you earned, as three stars
+      const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t };
+      const stars = stageStars(st, r), labels = STAR_LABELS(st), count = stars.filter(Boolean).length;
+      if (real) { const old = save.stages[st.id]; save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, count), best: Math.max(old?.best ?? 0, total) }; writeSave(save); }
+      graf(this, AW / 2, 44, 'STAGE CLEAR', { font: 'piece', size: 46, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5);
+      const g = this.add.graphics().setDepth(95);
+      stars.forEach((on, i) => {
+        const cx = AW / 2 + (i - 1) * 92, cy = 104, pts: number[] = [];
+        for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rad = k % 2 ? 7.5 : 18; pts.push(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
+        g.fillStyle(PAL.ink, 1).fillCircle(cx + 2, cy + 3, 21);
+        g.fillStyle(on ? PAL.yellow : PAL.plum, 1).lineStyle(2.5, on ? PAL.orange : PAL.ink, 1);
+        g.beginPath(); g.moveTo(pts[0], pts[1]); for (let k = 2; k < 20; k += 2) g.lineTo(pts[k], pts[k + 1]); g.closePath(); g.fillPath(); g.strokePath();
+        graf(this, cx, cy + 27, labels[i], { size: 8, fill: on ? PAL.white : PAL.steel, ephemeral: true }).setOrigin(0.5);
+      });
+      score(164, 1.15);
+      const secs = Math.round(r.seconds);
+      graf(this, AW / 2, 200, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5);
+      levelUp(226);
+    } else {
+      graf(this, AW / 2, 62, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5);
+      score(128, 1.45);
+      graf(this, AW / 2, 176, `best combo ${this.sim.s.bestCombo}   ·   ${this.sim.distance} m   ·   +${gained} xp`, { size: 12, ephemeral: true }).setOrigin(0.5);
+      levelUp(208);
     }
     this.time.delayedCall(500, () => {
       graf(this, AW / 2 - 90, 266, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));

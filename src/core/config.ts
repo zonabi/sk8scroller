@@ -91,6 +91,8 @@ const DEF = {
   balanceCarry: 1,          // how much of that lean comes back at once (1 = all of it)
   relockKick: 1,            // landing back on a rail inside the window shoves the lean further the way it already leans
   stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
+  // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)
+  checkpointLives: 1,       // lives handed back when you pass a checkpoint (never above the starting number)
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
@@ -113,6 +115,7 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'checkpointLives', group: 'T-23 Stages', label: 'Lives given back at a checkpoint', kind: 'slider', min: 0, max: 3, step: 1, hint: 'Stages only. Out of lives = back to the last checkpoint with all of them' },
   { key: 'balanceCarryMs', group: 'P-18 The lean follows you', label: 'How long the lean is remembered (ms)', kind: 'slider', min: 0, max: 6000, step: 250, hint: 'Leave a rail leaning, lock onto a rail again within this time: you start with that lean, less the longer you were off. 0 = every grind starts level (before)' },
   { key: 'balanceCarry', group: 'P-18 The lean follows you', label: 'How much of it comes back', kind: 'slider', min: 0, max: 1, step: 0.05 },
   { key: 'relockKick', group: 'P-18 The lean follows you', label: 'Jolt when you land back on a rail', kind: 'slider', min: 0, max: 2, step: 0.05, hint: 'Pushes the lean further the way it already leans. 0 = landing is free' },

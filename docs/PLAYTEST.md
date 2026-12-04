@@ -54,6 +54,13 @@ How feel changes are made on this project, and the record of each one.
 - 56 trick swipes did nothing. Not yet broken down (on the ground with no jump following, during a trick, or on cooldown).
 - Progression is still far too fast: one good run maxes the level.
 
+**S8 (2026-11-27, Mac Safari, keyboard, from a reset save; read 2026-12-03, not kept as golden runs).** 10 runs, 6.9 min on 0.9.6, all exact: 1 STREET (NOVA, 97 s, 109,163 points — his longest) and 9 STACKS (TANK, 5.3 min).
+- *P-18 on STACKS is less harsh than S7's seven runs suggested:* bails 4.3 a minute (S7 with P-18: 7.8), balance falls 10 in 107 grinds, 9% (was 13 in 48), median run 36 s (was 22 s). It still bites: 5 of the 10 falls came within 0.1 s of locking on, which is the carried lean tipping him straight off.
+- *New: rolling into ledges.* 8 of 9 obstacle bails on STACKS were a ledge hit with no jump, five of them 11–13 s into the run. Looks like one early pattern that does not read as "jump this" (the ledge under a shop awning is the suspect). Not yet investigated.
+- *Jump buffer (P-19):* none of the 19 ignored jump presses was within reach of one. He parked P-19 on 2026-12-03.
+
+**Phone, 2026-12-04:** 60 fps / 16.7 ms on his iPhone on STREET and STACKS (numbers in `CLAUDE.md`). Safari showed its speaker icon during runs.
+
 ## Changes
 
 | ID | Status | Player's note | Evidence (session) | Change | Switches |

@@ -1,4 +1,5 @@
 import { Rng } from './rng';
+import type { StageDef } from './stage';
 
 export type FeatureKind = 'rail' | 'ledge' | 'kicker' | 'cone' | 'barrier';
 export interface Feature {
@@ -22,12 +23,16 @@ export function railY(f: Feature, x: number): number {
   return f.h + (f.h2 - f.h) * t;
 }
 
-/** Which course a level is. 'street' and 'stacks' are endless generated runs with different pattern pools; 'tutorial' starts empty and is laid out lesson by lesson (core/tutorial.ts). */
-export type Course = 'street' | 'stacks' | 'tutorial';
+/**
+ * Which course a level is. 'street' and 'stacks' are endless generated runs with different pattern pools; 'tutorial' starts empty
+ * and is laid out lesson by lesson (core/tutorial.ts); 'stage' is finite, with a finish line and checkpoints (core/stage.ts).
+ */
+export type Course = 'street' | 'stacks' | 'tutorial' | 'stage';
 /** Courses a player can pick on the menu. */
 export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
   { id: 'street', name: 'STREET', blurb: 'one level of rails' },
   { id: 'stacks', name: 'STACKS', blurb: 'rails above rails' },
+  { id: 'stage', name: 'STAGE 1', blurb: 'finish line · 2 checkpoints' },
 ];
 
 /** Length of the practice rail: about 10 seconds of grinding at early-run speed. */
@@ -153,7 +158,35 @@ export class Level {
   /** Practice aid: world x at which to drop one very long flat rail (0 = none). */
   private longRailAt: number;
   readonly course: Course;
-  constructor(seed: number, opts: { longRailAt?: number; course?: Course } = {}) { this.rng = new Rng(seed); this.longRailAt = opts.longRailAt ?? 0; this.course = opts.course ?? 'street'; }
+  /** The stage being skated, when the course is 'stage'. */
+  readonly stage: StageDef | null;
+  constructor(seed: number, opts: { longRailAt?: number; course?: Course; stage?: StageDef } = {}) {
+    this.rng = new Rng(seed); this.longRailAt = opts.longRailAt ?? 0; this.course = opts.course ?? 'street';
+    this.stage = this.course === 'stage' ? opts.stage ?? null : null;
+    if (this.stage) this.layOutStage(this.stage);
+  }
+
+  /**
+   * A stage is laid out whole, once, and never trimmed: you can be sent back to a checkpoint. Street patterns, gentler than
+   * the endless course (difficulty tops out at `maxD`, more room between patterns), with clear street around every
+   * checkpoint and before the finish line.
+   */
+  private layOutStage(st: StageDef): void {
+    const LONGEST = 400;   // no pattern available at stage difficulty is longer than this
+    while (this.genX < st.length - 500) {
+      const cp = st.checkpoints.find(c => this.genX + LONGEST > c - 60 && this.genX < c + 140);
+      if (cp !== undefined) { this.genX = cp + 140; continue; }
+      const d = st.maxD * (this.genX / st.length);
+      const pool = PATTERNS.filter(p => p.minD <= d);
+      let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
+      let p = pool[0];
+      for (const c of pool) { r -= c.weight; if (r <= 0) { p = c; break; } }
+      const at = this.genX, len = p.make(this, at, d);
+      if (at + len > st.length - 420) { this.features = this.features.filter(f => f.x < at); break; }   // would crowd the finish line
+      this.genX += len + st.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
+    }
+    this.features.sort((a, b) => a.x - b.x);
+  }
 
   add(kind: FeatureKind, x: number, w: number, h: number, h2?: number, skin?: RailSkin): Feature {
     const f: Feature = { id: this.nextId++, kind, x, w, h, h2 };
@@ -164,6 +197,7 @@ export class Level {
 
   /** Generate features up to world x and drop ones far behind `behindX`. */
   ensure(x: number, behindX = -Infinity): void {
+    if (this.stage) return;
     while (this.course !== 'tutorial' && this.genX < x) {
       if (this.longRailAt && this.genX >= this.longRailAt) {
         this.add('rail', this.genX, LONG_RAIL, 24);

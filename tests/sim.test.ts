@@ -7,6 +7,7 @@ import { MAX_LEVEL, legacyLevelForXp, levelForXp, xpForLevel, xpFromRun } from '
 import { trickForSlot } from '../src/core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../src/core/tutorial';
 import { CFG, withTuning } from '../src/core/config';
+import { STAGES, stageStars } from '../src/core/stage';
 
 const mk = (seed = 1, playerLevel = 1) => {
   const sim = new Sim({ seed, skater: SKATERS[0], playerLevel });
@@ -542,5 +543,95 @@ describe('fairness', () => {
     }
     d.sort((a, b) => a - b);
     expect(d[20]).toBeGreaterThan(600);
+  });
+});
+
+describe('stages (T-23)', () => {
+  const stage = (seed = 1) => new Sim({ seed, skater: SKATERS[0], playerLevel: 1, course: 'stage' });
+  const types = (sim: Sim, steps: number, input: Input = press({})) => { const seen: string[] = []; for (let i = 0; i < steps; i++) for (const e of sim.step(input)) seen.push(e.type); return seen; };
+
+  it('has the same layout every attempt, whatever the run seed', () => {
+    const a = stage(1), b = stage(999);
+    expect(a.level.features).toEqual(b.level.features);
+    expect(a.level.features.length).toBeGreaterThan(12);
+  });
+  it('keeps the street clear around checkpoints and before the finish line', () => {
+    const sim = stage(), st = STAGES[0];
+    for (const f of sim.level.features) {
+      for (const c of st.checkpoints) expect(f.x + f.w < c - 50 || f.x > c + 100).toBe(true);
+      expect(f.x + f.w).toBeLessThan(st.length - 300);
+    }
+  });
+  it('the bot reaches the finish line, passing every checkpoint, and the stage then stops scoring', () => {
+    const sim = stage(3), seen: string[] = [];
+    for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) seen.push(e.type);
+    expect(sim.s.finished).toBe(true);
+    expect(seen.filter(t => t === 'checkpoint').length).toBe(STAGES[0].checkpoints.length);
+    expect(seen.filter(t => t === 'finish').length).toBe(1);
+    expect(seen).not.toContain('over');
+    const score = sim.totalScore;
+    expect(types(sim, 300, press({ jumpPressed: true }))).toEqual([]);   // rolling on past the line: no input, no events
+    expect(sim.totalScore).toBe(score);
+    expect(sim.s.mode).toBe('ground');
+    expect(stageStars(STAGES[0], { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t })[0]).toBe(true);
+  });
+  it('out of lives before any checkpoint: back to the start with every life, not game over', () => {
+    const sim = stage();
+    const seen = types(sim, 60 * 60, NO_INPUT);   // no input: slams into things until the lives run out
+    expect(seen).toContain('respawn');
+    expect(seen).not.toContain('over');
+    expect(sim.s.continues).toBeGreaterThan(0);
+    expect(sim.s.mode).not.toBe('over');
+  });
+  it('a checkpoint hands a life back and is where you return to, with the score you passed it with', () => {
+    const sim = stage(), st = STAGES[0];
+    sim.level.features.length = 0;                 // an empty street, so nothing is in the way
+    sim.s.lives = 1; sim.s.score = 500;
+    sim.s.x = st.checkpoints[0] - 5;
+    expect(types(sim, 5)).toContain('checkpoint');
+    expect(sim.s.checkpoint).toBe(0);
+    expect(sim.s.lives).toBe(1 + CFG.checkpointLives);
+    sim.s.score = 900;                             // earned after the checkpoint…
+    sim.level.add('barrier', sim.s.x + 60, 12, 22); sim.level.add('barrier', sim.s.x + 900, 12, 22);
+    const seen = types(sim, 20 * 60, NO_INPUT);
+    expect(seen.filter(t => t === 'respawn').length).toBeGreaterThan(0);
+    expect(sim.s.checkpoint).toBe(0);
+    expect(sim.s.score).toBe(500);                 // …is lost when you are sent back
+    expect(sim.s.x).toBeGreaterThanOrEqual(st.checkpoints[0]);
+  });
+  it('lives never go above the starting number at a checkpoint', () => {
+    const sim = stage();
+    sim.level.features.length = 0;
+    sim.s.x = STAGES[0].checkpoints[0] - 5;
+    run(sim, 5);
+    expect(sim.s.lives).toBe(CFG.lives);
+  });
+  it('crossing the line banks the combo in hand', () => {
+    const g = stage();
+    g.level.features.length = 0; g.level.add('rail', STAGES[0].length - 300, 400, 24);   // a rail that runs over the line
+    g.s.x = STAGES[0].length - 380; g.s.checkpoint = 1;
+    const ev: string[] = [];
+    for (let i = 0; i < 400 && !g.s.finished; i++) for (const e of g.step(botInput(g))) ev.push(e.type);
+    expect(ev).toContain('grindStart');
+    expect(ev.indexOf('bank')).toBeGreaterThan(-1);
+    expect(ev[ev.length - 1]).toBe('finish');
+    expect(g.s.score).toBeGreaterThan(0);
+    expect(g.s.combo.length).toBe(0);
+  });
+  it('a stage run records and replays exactly', () => {
+    const sim = stage(11), rec = new Recorder();
+    for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) sim.step(rec.push(botInput(sim)));
+    const r = rec.finish({ app: 'test', device: 'test', seed: 11, skaterId: SKATERS[0].id, playerLevel: 1, longRail: false, course: 'stage', stage: 'stage1' }, sim);
+    expect(r.result.finished).toBe(true);
+    const a = analyse(r);
+    expect(a.exact).toBe(true);
+    expect(report(r, a)).toContain('at the finish line');
+  });
+  it('the endless courses are untouched: no stage, and running out of lives still ends the run', () => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 });
+    expect(sim.stage).toBeNull();
+    const seen: string[] = []; for (let i = 0; i < 90 * 60; i++) for (const e of sim.step(NO_INPUT)) seen.push(e.type);
+    expect(seen).toContain('over');
+    expect(seen).not.toContain('respawn');
   });
 });
