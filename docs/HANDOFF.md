@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-02, version 0.10.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-03, version 0.10.1. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -21,7 +21,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## On trial (shipped, no verdict yet)
 
-- **Intro cutscene and the story system** (T-20, 0.10.0) — a 31 s title sequence plays on every launch between the loading screen and the menu: the comp flyer, buckles, a card per skater, the H-block skate, the crew on a rail, title. Skip is bottom right (or ESC / Enter / Space); `intro` on the menu replays it. Built from data in `src/cine/`; the story, open questions and how to continue are in `docs/story/README.md`. He has not given notes on the shots yet, the story questions (crew name, comp name, who rides which setup, what they want the win for) are unanswered, and nothing has been seen on a phone. Three skills were proposed to him for this work: `sk8-story-room`, `sk8-storyboard`, `sk8-cutscene-animate`.
+- **Intro cutscene and the story system** (T-20, 0.10.0) — a 31 s title sequence plays on every launch between the loading screen and the menu: the comp flyer, buckles, a card per skater, the H-block skate, the crew on a rail, title. Skip is bottom right (or ESC / Enter / Space); `intro` on the menu replays it. Built from data in `src/cine/`; the story, open questions and how to continue are in `docs/story/README.md`. **Intro revision 4 approved by him 2026-12-03 (0.10.1)** after four rounds of notes on S08 (three-quarter skate, two feet, rail past the camera). Decided: setups, four different makes of skate, crew SK8ATX and comp Global Grind (both tentative). Parked by him: what they want the win for. **His rule: changes to a scene that is in the game go on a review branch first and reach `main` only after he approves** (`docs/story/README.md`). Nothing has been seen on a phone. Three skills were proposed to him for this work: `sk8-story-room`, `sk8-storyboard`, `sk8-cutscene-animate`.
 
 - **P-11 progression pacing** — his target: 1–2 runs of 3–5 min per level. Built as about five minutes of play per level (XP = seconds + points/1000). His runs are far shorter than 3–5 min (median 35 s), so check with him whether levels feel right from a reset save.
 - **Pause and settings** (T-05) — pause button / P / ESC / auto on app switch; settings sheet with sound, left-handed pads, tilt, reset progress. All HTML sheets share `game/panels.ts`. Unseen by him.

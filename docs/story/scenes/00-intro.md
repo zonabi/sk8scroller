@@ -1,7 +1,7 @@
 # Scene 00 — Intro / title sequence
 
 Source of truth: `src/cine/scenes/intro.ts`. Sheet: `../boards/intro.png`. Shot table: `../boards/intro.shots.md`.
-Status: **in the game since 0.10.0, still awaiting his first review of the shots.**
+Status: **revision 4 approved by him 2026-12-03 and in the game since 0.10.1.**
 
 ![Intro storyboard](../boards/intro.png)
 
@@ -16,17 +16,17 @@ In 30 seconds, with no words: there is a comp → these four are a crew → thei
 | The goal | S01 | 0:00–0:03.6 | Tilt down from the skyline to a flyer on a wall. Push in until it fills the frame |
 | Gear up | S02, S03a–c | 0:03.6–0:06.5 | Four buckles snap shut, one long and three quick. Rhythm: 1 … 2-3-4 |
 | Roll call | S04–S07 | 0:06.5–0:14.5 | One card each: face, name, what they ride, their grind. Sides alternate |
-| The skate | S08 | 0:14.5–0:18.1 | A skate drops onto a rail and locks on its H-block. Pull out, name the parts |
-| Roll-out | S09 | 0:18.1–0:26.1 | Tight on one skater → pull out to all four → dutch push-in on the grind → out → they launch |
-| Freeze | S10 | 0:26.1–0:27.9 | Top of the jump, four different grabs |
-| Title | S11 | 0:27.9–0:31.1 | Title slams in; the crew rolls through under it |
+| The skate | S08 | 0:14.5–0:16.9 | Three-quarter view down a rail: two feet land, lock on their H-blocks and grind toward us, knees out |
+| Roll-out | S09 | 0:16.9–0:24.9 | Tight on one skater → pull out to all four → dutch push-in on the grind → out → they launch |
+| Freeze | S10 | 0:24.9–0:26.7 | Top of the jump, four different grabs; SK8ATX slams in |
+| Title | S11 | 0:26.7–0:29.9 | Title slams in; the crew rolls through under it |
 
 ## Choices worth knowing about
 
 - **The flyer comes first** so every later shot reads as "getting ready for that". It is on the wall again in S09.
 - **Close-ups are drawn big, not zoomed.** The 72 px game sprite can't carry a face or a skate, so cards and
   the skate use dedicated art (`src/cine/art.ts`); wide shots use the real game sprites and street.
-- **The rail in S08 is seen end-on** — that is the only angle where a side-on skate can show the H-block doing its job.
+- **S08 is a three-quarter view** (his direction): the rail runs away from the camera and past it, and the skate is the side view turned and given thickness (`skate3q()`).
 - **Roll-out order** is RIO, NOVA, DEX, TANK. It should become "the skater you picked leads".
 
 ## Open for his review
@@ -39,7 +39,7 @@ In 30 seconds, with no words: there is a comp → these four are a crew → thei
 
 ## Review notes
 
-### 2026-12-03 — his first notes (revision 1, on branch `intro-review`, awaiting approval — not in the game)
+### 2026-12-03 — his first notes (revision 1)
 
 1. "The H block looks alright, however I would say the two smaller inner wheels on the skate look way too small. They should be roughly 70% the size of the outer wheels."
    → Inner wheels on the anti-rocker went from 10 to 13 against 18 (72%). `bigSkate()` in `src/cine/art.ts`.
@@ -53,7 +53,7 @@ In 30 seconds, with no words: there is a comp → these four are a crew → thei
 Checked as stills only. He should watch S08 looped for the rail, and S10 for the name landing.
 
 
-### 2026-12-03 — revision 2 (on branch `intro-review`, awaiting approval — not in the game)
+### 2026-12-03 — revision 2
 
 5. "Skate needs to also turn slightly to look right. Have it slide down the rail a bit too (add legs, and maybe the other leg foot further away from camera)."
    → S08 is now a three-quarter view. `skate3q()` turns the side-view skate toward the camera (toe nearer: bigger and lower) and gives the boot, frame and wheels thickness by sweeping each part back along the rail's direction. Two feet with trouser legs land on the rail, the second one further up it, smaller and dimmer. They lock at 0.6 s and grind toward the camera until 2.4 s; the camera tracks the near foot, then pulls out for the callouts. S08 grew from 3.6 s to 3.8 s (later timecodes shift by 0.2 s).
@@ -62,7 +62,7 @@ Checked as stills only. He should watch S08 looped for the rail, and S10 for the
 Known weak spots to judge: the swept "far side" of the boot is a flat tone; the rail stub is drawn in front of the H-block rather than visibly inside its groove. Checked as stills only — loop S08 for the slide.
 
 
-### 2026-12-03 — revision 3 (on branch `intro-review`, awaiting approval — not in the game)
+### 2026-12-03 — revision 3
 
 7. "The '3d' depth of the skate looks a bit off… adding some dark lines and reducing the depth slightly could fix it. It looks boxy." → boot depth 30 → 20, frame 12 → 9; ink lines along the edges that run back through the skate, and an ink outline round the whole shape (`skate3q()`).
 8. "Make the H-block a slightly different gray to match the frame better." → bone colour replaced by a lighter grey of the frame's family, on every big skate (S02–S03 and S08).
@@ -72,3 +72,10 @@ Known weak spots to judge: the swept "far side" of the boot is a flat tone; the 
 12. "The legs and skate look too rigid and straight… crouched… the leg closer to the camera would be bending outward to the left a bit, and the opposite for the back leg… the skates would also slightly tilt." → legs are bowed (`leg(sk, bend)`): near one leans left going up, far one right. Near skate rolled −7°, far +5°, with a small wobble while grinding. Engine: `Sprite.rot`.
 
 Judgement call to check: to show the legs at all, the camera now eases back during the grind (to about 1.2×) rather than staying tight until the cut. Checked as stills only.
+
+
+### 2026-12-03 — revision 4: approved, merged to `main` (0.10.1)
+
+"It's beautiful, you nailed it! Last edit and we can push it to the game build."
+
+13. "On S08… want the skates a touch higher, you can see the h block is clipping into the rail, think we just scoot the legs up a touch." → both skates and legs lifted 7 skate pixels (`LIFT` in S08), so the H-block sits on top of the rail.

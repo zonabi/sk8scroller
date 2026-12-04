@@ -48,7 +48,7 @@ already teaches in order (basics → speed → ledges → long balance → every
 - **Q-02** Comp name is Global Grind, tentative. Still open: is it one event at the end, or a tour with a stop in each city?
 - ~~Q-03 Setups~~ — locked 2026-12-03.
 - **Q-04** *(parked by him)* What do they want it *for*? (Respect, a sponsor, saving their spot, beating one rival crew, just to say they did.)
-- **Q-12** Do the four skate makes get invented brand names (shown on the cards), or stay unnamed?
+- **Q-12** *(parked by him 2026-12-03: "unnamed for now, will likely make up some brands later")* Invented brand names for the four skate makes.
 - **Q-05** Is each skater's weakness the right "thing to get better at"?
 - **Q-06** Is there a rival crew, or is the obstacle always the skater's own skill?
 - **Q-07** A mentor per city (PaRappa-style teachers), or does the crew teach each other?

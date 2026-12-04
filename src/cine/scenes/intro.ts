@@ -126,6 +126,7 @@ const s08: Shot = (() => {
     layers: () => [{ pix: speedCard(SW, SH + 240, mix(col, INK, 0.72), mix(col, INK, 0.84), 9), par: 1, loop: true, y: -120 }],
     sprites: c => {
       const d = depth(c.t), drop = (1 - ramp01(c.t, 0, LOCK, 'in')) * -150, sliding = c.t > LOCK;
+      const LIFT = 7;   // skate pixels: sits the H-block on top of the rail instead of sunk into it (his note, rev 4)
       const rail = (clipX?: [number, number]): Sprite => ({ pix: railPix(), x: OX8, y: OY8, ax: RAIL_AX, ay: RAIL_AY, scale: S, clipX });
       // The rail is one sprite drawn three times: all of it behind everything, then the part nearer than each
       // skate over that skate — so it runs from the distance, through both grooves, and on past the camera.
@@ -135,8 +136,8 @@ const s08: Shot = (() => {
         // crouched: knees apart, so the near skate rolls one way and the far one the other, with a little grind wobble
         const rot = (far ? 5 : -7) + (sliding ? Math.sin(c.time * 23 + (far ? 2 : 0)) * 1.2 : 0), ra = (rot * Math.PI) / 180;
         const q = skate3At(46, 18, SKATE3_MID), lx = (q[0] - SKATE3_LOCK[0]) * sc, ly = (q[1] - SKATE3_LOCK[1]) * sc;
-        out.push({ pix: skate3q(sk, RIDES[sk.id], far), x: px, y: py + drop, ax: SKATE3_LOCK[0], ay: SKATE3_LOCK[1], scale: sc, rot });
-        out.push({ pix: leg(sk, far ? 95 : -95, far), x: px + lx * Math.cos(ra) - ly * Math.sin(ra), y: py + drop + lx * Math.sin(ra) + ly * Math.cos(ra), ax: LEG_AX, ay: LEG_AY, scale: sc, rot: rot * 0.6 });
+        out.push({ pix: skate3q(sk, RIDES[sk.id], far), x: px, y: py + drop - LIFT * sc, ax: SKATE3_LOCK[0], ay: SKATE3_LOCK[1], scale: sc, rot });
+        out.push({ pix: leg(sk, far ? 95 : -95, far), x: px + lx * Math.cos(ra) - ly * Math.sin(ra), y: py + drop - LIFT * sc + lx * Math.sin(ra) + ly * Math.cos(ra), ax: LEG_AX, ay: LEG_AY, scale: sc, rot: rot * 0.6 });
         out.push(rail([-1e6, px]));
         if (sliding) { sparks(out, px + 10 * sc, py - 2, c.time + (far ? 0.3 : 0), far ? 8 : 14, far ? 2 : 3, -70 * sc); sparks(out, px + 6 * sc, py + 4, c.time + 0.5, 6, 2, -40 * sc); }
       }

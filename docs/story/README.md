@@ -60,6 +60,6 @@ on a board whose shot order isn't approved. Cheap things first.
 
 ## Status
 
-- **Intro (scene 00):** in the game since 0.10.0 (2026-12-02) at his request, as built for the proof of concept. He has not given shot notes yet.
+- **Intro (scene 00):** in the game. Revision 4, approved by him 2026-12-03, shipped as 0.10.1 (29.9 s, 13 shots).
 - **Engine:** renders in Node, in the animatic player, and in the game through `src/game/IntroScene.ts` (software-painted, 30 pictures a second, skippable). See "From animatic to game" in `CRAFT.md` for what a faster renderer would take.
 - **Story:** premise only. See the open questions at the bottom of `BIBLE.md`.

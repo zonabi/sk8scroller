@@ -6,7 +6,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
-- **Intro cutscene (T-20, 0.10.0):** plays on every launch before the menu, 31 s, skip bottom right. Unseen by him in motion. On a phone: does it hold its 30 pictures a second, is the skip easy to hit, and should it play every launch or only the first? No sound yet.
+- **Intro cutscene (T-20, 0.10.1):** plays on every launch before the menu, 30 s, skip bottom right. Shots approved by him as an animatic (2026-12-03); not yet judged inside the game. On a phone: does it hold its 30 pictures a second, is the skip easy to hit, and should it play every launch or only the first? No sound yet.
 - Balance tuning: approved on Mac keyboard after P-01 (S2, S3). Not yet felt on a phone.
 - Tilt axis/sign in `game/input.ts` is untested on a real device.
 - Trick descriptions in TRICKS.md should be checked by someone who skates.
