@@ -468,7 +468,11 @@ describe('T-16 stacked rails', () => {
       return g.filter(a => g.some(b => b !== a && b.h > a.h + 10 && b.x < a.x + a.w && b.x + b.w > a.x)).length;
     };
     expect(overlaps('stacks')).toBeGreaterThan(8);
-    expect(overlaps('street')).toBe(0);
+    // the street is one level of rails except for its apartment blocks (T-29); without them, nothing overlaps
+    withTuning({ ...CFG, apartments: 0 }, () => expect(overlaps('street')).toBe(0));
+    const sim = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1 }); sim.level.ensure(12000);
+    const g = sim.level.features.filter(f => f.kind === 'rail' || f.kind === 'ledge');
+    for (const a of g) for (const b of g) if (b !== a && b.h > a.h + 10 && b.x < a.x + a.w && b.x + b.w > a.x) expect(b.skin === 'fireescape' || b.skin === 'awning').toBe(true);
   });
 });
 
@@ -747,5 +751,48 @@ describe('slopes (T-24)', () => {
     const lv = sim.level, here = lv.baseY(sim.s.x);
     expect(here === 0 || here === SLOPE_RISE || lv.slopeAt(sim.s.x) !== 0).toBe(true);
     if (sim.s.mode === 'ground') expect(sim.s.y).toBeCloseTo(lv.groundY(sim.s.x));
+  });
+});
+
+describe('T-29 apartment blocks', () => {
+  const kinds = (course: 'street' | 'stacks', seed: number) => { const lv = new Sim({ seed, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(14000); return lv.features; };
+  it('street and stacks get fire escapes two and three floors up, each above clear street', () => {
+    for (const course of ['street', 'stacks'] as const) {
+      const all = [1, 2, 3, 4, 5].flatMap(seed => kinds(course, seed)), fe = all.filter(f => f.skin === 'fireescape');
+      expect(fe.length).toBeGreaterThan(3);
+      expect(new Set(fe.map(f => f.h))).toEqual(new Set([84, 132]));
+      expect(fe.every(f => f.kind === 'rail' && f.h2 === undefined)).toBe(true);
+    }
+  });
+  it('switched off, there are none, and the other courses never have any', () => {
+    withTuning({ ...CFG, apartments: 0 }, () => { for (const course of ['street', 'stacks'] as const) expect(kinds(course, 3).some(f => f.skin === 'fireescape')).toBe(false); });
+    for (const course of ['stage', 'slopes'] as const) { const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(14000); expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false); }
+  });
+  it('each level of a block is one jump up from the one below: awning to the second floor to the third', () => {
+    for (const [from, to] of [[54, 84], [84, 132]]) {
+      const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+      sim.level.add('rail', 300, 240, from); const upper = sim.level.add('rail', 500, 250, to, undefined, 'fireescape');
+      // put the skater on the lower one, just before the upper one starts, and jump
+      sim.s.x = 440; sim.s.y = from + 8; sim.s.vy = -60; sim.s.mode = 'air';
+      for (let i = 0; i < 30 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({}));
+      expect(sim.s.grind).toBe(sim.level.features[0]);
+      sim.s.balance = 0; sim.s.balanceVel = 0;
+      sim.step(press({ jumpPressed: true }));
+      for (let i = 0; i < 200 && (sim.s.mode as string) !== 'grind' && (sim.s.mode as string) !== 'ground'; i++) sim.step(press({ jumpHeld: true }));
+      expect(sim.s.mode).toBe('grind');
+      expect(sim.s.grind).toBe(upper);
+      expect(sim.s.y).toBe(to);
+    }
+  });
+  it('you can drop from a balcony to whatever is below', () => {
+    const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+    const top = sim.level.add('rail', 300, 400, 132, undefined, 'fireescape');
+    sim.s.x = 400; sim.s.y = 140; sim.s.vy = -60; sim.s.mode = 'air';
+    for (let i = 0; i < 30 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({}));
+    expect(sim.s.grind).toBe(top);
+    sim.step(press({ drop: true }));
+    for (let i = 0; i < 300 && (sim.s.mode as string) !== 'ground'; i++) sim.step(press({}));
+    expect(sim.s.mode).toBe('ground');
+    expect(sim.s.lives).toBe(CFG.lives);
   });
 });

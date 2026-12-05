@@ -2,10 +2,17 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-05 — Apartment blocks went onto STREET as well as STACKS
+He asked for apartment sections "on this main test level". STREET was "one level of rails" by its menu blurb and by a test; the blocks are two and three decks high. Put on both courses (STREET is the default and the one he calls the demo), the blurb changed to "rails, ledges, apartment blocks", and the whole thing sits behind `CFG.apartments` so every earlier recording keeps its layout and one toggle takes STREET back. They start about ten seconds in (`minD` 0.1) and are never in STAGE 1 or SLOPES. The bot never climbs them; its numbers are unchanged, and tests check each level is one jump from the one below.
+
+## 2026-12-05 — The world layer now leaves hidden sprites out; the grind shadow stays
+`RenderTexture.draw` ignores `visible`, so `setVisible(false)` on anything in the world layer had never done anything. `World.flush` now draws only visible objects. One thing had depended on the bug: the skater's shadow was meant to hide while grinding and never did, so it has always sat under the skates on the rail. That is the look he has approved, so the hide was removed, not made to work.
+
 ## 2026-12-04 — The camera climbs with the ground fully, with you only when you are well up
 T-25. One number, `cy`, is how many art px the camera has climbed; everything in the world layer is drawn that much lower, the two skylines by 45% and 20% of it (`backdrop.ts`), the sky not at all. It follows the ground's own height completely, so raised street sits where street always sits and the city slides behind it, and follows the skater only past a 90 px dead zone at half rate — an ordinary jump (about 80 px) never moves it, a kicker jump moves it a few px. Capped at 96 px (`CAM_MAX`): beyond that the bottom of the sky and skyline art would show. Taller backdrop art is what 4–5 decks will need. All four numbers are knobs (*tuning → T-25*); `camFollow` 0 and `camGround` 0 give the old fixed camera.
 
 ## 2026-12-04 — On slopes the wall stands on the ground and steps at the top of a climb
+*(Superseded 2026-12-05 by T-24a: he found the step abrupt. The slope's stretch is now one of 30 pre-cut tilted pieces of the wall tile, so the wall climbs with the ground and there is no step.)*
 The first slopes cut left the wall at street level, so raised street buried its foot. Now the slopes course draws the wall in strips (`GameScene.drawTerrain`, `World.ownWall = false`): at the raised height along a raised stretch, at street height elsewhere including the slope's own length, where the climbing pavement covers its foot. So the wall top steps 40 px at the top of each slope, like a terraced street, and graffiti that crosses the step is cut. A sheared wall tile would remove the step but needs one variant per position along the 1920-px wall tile.
 
 ## 2026-12-04 — Slopes: two ground heights, one slope size, no camera yet

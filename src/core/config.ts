@@ -93,6 +93,8 @@ const DEF = {
   stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
   // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)
   checkpointLives: 1,       // lives handed back when you pass a checkpoint (never above the starting number)
+  // T-29 apartment blocks on STREET and STACKS: a stoop, a shop awning and fire-escape balconies two and three floors up
+  apartments: 1,            // 0 = the courses as they were laid out before T-29 (older recordings replay with 0)
   // T-25 the camera follows you up (view only: no rule reads these)
   camGround: 1,             // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
   camFollow: 0.5,           // how much of your height above that the camera climbs, once you are past the dead zone
@@ -114,6 +116,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
+  apartments: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -127,6 +130,7 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'apartments', group: 'T-29 Apartment blocks', label: 'Apartment blocks with fire escapes', kind: 'toggle', hint: 'On STREET and STACKS. Off = the courses as they were before' },
   { key: 'camFollow', group: 'T-25 Camera', label: 'Camera follows you up', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'How much of your height the camera climbs once you are well above the ground. 0 = the camera never follows a jump or a high rail' },
   { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground. An ordinary jump tops out near 80, a kicker near 120' },
   { key: 'camGround', group: 'T-25 Camera', label: 'Camera follows the ground', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'On slopes. 1 = raised street sits where street always sits and the city slides behind it. 0 = the camera stays put (before T-25)' },

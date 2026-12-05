@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-04, version 0.13.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-05, version 0.14.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -20,6 +20,8 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 - Fakie mechanic and all fakie sprites (P-06, P-06a…h): "approved here on that fakie addition".
 
 ## On trial (shipped, no verdict yet)
+
+- **His batch of 2026-12-05, all built the same day (0.14.0), none played yet:** rails a little more generous (P-20) and half the wobble carried between rails (P-18a) — rows in `PLAYTEST.md`; the wall climbing with slopes (T-24a); apartment blocks with fire escapes on STREET and STACKS (T-29); a glitch sweep with `npm run qa` (T-28). His fifth note, shops looking shorter than the wall, could not be reproduced — they measure level — and is waiting on a screenshot from him.
 
 - **STAGE 1, the first finite stage** (T-23, 0.11.0) — his decisions of 2026-12-04: stages are finite with a finish line; lives everywhere with a checkpoint or two; a crew pal cheering at each checkpoint. On the menu's course sticker (STREET → STACKS → STAGE 1). Street art, about 65 s for the bot, two checkpoints, three stars (finish · 15,000 points · no restarts). Out of lives sends you back to the last checkpoint with full lives and the score you passed it with; it never ends in game over. Rules in `core/stage.ts` + `core/sim.ts`; `?course=stage` for tools. **His verdict after a first play (2026-12-04): "feels pretty good and fair", length good, maybe a bit easy but fine for a first stage, cheer fine.** His one note — being sent back was so seamless he did not notice — is T-23a (start 180 px before the checkpoint, nearly standing), which he has not played yet.
 - **SLOPES, a test course for ground that climbs and drops** (T-24, 0.12.0) — his go-ahead of 2026-12-04. On the course sticker after STAGE 1. Two ground heights, one slope size, camera still; speed and jump height change with the slope behind three knobs. Read the T-24 entry in `DECISIONS.md` before extending it. He is playing it (2026-12-04); no verdict yet.
@@ -53,7 +55,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## Suggested next steps, in order
 
-1. **His verdict on SLOPES and on the new restart (T-23a).**
+1. **His verdict on the 2026-12-05 batch**, plus SLOPES' speed and the restart (T-23a), which he has played without comment.
 2. **Taller backdrop art** (sky and skylines), then raise `CAM_MAX` — what a 4–5 deck city needs from the camera. More than two ground heights is then a generator and art job (T-24's limits).
 3. **T-26 pickups** once he says which effects he wants; **T-27 lines** (several tracks, 4–5 levels in later cities) after T-24 and T-25.
 4. **Ledge hits on STACKS** (S8 in `PLAYTEST.md`): find the pattern he keeps rolling into around 11–13 s.

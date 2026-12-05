@@ -11,6 +11,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 
 - `npm run check` — typecheck + vitest + bot fairness sim. Must pass before you say a task is done.
 - `npm run shots` — builds and writes screenshots to `shots/`. Look at them after any visual change. Fails on browser console errors.
+- `npm run qa` — builds and plays eight scenarios in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
 - `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.**
 - `npm run sprites` — dumps every skater pose to `shots/sprites.png`. Look at it after touching `src/game/art/`.
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
@@ -42,8 +43,9 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Add a skater | `src/core/skaters.ts` |
 | Tutorial lessons | `src/core/tutorial.ts` (what each lesson lays out and what passes it) + `src/game/tutorialText.ts` (the prompt for pads / keys / zones) |
 | Stages (finish line, checkpoints, stars) | `src/core/stage.ts` — a stage is data (`STAGES`); the rules are in `core/sim.ts` (`step` → `checkpoint` / `respawn` / `finish`), the layout in `Level.layOutStage`, the flags, gate and crew pals in `GameScene.buildStage`. `npm run sim` checks the bot finishes every stage without a restart |
-| Slopes (ground that climbs and drops) | `Level.terrain` / `baseY` / `slopeAt` and `Feature.base` in `src/core/level.ts`; the speed and jump terms in `core/sim.ts` (`slopeSpeed`, `slopeJump`); the sheared street art in `art/world.ts` (`streetSlope`) drawn by `GameScene.drawTerrain`. The world layer draws hidden objects too — park spares off screen |
+| Slopes (ground that climbs and drops) | `Level.terrain` / `baseY` / `slopeAt` and `Feature.base` in `src/core/level.ts`; the speed and jump terms in `core/sim.ts` (`slopeSpeed`, `slopeJump`); the sheared street art in `art/world.ts` (`streetSlope`) drawn by `GameScene.drawTerrain`. A sprite the frame did not place must be hidden or parked: the world layer leaves hidden objects out (`World.flush`), but it cannot know a sprite is stale |
 | Camera height and parallax | `GameScene.draw` works out `cy` (art px the camera has climbed) and draws the world that much lower; `World.scroll(artX, cy)` in `backdrop.ts` moves the street, wall and skylines by their own share. Anything new in the world layer must add `this.cy` to its y. Knobs: `cam*` in `config.ts` |
+| Apartment blocks, fire escapes | Patterns `T29` in `src/core/level.ts` (switch: `CFG.apartments`); art `fireEscape()` in `art/world.ts`. Floors are 48 world px apart, the ground floor is the back wall's height, a balcony rail is 84 or 132 up |
 | Add a level pattern | `PATTERNS` (street course) or `STACK_PATTERNS` (stacks course) in `src/core/level.ts`. `npm run sim` bot-checks both courses |
 | New mechanic | `src/core/sim.ts` + a test in `tests/` + bot support in `src/core/bot.ts` if the bot must handle it |
 | Skater look / poses | `src/game/art/skater.ts` — poses are data (hip, feet, hands; IK does the rest) |
@@ -123,7 +125,7 @@ Never commit `package-lock.json` churn that the task did not cause.
 ## Definition of done
 
 1. `npm run check` passes. New rules have a test. If the bot's median distance drops, you made the game unfair — fix it or justify it in the PR.
-2. Anything under `src/game/` → `npm run perf` passes. Visual change → ran `npm run shots` and looked at the images.
+2. Anything under `src/game/` → `npm run perf` and `npm run qa` pass. Visual change → ran `npm run shots` and looked at the images.
 3. Touch and keyboard both still work (every action needs both).
 4. Docs updated: tick the card in `docs/BACKLOG.md`; if you made a non-obvious choice, add 2–3 lines to `docs/DECISIONS.md`.
 5. One task = one branch = one focused commit series. Don't refactor outside the task.

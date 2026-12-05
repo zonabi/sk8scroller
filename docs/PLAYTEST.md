@@ -59,6 +59,8 @@ How feel changes are made on this project, and the record of each one.
 - *New: rolling into ledges.* 8 of 9 obstacle bails on STACKS were a ledge hit with no jump, five of them 11–13 s into the run. Looks like one early pattern that does not read as "jump this" (the ledge under a shop awning is the suspect). Not yet investigated.
 - *Jump buffer (P-19):* none of the 19 ignored jump presses was within reach of one. He parked P-19 on 2026-12-03.
 
+**S9 (2026-12-04/05, Mac Safari, keyboard; read 2026-12-05, not kept as golden runs).** 6 runs, 4.1 min: 1 STREET on 0.10.1 (NOVA, 258,766 points — his best), 2 SLOPES and 3 STACKS on 0.13.0. 78 grinds, 10 balance falls (13%), 7 of them with no balance input, 4 within 0.3 s of locking on; no grind longer than 2.2 s. This is the evidence under P-20 and P-18a. The first human SLOPES runs: 16 s and 42 s, one balance fall each, no slams on a slope.
+
 **Phone, 2026-12-04:** 60 fps / 16.7 ms on his iPhone on STREET and STACKS (numbers in `CLAUDE.md`). Safari showed its speaker icon during runs.
 
 ## Changes

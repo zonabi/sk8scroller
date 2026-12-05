@@ -457,8 +457,9 @@ export class GameScene extends Phaser.Scene {
         // the higher of two overlapping decks stands further back: drawn behind the lower one and a shade darker
         const t = featureTexture(this, f), back = this.decksInFront(f);
         // a shop is part of the back wall: behind every other deck, and shaded in its own art
-        const shop = f.skin === 'awning';
-        e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e); this.featList.push(e);
+        // …and so is an apartment block with its fire escape (T-29), which stands behind the shops
+        const shop = f.skin === 'awning' || f.skin === 'fireescape';
+        e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(f.skin === 'fireescape' ? 5 : shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e); this.featList.push(e);
       }
       e.seen = this.frame;
       e.img.setPosition(x - e.ox, GROUND_Y - e.oy + 1 - (f.base ? Math.round((f.base * RISE_PX) / SLOPE_RISE) : 0));

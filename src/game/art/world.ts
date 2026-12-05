@@ -213,8 +213,77 @@ function shopfront(f: Feature, w: number): { pix: Pix; ox: number; oy: number } 
 }
 
 /** Sprite for a level feature. `oy` = pixels from the sprite top to the ground line. */
+/** T-29: what an apartment block can be built of. */
+const BLOCKS = [0x8a4a3c, 0x6e5a4a, 0x5c5f78, 0x7a3f4a, 0x57605a];
+/** One storey of an apartment block, art px. The ground floor is as tall as the back wall; fire-escape rails sit 16 above a floor. */
+const FLOOR = 64;
+
+/**
+ * T-29: a fire-escape balcony you can grind, with the stretch of apartment block it hangs on.
+ * Like a shop, the block is part of the back wall: it stands at the wall's foot and is dimmed like it. Its ground floor is
+ * exactly wall height, and the floors above rise past the wall into the skyline. The balcony's front rail is the
+ * grindable bar, bright and in exactly the place a plain rail's bar would be; a ladder hangs from its far end.
+ */
+function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
+  const hp = Math.round(f.h * K), M = 22, floorY = hp - 16;                         // floorY: the balcony's deck, px above the skate line
+  const storeys = Math.max(2, Math.round((floorY + CURB - WALL_H) / FLOOR) + 2);     // the floor the balcony is on, and the roof line above it
+  const BH = WALL_H + (storeys - 1) * FLOOR + 6, W = w + 2 * M;                      // block height from the wall's foot, with a cornice
+  const p = new Pix(W + 4, BH), r = new Rng(f.id * 13 + 5);
+  const far = (c: number) => mix(c, 0x1e1238, 0.3);
+  const body = ramp(far(BLOCKS[f.id % BLOCKS.length])), trim = ramp(far(0xb8a890)), glow = ramp(far(0xf0b85a)), dark = far(0x1c1a34), iron = ramp(far(0x4a5068));
+  const Y = (above: number) => BH - above;                                           // row of a height measured from the wall's foot
+  p.part(q => {
+    // the block: brick, a cornice, a band at every floor
+    q.rect(2, 6, W, BH - 6, body[1]);
+    q.each((x, y, c) => c === -1 || y < 6 ? c : y % 6 === 0 || (x + (Math.floor(y / 6) % 2) * 6) % 12 === 0 ? body[0] : (x * 7 + y * 13) % 29 === 0 ? body[2] : c);
+    q.rect(0, 0, W + 4, 4, trim[1]); q.rect(0, 0, W + 4, 1, trim[2]); q.rect(1, 4, W + 2, 2, trim[0]);
+    for (let x = 4; x < W; x += 8) q.rect(x, 6, 4, 2, trim[0]);
+    q.rect(2, 6, 2, BH - 6, body[0]); q.rect(W, 6, 2, BH - 6, body[0]);
+    for (let s = 1; s < storeys; s++) q.rect(2, Y(WALL_H + (s - 1) * FLOOR) - 1, W, 2, trim[0]);
+    // windows on every upper floor: some lit, some dark, a sill under each
+    for (let s = 1; s < storeys; s++) {
+      const base = WALL_H + (s - 1) * FLOOR;
+      for (let x = 14; x + 22 < W - 8; x += 46) {
+        const top = Y(base + 50), lit = r.next() < 0.45;
+        q.rect(x - 1, top - 1, 24, 34, body[0]);
+        for (let y = 0; y < 32; y++) for (let i = 0; i < 22; i++) q.set(x + i, top + y, lit ? (bayer(x + i, top + y) < y / 40 ? glow[0] : glow[1]) : (i + y) % 17 < 2 ? mix(dark, 0x6a78b0, 0.35) : dark);
+        q.rect(x + 10, top, 2, 32, body[0]); q.rect(x, top + 15, 22, 1, body[0]);
+        q.rect(x - 3, top + 33, 28, 2, trim[1]);
+      }
+    }
+    // ground floor: a front door up two steps, and windows with bars
+    const doorX = 10 + r.int(0, Math.max(1, W - 60)), gy = Y(0);
+    q.rect(doorX - 2, gy - 50, 26, 50, trim[0]); q.rect(doorX, gy - 48, 22, 44, far(0x3a2a2e)); q.rect(doorX + 3, gy - 44, 16, 14, glow[0]); q.rect(doorX + 17, gy - 24, 2, 3, STEEL[1]);
+    q.rect(doorX - 6, gy - 4, 34, 4, trim[1]); q.rect(doorX - 3, gy - 8, 28, 4, trim[2]);
+    for (let x = 14; x + 22 < W - 8; x += 46) {
+      if (x + 26 > doorX - 8 && x < doorX + 30) continue;
+      const top = gy - 62;
+      q.rect(x - 1, top - 1, 24, 32, body[0]);
+      for (let y = 0; y < 30; y++) for (let i = 0; i < 22; i++) q.set(x + i, top + y, i % 5 === 0 ? iron[0] : dark);
+      q.rect(x - 3, top + 31, 28, 2, trim[1]);
+    }
+  });
+  // the fire escape, over the brick: deck, brackets, balusters, the ladder — then the bright bar you grind
+  const bar = BH + CURB - hp - 1, deck = bar + 16, x0 = M + 2, x1 = M + 2 + w;
+  p.part(q => {
+    q.rect(x0 - 2, deck, w + 4, 3, iron[1]); q.rect(x0 - 2, deck, w + 4, 1, iron[2]);
+    for (let x = x0; x < x1; x += 3) q.set(x, deck + 3, iron[0]);                                    // slats, seen from below
+    for (let x = x0 + 4; x < x1 - 2; x += 58) { q.line(x, deck + 3, x + 9, deck + 12, iron[0]); q.line(x + 1, deck + 3, x + 10, deck + 12, iron[1]); }   // brackets back to the wall
+    for (let x = x0; x <= x1 - 1; x += 7) q.rect(Math.min(x, x1 - 1), bar + 3, 1, deck - bar - 3, iron[1]);
+    q.rect(x0, bar + 9, w, 1, iron[1]);                                                                // mid rail
+    for (const x of [x0, x1 - 3]) q.rect(x, bar + 2, 3, deck - bar - 1, iron[2]);                      // end posts
+    // the ladder: down to the balcony below, or pulled up clear of the street
+    const lx = x1 - 22, foot = Math.min(BH - 30, deck + (hp > 150 ? FLOOR - 4 : 52));
+    q.rect(lx, deck + 2, 1, foot - deck - 2, iron[2]); q.rect(lx + 8, deck + 2, 1, foot - deck - 2, iron[2]);
+    for (let y = deck + 6; y < foot; y += 5) q.rect(lx + 1, y, 7, 1, iron[1]);
+  });
+  p.part(q => { for (let x = x0; x < x1; x++) for (let i = 0; i < 4; i++) q.set(x, bar + i, STEEL[i]); });
+  return { pix: p, ox: M + 2, oy: BH + CURB + 1 };
+}
+
 export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } {
   const w = Math.round(f.w * K);
+  if (f.kind === 'rail' && f.skin === 'fireescape' && f.h2 === undefined) return fireEscape(f, w);
   if (f.kind === 'rail' && f.skin === 'fence' && f.h2 === undefined) {
     // chain-link fence: you grind the top bar. Posts and mesh run down to the street.
     const H = Math.round(f.h * K) + 4, p = new Pix(w + 4, H + 2), mesh = mix(STEEL[2], INK, 0.25);

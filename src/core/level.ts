@@ -1,3 +1,4 @@
+import { CFG } from './config';
 import { Rng } from './rng';
 import type { StageDef } from './stage';
 
@@ -21,7 +22,7 @@ export interface Slope { x: number; w: number; y0: number; y1: number }
  * (192 world px = 256 art px), so the paving and the lane markings line up at both ends.
  */
 export const SLOPE_RUN = 192, SLOPE_RISE = 30;
-export type RailSkin = 'fence' | 'awning';
+export type RailSkin = 'fence' | 'awning' | 'fireescape';
 
 export const isGrindable = (f: Feature): boolean => f.kind === 'rail' || f.kind === 'ledge';
 export const isObstacle = (f: Feature): boolean => f.kind === 'cone' || f.kind === 'barrier';
@@ -42,7 +43,7 @@ export const topY = (f: Feature): number => (f.base ?? 0) + f.h;
 export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes';
 /** Courses a player can pick on the menu. */
 export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
-  { id: 'street', name: 'STREET', blurb: 'one level of rails' },
+  { id: 'street', name: 'STREET', blurb: 'rails, ledges, apartment blocks' },
   { id: 'stacks', name: 'STACKS', blurb: 'rails above rails' },
   { id: 'stage', name: 'STAGE 1', blurb: 'finish line · 2 checkpoints' },
   { id: 'slopes', name: 'SLOPES', blurb: 'test course · hills' },
@@ -112,6 +113,33 @@ const PATTERNS: { name: string; weight: number; minD: number; make: Pattern }[] 
  * or the front edge of a shop awning (`skin`), and upper decks are drawn further back (see GameScene). Nothing up high is compulsory:
  * every pattern can be cleared along the bottom by the bot.
  */
+/**
+ * T-29: an apartment block. A stoop to hop onto, the awning of the shop on its ground floor, then fire-escape balconies
+ * on the second and third floors: each is a jump up from the one before, and you can drop back down from any of them.
+ * Floors are 48 apart (the back wall and every shop are one floor, 72, tall), so a balcony rail is 84 or 132 up.
+ * Nothing here is compulsory — the street underneath is clear.
+ */
+const apartment = (lv: Level, x: number, tall: boolean): number => {
+  lv.add('ledge', x, 150, 16);
+  lv.add('rail', x + 100, 240, 54, undefined, 'awning');
+  lv.add('rail', x + 300, 250, 84, undefined, 'fireescape');
+  if (tall) lv.add('rail', x + 500, 250, 132, undefined, 'fireescape');
+  return (tall ? 750 : 550) + 70;
+};
+/** T-29: a walk-up with no shop — a handrail by the steps, then the two balconies. */
+const walkUp = (lv: Level, x: number): number => {
+  lv.add('rail', x, 200, 40);
+  lv.add('rail', x + 150, 240, 84, undefined, 'fireescape');
+  lv.add('rail', x + 350, 260, 132, undefined, 'fireescape');
+  return 610 + 70;
+};
+const T29: typeof PATTERNS = [
+  { name: 'apartment', weight: 2.5, minD: 0.1, make: (lv, x) => apartment(lv, x, false) },
+  { name: 'apartment-tall', weight: 2, minD: 0.2, make: (lv, x) => apartment(lv, x, true) },
+  { name: 'walk-up', weight: 1.5, minD: 0.2, make: (lv, x) => walkUp(lv, x) },
+];
+
+const NONE: typeof PATTERNS = [];
 const STACK_PATTERNS: typeof PATTERNS = [
   // a low ledge with a rail running above it and on past its end
   { name: 'ledge-under-rail', weight: 4, minD: 0, make: (lv, x) => {
@@ -236,7 +264,9 @@ export class Level {
       }
       this.sinceSlope++;
       const d = Math.min(this.course === 'slopes' ? 0.3 : 1, this.genX / 15000);
-      const pool = (this.course === 'stacks' ? STACK_PATTERNS : PATTERNS).filter(p => p.minD <= d);
+      // T-29: apartment blocks join the street and stacks pools (behind a switch, so earlier recordings keep their layouts)
+      const blocks = CFG.apartments && (this.course === 'street' || this.course === 'stacks') ? T29 : NONE;
+      const pool = (this.course === 'stacks' ? STACK_PATTERNS : PATTERNS).concat(blocks).filter(p => p.minD <= d);
       let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
       let p = pool[0];
       for (const c of pool) { r -= c.weight; if (r <= 0) { p = c; break; } }
