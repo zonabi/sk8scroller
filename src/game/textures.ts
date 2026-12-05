@@ -60,12 +60,14 @@ export function textureSteps(scene: Phaser.Scene): [label: string, run: () => vo
     ['mixing the sky', () => { if (!has('sky')) pixTex(scene, 'sky', sky(AW, GROUND)); }],
     ['raising the skyline', () => { if (!has('city-far')) { pixTex(scene, 'city-far', skyline(AW, 150, 11, false)); pixTex(scene, 'city-mid', skyline(AW, 190, 29, true)); } }],
     ['pouring concrete', () => { if (!has('street')) { pixTex(scene, 'street', street(256, AH - STREET_TOP)); pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
-    ['tagging the wall', () => { if (!has('wall')) pixTex(scene, 'wall', graffitiWall()); }],
+    ['tagging the wall', () => { if (!has('wall')) pixTex(scene, 'wall', wallArt = graffitiWall()); }],
   ];
 }
 /** Runs any boot steps that haven't run yet. */
 export function makeTextures(scene: Phaser.Scene): void { for (const [, run] of textureSteps(scene)) run(); }
 
+/** The wall tile as painted at boot, kept so slopes can cut tilted pieces of it (T-24a). */
+let wallArt: Pix | null = null;
 function graffitiWall(): Pix {
   const { pix, segs } = wall(WALL_W, WALL_H), r = new Rng(77);
   const words = ['SOUL', 'GRIND', 'ROLL', 'FLOW', 'BLADE', 'MAKIO', 'SK8', 'ROYALE', 'STEEZ', 'LOCK IN'];
@@ -117,6 +119,27 @@ export function terrainTextures(scene: Phaser.Scene): void {
   pixTex(scene, 'street-high', streetRaised(256, h, RISE_PX));
   pixTex(scene, 'slope-up', streetSlope(256, h, RISE_PX, true));
   pixTex(scene, 'slope-down', streetSlope(256, h, RISE_PX, false));
+  // T-24a: the wall climbs with the slope. A slope always starts on a multiple of 256 art px and the wall tile is
+  // WALL_W wide, so only WALL_W / gcd(WALL_W, 256) different pieces of wall can ever stand on one: make them all now.
+  const art = wallArt ?? (wallArt = graffitiWall());
+  for (let phase = 0, n = 0; n < WALL_SLOPES; n++, phase = (phase + 256) % WALL_W) for (const up of [true, false]) {
+    const p = new Pix(256, WALL_H + RISE_PX);
+    for (let x = 0; x < 256; x++) {
+      const top = RISE_PX - Math.round((RISE_PX * (up ? x : 255 - x)) / 255), sx = (phase + x) % WALL_W;
+      for (let y = 0; y < WALL_H; y++) p.set(x, top + y, art.get(sx, y));
+    }
+    pixTex(scene, wallSlopeKey(phase, up), p);
+  }
+}
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+const WALL_SLOPES = WALL_W / gcd(WALL_W, 256);
+const WALL_SLOPE_KEYS = new Map<number, string>();
+/** Texture key of the piece of wall that stands on a slope starting at art x `artX` (a multiple of 256). Keys are made once: no strings per frame. */
+export function wallSlopeKey(artX: number, up: boolean): string {
+  const id = (((artX % WALL_W) + WALL_W) % WALL_W) * 2 + (up ? 1 : 0);
+  let k = WALL_SLOPE_KEYS.get(id);
+  if (!k) WALL_SLOPE_KEYS.set(id, k = `wall-slope-${id}`);
+  return k;
 }
 
 const artCache = new Map<string, { ox: number; oy: number }>();

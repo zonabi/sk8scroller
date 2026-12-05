@@ -17,7 +17,7 @@ import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
 import { loadSave, writeSave } from './storage';
-import { RISE_PX, SPRITE, WALL_H, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
+import { RISE_PX, SPRITE, WALL_H, wallSlopeKey, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, AW, APP_VERSION, GROUND, K, PAL, PLAYER_X, STREET_TOP, Z, Z_KEY } from './view';
@@ -83,6 +83,7 @@ export class GameScene extends Phaser.Scene {
   private slopeImgs: Phaser.GameObjects.Image[] = [];
   private highTiles: Phaser.GameObjects.TileSprite[] = [];
   private wallTiles: Phaser.GameObjects.TileSprite[] = [];
+  private wallSlopes: Phaser.GameObjects.Image[] = [];
   /** T-25: how far the camera has climbed, art px (smoothed), and the whole pixels of it everything is drawn with this frame. */
   private camY = 0;
   private cy = 0;
@@ -145,7 +146,7 @@ export class GameScene extends Phaser.Scene {
     for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
     this.markers = [];
     if (this.sim.stage) this.buildStage();
-    this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.camY = 0; this.cy = 0;
+    this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.wallSlopes = []; this.camY = 0; this.cy = 0;
     if (this.sim.level.course === 'slopes') {
       // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
       this.bg.ownWall = false;
@@ -153,6 +154,7 @@ export class GameScene extends Phaser.Scene {
       terrainTextures(this);
       // at most a couple of slopes and raised stretches are ever on screen at once
       for (let i = 0; i < 3; i++) {
+        this.wallSlopes.push(this.bg.add(this.add.image(0, 0, wallSlopeKey(0, true)).setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
         this.slopeImgs.push(this.bg.add(this.add.image(0, STREET_TOP - RISE_PX, 'slope-up').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
         this.highTiles.push(this.bg.add(this.add.tileSprite(0, STREET_TOP - RISE_PX, AW, AH - STREET_TOP + RISE_PX, 'street-high').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
       }
@@ -244,8 +246,8 @@ export class GameScene extends Phaser.Scene {
       t.setPosition(x0, y).setSize(x1 - x0, h);
       t.tilePositionX = scroll + x0;
     };
-    // the wall stands on the flat it runs along and steps up at the top of a climb, like a terraced street; a slope's own
-    // stretch keeps the lower wall, whose foot the rising pavement covers
+    // the wall stands on the ground: level along a flat, and on a slope a piece of the same wall cut on the tilt (T-24a),
+    // so its top and its foot climb with the pavement and the paint on it carries straight through
     const flat = (a: number, b: number, up: boolean): void => {
       if (Math.floor((b - camW) * K) <= 0 || Math.floor((a - camW) * K) >= AW) return;
       span(this.wallTiles[wi++], a, b, sy - WALL_H - (up ? RISE_PX : 0), WALL_H);
@@ -254,12 +256,16 @@ export class GameScene extends Phaser.Scene {
     for (const sl of lv.terrain) {
       const x = Math.floor((sl.x - camW) * K);
       if (x > AW) break;
-      const climb = sl.y1 > sl.y0, edge = climb ? sl.x + sl.w : sl.x;
-      flat(from, edge, high);
-      if (x + 256 > 0 && si < this.slopeImgs.length) this.slopeImgs[si++].setTexture(climb ? 'slope-up' : 'slope-down').setPosition(x, sy - RISE_PX);
-      high = climb; from = edge;
+      const climb = sl.y1 > sl.y0;
+      flat(from, sl.x, high);
+      if (x + 256 > 0 && si < this.slopeImgs.length) {
+        this.wallSlopes[si].setTexture(wallSlopeKey(Math.round(sl.x * K), climb)).setPosition(x, sy - WALL_H - RISE_PX);
+        this.slopeImgs[si++].setTexture(climb ? 'slope-up' : 'slope-down').setPosition(x, sy - RISE_PX);
+      }
+      high = climb; from = sl.x + sl.w;
     }
     flat(from, 1e9, high);
+    for (let i = si; i < this.wallSlopes.length; i++) this.wallSlopes[i].setPosition(-4000, 0);
     // the world layer draws everything it holds, visible or not: park the spares off screen
     for (; si < this.slopeImgs.length; si++) this.slopeImgs[si].setPosition(-4000, 0);
     for (; hi < this.highTiles.length; hi++) this.highTiles[hi].setPosition(-4000, 0);
