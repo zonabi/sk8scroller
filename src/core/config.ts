@@ -88,7 +88,7 @@ const DEF = {
   railDrop: 1,              // ↓ while grinding drops you off the rail to whatever is below
   // P-18 the lean follows you from rail to rail
   balanceCarryMs: 3000,     // a new grind this soon after the last one starts with the lean you left on, fading to nothing over this time. 0 = off
-  balanceCarry: 1,          // how much of that lean comes back at once (1 = all of it)
+  balanceCarry: 0.5,        // how much of that wobble (lean, tipping speed, the landing jolt) comes back at once. 1 = all of it, as before P-18a
   relockKick: 1,            // landing back on a rail inside the window shoves the lean further the way it already leans
   stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
   // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)

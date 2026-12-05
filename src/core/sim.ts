@@ -397,10 +397,13 @@ export class Sim {
     const away = (s.t - s.leftAt) * 1000;
     if (CFG.balanceCarryMs > 0 && away < CFG.balanceCarryMs) {
       // a short hop (under a fifth of the window) keeps everything; after that it fades to nothing by the end of the window
-      const hold = CFG.balanceCarryMs * 0.2, c = CFG.balanceCarry * (away <= hold ? 1 : 1 - (away - hold) / (CFG.balanceCarryMs - hold)), kept = s.leftBalance * c;
+      // P-18a: `fade` is how much time alone has left of it; `c` is how much of the wobble comes back (balanceCarry of that)
+      const hold = CFG.balanceCarryMs * 0.2, fade = away <= hold ? 1 : 1 - (away - hold) / (CFG.balanceCarryMs - hold), c = CFG.balanceCarry * fade, kept = s.leftBalance * c;
       if (Math.abs(kept) > Math.abs(s.balance)) s.balance = clamp(kept, -0.92, 0.92);
       // landing on a rail already leaning jolts you further the same way: full strength from a 0.3 lean, nothing if you left level
-      s.balanceVel = s.leftVel * c + Math.sign(s.balance) * CFG.relockKick * c * Math.min(1, Math.abs(kept) / 0.3); s.fatigue = s.leftFatigue * c;
+      s.balanceVel = s.leftVel * c + Math.sign(s.balance) * CFG.relockKick * c * Math.min(1, Math.abs(kept) / 0.3);
+      // how tired the grind was comes back whole (less only for time away): a hop must not be a rest, or hopping is the way to ride forever
+      s.fatigue = s.leftFatigue * fade;
       s.stanceTime = (CFG.balanceSettleMs / 1000) * Math.min(1, c);
     }
     s.grindFakie = s.fakie;

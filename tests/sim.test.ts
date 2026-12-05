@@ -399,10 +399,25 @@ describe('P-18 the lean follows you', () => {
     while ((sim.s.mode as string) !== 'grind') sim.step(press({ jumpHeld: false }));
     return sim.s.balance;
   };
-  it('a hop back onto the rail keeps most of the lean, on the same side', () => {
+  it('P-18a: a hop back onto the rail keeps half of the lean, on the same side', () => {
+    const b = hopAt(0.6);
+    expect(b).toBeGreaterThan(0.25); expect(b).toBeLessThanOrEqual(0.35);
+    expect(hopAt(-0.6)).toBeLessThan(-0.25);
+  });
+  it('carrying all of it (before P-18a) still works', () => withTuning({ ...CFG, balanceCarry: 1 }, () => {
     const b = hopAt(0.6);
     expect(b).toBeGreaterThan(0.4); expect(b).toBeLessThanOrEqual(0.6);
-    expect(hopAt(-0.6)).toBeLessThan(-0.4);
+  }));
+  it('P-18a: a hop is not a rest — how tired the grind was comes back whole', () => {
+    const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+    sim.level.add('rail', 300, 2000, 24);
+    for (let i = 0; i < 900 && sim.s.mode !== 'grind'; i++) sim.step({ ...botInput(sim), trick: null });
+    expect(sim.s.mode).toBe('grind');
+    sim.s.fatigue = 2; sim.s.balance = 0; sim.s.balanceVel = 0;
+    sim.step(press({ jumpPressed: true }));
+    for (let i = 0; i < 200 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({ jumpHeld: false }));
+    expect(sim.s.mode).toBe('grind');
+    expect(sim.s.fatigue).toBeGreaterThan(1.5);
   });
   it('fades with time off the rail and is gone after the window', () => {
     expect(Math.abs(hopAt(0.6, 240))).toBeLessThanOrEqual(0.15);          // four seconds on the street
