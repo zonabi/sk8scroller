@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-04, version 0.12.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-04, version 0.13.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -22,7 +22,8 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 ## On trial (shipped, no verdict yet)
 
 - **STAGE 1, the first finite stage** (T-23, 0.11.0) — his decisions of 2026-12-04: stages are finite with a finish line; lives everywhere with a checkpoint or two; a crew pal cheering at each checkpoint. On the menu's course sticker (STREET → STACKS → STAGE 1). Street art, about 65 s for the bot, two checkpoints, three stars (finish · 15,000 points · no restarts). Out of lives sends you back to the last checkpoint with full lives and the score you passed it with; it never ends in game over. Rules in `core/stage.ts` + `core/sim.ts`; `?course=stage` for tools. **His verdict after a first play (2026-12-04): "feels pretty good and fair", length good, maybe a bit easy but fine for a first stage, cheer fine.** His one note — being sent back was so seamless he did not notice — is T-23a (start 180 px before the checkpoint, nearly standing), which he has not played yet.
-- **SLOPES, a test course for ground that climbs and drops** (T-24, 0.12.0) — his go-ahead of 2026-12-04. On the course sticker after STAGE 1. Two ground heights, one slope size, camera still; speed and jump height change with the slope behind three knobs. Read the T-24 entry in `DECISIONS.md` before extending it. **Unplayed by a person.**
+- **SLOPES, a test course for ground that climbs and drops** (T-24, 0.12.0) — his go-ahead of 2026-12-04. On the course sticker after STAGE 1. Two ground heights, one slope size, camera still; speed and jump height change with the slope behind three knobs. Read the T-24 entry in `DECISIONS.md` before extending it. He is playing it (2026-12-04); no verdict yet.
+- **Camera that climbs, with parallax** (T-25, 0.13.0) — his go-ahead. Follows the ground on SLOPES and a skater who is well above it everywhere; capped at 96 px until the backdrop art is taller. Knobs under *tuning → T-25*; two entries in `DECISIONS.md`. **Unseen in motion by a person.**
 - **Stairs concept redrawn and approved** (2026-12-04: "the new road stairs look right"): steps belong to the sidewalk, the road beside them slopes.
 
 - **Intro cutscene and the story system** (T-20, 0.10.0) — a 31 s title sequence plays on every launch between the loading screen and the menu: the comp flyer, buckles, a card per skater, the H-block skate, the crew on a rail, title. Skip is bottom right (or ESC / Enter / Space); `intro` on the menu replays it. Built from data in `src/cine/`; the story, open questions and how to continue are in `docs/story/README.md`. **Intro revision 4 approved by him 2026-12-03 (0.10.1)** after four rounds of notes on S08 (three-quarter skate, two feet, rail past the camera). Decided: setups, four different makes of skate, crew SK8ATX and comp Global Grind (both tentative). Parked by him: what they want the win for. **His rule: changes to a scene that is in the game go on a review branch first and reach `main` only after he approves** (`docs/story/README.md`). Nothing has been seen on a phone. Three skills were proposed to him for this work: `sk8-story-room`, `sk8-storyboard`, `sk8-cutscene-animate`.
@@ -53,7 +54,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 ## Suggested next steps, in order
 
 1. **His verdict on SLOPES and on the new restart (T-23a).**
-2. **T-25 moving camera with parallax** — approved (2026-12-04). It unlocks more than two ground heights, and stops the raised street hiding the foot of the wall.
+2. **Taller backdrop art** (sky and skylines), then raise `CAM_MAX` — what a 4–5 deck city needs from the camera. More than two ground heights is then a generator and art job (T-24's limits).
 3. **T-26 pickups** once he says which effects he wants; **T-27 lines** (several tracks, 4–5 levels in later cities) after T-24 and T-25.
 4. **Ledge hits on STACKS** (S8 in `PLAYTEST.md`): find the pattern he keeps rolling into around 11–13 s.
 5. Still open in `CITIES.md`: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage. Stars are built but he has not said yes to the three goals.

@@ -7,6 +7,14 @@ export function setupCamera(scene: Phaser.Scene): void {
   scene.cameras.main.setZoom(Z).centerOn(AW / 2, AH / 2);
 }
 
+/** T-25: how much of the camera's climb each skyline layer follows (the street follows all of it, the sky none). */
+const FAR_Y = 0.2, MID_Y = 0.45;
+/**
+ * The furthest the camera may climb, art px. Past this the bottom of the sky and skyline art would show above the wall;
+ * taller backdrop art is what raises it.
+ */
+export const CAM_MAX = 96;
+
 type Drawable = Phaser.GameObjects.GameObject & { depth: number };
 
 /**
@@ -44,9 +52,17 @@ export class World {
     return o;
   }
   remove(o: Drawable): void { const i = this.items.indexOf(o); if (i >= 0) this.items.splice(i, 1); o.destroy(); }
-  scroll(artX: number): void {
+  /** On a course where the wall follows the ground, the scene draws it in strips itself (GameScene.drawTerrain). */
+  ownWall = true;
+  /**
+   * Scroll the backdrop. `camY` (T-25) is how many art px the camera has climbed: the street and wall drop by all of it,
+   * the two skylines by less the further away they are, and the sky not at all — that difference is the parallax.
+   */
+  scroll(artX: number, camY = 0): void {
     this.far.tilePositionX = Math.floor(artX * 0.08); this.mid.tilePositionX = Math.floor(artX * 0.22);
     this.wall.tilePositionX = Math.floor(artX); this.street.tilePositionX = Math.floor(artX);
+    this.far.y = STREET_TOP - WALL_H - 110 + Math.round(camY * FAR_Y); this.mid.y = STREET_TOP - WALL_H - 120 + Math.round(camY * MID_Y);
+    this.wall.y = this.ownWall ? STREET_TOP - WALL_H + camY : -4000; this.street.y = STREET_TOP + camY;
   }
   /** Redraw the world texture. Call once per frame after positioning everything. */
   flush(): void {

@@ -12,12 +12,12 @@ import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
 import { checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
-import { World, setupCamera } from './backdrop';
+import { CAM_MAX, World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
 import { loadSave, writeSave } from './storage';
-import { RISE_PX, SPRITE, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
+import { RISE_PX, SPRITE, WALL_H, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, AW, APP_VERSION, GROUND, K, PAL, PLAYER_X, STREET_TOP, Z, Z_KEY } from './view';
@@ -79,6 +79,11 @@ export class GameScene extends Phaser.Scene {
   /** T-24: sprites for sloping and raised street, reused as the ground scrolls by (only on a course with slopes). */
   private slopeImgs: Phaser.GameObjects.Image[] = [];
   private highTiles: Phaser.GameObjects.TileSprite[] = [];
+  private wallTiles: Phaser.GameObjects.TileSprite[] = [];
+  /** T-25: how far the camera has climbed, art px (smoothed), and the whole pixels of it everything is drawn with this frame. */
+  private camY = 0;
+  private cy = 0;
+  private dtDraw = 0;
   /** T-23: checkpoint flags and the finish gate, when this run is a stage. */
   private markers: Marker[] = [];
   private tut: Tutorial | null = null;
@@ -137,8 +142,11 @@ export class GameScene extends Phaser.Scene {
     for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
     this.markers = [];
     if (this.sim.stage) this.buildStage();
-    this.slopeImgs = []; this.highTiles = [];
+    this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.camY = 0; this.cy = 0;
     if (this.sim.level.course === 'slopes') {
+      // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
+      this.bg.ownWall = false;
+      for (let i = 0; i < 4; i++) this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, AW, WALL_H, 'wall').setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
       terrainTextures(this);
       // at most a couple of slopes and raised stretches are ever on screen at once
       for (let i = 0; i < 3; i++) {
@@ -170,6 +178,7 @@ export class GameScene extends Phaser.Scene {
     if (!document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over') { this.runMs += deltaMs; if (deltaMs > 22) this.slowMs += deltaMs; }
     if (this.fpsEl && this.frame % 20 === 0) this.fpsEl.textContent = `${(1000 / this.frameMs).toFixed(0)} fps · ${this.frameMs.toFixed(1)} ms · Z${Z} · boot ${uiPerf.bootMs.toFixed(0)} ms`;
     this.acc += Math.min(deltaMs, 100) / 1000;
+    this.dtDraw = Math.min(deltaMs, 100) / 1000;
     while (this.acc >= CFG.dt) {
       this.acc -= CFG.dt;
       if (this.frozen) { this.acc = 0; break; }
@@ -195,26 +204,34 @@ export class GameScene extends Phaser.Scene {
    * raised strip of street for each stretch between a climb and the next drop. Only two heights exist so far.
    */
   private drawTerrain(camW: number): void {
-    const lv = this.sim.level, scroll = Math.floor(camW * K);
-    let si = 0, hi = 0, high = lv.elevBehind > 0, from = -1e9;
-    const strip = (a: number, b: number): void => {
+    const lv = this.sim.level, scroll = Math.floor(camW * K), sy = STREET_TOP + this.cy;
+    let si = 0, hi = 0, wi = 0, high = lv.elevBehind > 0, from = -1e9;
+    const span = (t: Phaser.GameObjects.TileSprite | undefined, a: number, b: number, y: number, h: number): void => {
       const x0 = Math.max(0, Math.floor((a - camW) * K)), x1 = Math.min(AW, Math.floor((b - camW) * K));
-      if (x1 <= x0 || hi >= this.highTiles.length) return;
-      const t = this.highTiles[hi++];
-      t.setPosition(x0, STREET_TOP - RISE_PX).setSize(x1 - x0, AH - STREET_TOP + RISE_PX);
+      if (x1 <= x0 || !t) return;
+      t.setPosition(x0, y).setSize(x1 - x0, h);
       t.tilePositionX = scroll + x0;
     };
+    // the wall stands on the flat it runs along and steps up at the top of a climb, like a terraced street; a slope's own
+    // stretch keeps the lower wall, whose foot the rising pavement covers
+    const flat = (a: number, b: number, up: boolean): void => {
+      if (Math.floor((b - camW) * K) <= 0 || Math.floor((a - camW) * K) >= AW) return;
+      span(this.wallTiles[wi++], a, b, sy - WALL_H - (up ? RISE_PX : 0), WALL_H);
+      if (up) span(this.highTiles[hi++], a, b, sy - RISE_PX, AH - STREET_TOP + RISE_PX);
+    };
     for (const sl of lv.terrain) {
-      if (high) strip(from, sl.x);
       const x = Math.floor((sl.x - camW) * K);
-      if (x < AW && x + 256 > 0 && si < this.slopeImgs.length) this.slopeImgs[si++].setTexture(sl.y1 > sl.y0 ? 'slope-up' : 'slope-down').setPosition(x, STREET_TOP - RISE_PX);
-      high = sl.y1 > 0; from = sl.x + sl.w;
       if (x > AW) break;
+      const climb = sl.y1 > sl.y0, edge = climb ? sl.x + sl.w : sl.x;
+      flat(from, edge, high);
+      if (x + 256 > 0 && si < this.slopeImgs.length) this.slopeImgs[si++].setTexture(climb ? 'slope-up' : 'slope-down').setPosition(x, sy - RISE_PX);
+      high = climb; from = edge;
     }
-    if (high) strip(from, 1e9);
+    flat(from, 1e9, high);
     // the world layer draws everything it holds, visible or not: park the spares off screen
     for (; si < this.slopeImgs.length; si++) this.slopeImgs[si].setPosition(-4000, 0);
     for (; hi < this.highTiles.length; hi++) this.highTiles[hi].setPosition(-4000, 0);
+    for (; wi < this.wallTiles.length; wi++) this.wallTiles[wi].setPosition(-4000, 0);
   }
 
   // ---- stages (T-23) ---------------------------------------------------------
@@ -240,10 +257,10 @@ export class GameScene extends Phaser.Scene {
       const x = Math.floor((m.wx - camW) * K), on = x > -120 && x < AW + 120;
       m.img.setVisible(on); m.pal.setVisible(on);
       if (!on) continue;
-      m.img.setPosition(x - m.ox, GROUND - m.oy - 4);
+      m.img.setPosition(x - m.ox, GROUND + this.cy - m.oy - 4);
       // the pal watches you come, goes wild as you arrive, and turns to watch you go
       const hyped = (s.x < m.wx && m.wx - s.x < 260) || s.t - m.passedAt < 1.6, beat = Math.floor(s.t * (hyped ? 7 : 2.5)) % 2;
-      m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, GROUND - 5 - (hyped && beat ? 3 : 0));
+      m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, GROUND + this.cy - 5 - (hyped && beat ? 3 : 0));
     }
     // how far along: a strip on the road with a pip per checkpoint and a marker for you
     const g = this.gfx, x0 = AW / 2 - 110, w = 220, y = AH - 8, at = Math.min(1, Math.max(0, s.x / st.length));
@@ -322,7 +339,7 @@ export class GameScene extends Phaser.Scene {
       case 'checkpoint': {
         this.popup('CHECKPOINT!', 'air');
         const m = this.markers[e.index];
-        if (m) { m.passedAt = s.t; for (let i = 0; i < 18; i++) this.sparks.push({ x: PLAYER_X + 6, y: GROUND - 40, vx: Phaser.Math.Between(-90, 130), vy: Phaser.Math.Between(-220, -60), life: 0.7, color: HYPE[2 + (i % 5)], size: 3 }); }
+        if (m) { m.passedAt = s.t; for (let i = 0; i < 18; i++) this.sparks.push({ x: PLAYER_X + 6, y: GROUND + this.cy - 40, vx: Phaser.Math.Between(-90, 130), vy: Phaser.Math.Between(-220, -60), life: 0.7, color: HYPE[2 + (i % 5)], size: 3 }); }
         break;
       }
       case 'respawn': this.popup(e.index < 0 ? 'BACK TO THE START' : 'BACK TO THE CHECKPOINT', 'grind'); this.landT = 0; break;
@@ -345,7 +362,7 @@ export class GameScene extends Phaser.Scene {
   private stepSparks(): void {
     const s = this.sim.s;
     if (s.mode === 'grind') for (let i = 0; i < 2; i++) {
-      this.sparks.push({ x: PLAYER_X - 6 + Math.random() * 10, y: GROUND - s.y * K, vx: Phaser.Math.Between(-190, -50), vy: Phaser.Math.Between(-110, 10), life: 0.25 + Math.random() * 0.2, color: [0xffffff, PAL.yellow, PAL.orange][i + (Math.random() < 0.5 ? 0 : 1)], size: 2 });
+      this.sparks.push({ x: PLAYER_X - 6 + Math.random() * 10, y: GROUND + this.cy - s.y * K, vx: Phaser.Math.Between(-190, -50), vy: Phaser.Math.Between(-110, 10), life: 0.25 + Math.random() * 0.2, color: [0xffffff, PAL.yellow, PAL.orange][i + (Math.random() < 0.5 ? 0 : 1)], size: 2 });
     }
     for (const p of this.sparks) { p.x += p.vx * CFG.dt; p.y += p.vy * CFG.dt; p.vy += 420 * CFG.dt; p.life -= CFG.dt; }
     this.sparks = this.sparks.filter(p => p.life > 0);
@@ -384,7 +401,13 @@ export class GameScene extends Phaser.Scene {
 
   private draw(): void {
     const s = this.sim.s, camW = s.x - PLAYER_X / K, g = this.gfx;
-    this.bg.scroll(camW * K);
+    // T-25: the camera climbs with the ground, and part of the way with you once you are well above it. Everything in the
+    // world is drawn `cy` px lower; the skylines drop by less (backdrop.ts), which is the parallax.
+    const basePx = this.sim.level.baseY(s.x) * K, above = s.y * K - basePx - CFG.camDeadzone;
+    const want = Phaser.Math.Clamp(basePx * CFG.camGround + (above > 0 ? above * CFG.camFollow : 0), 0, CAM_MAX);
+    this.camY += (want - this.camY) * Math.min(1, CFG.camSpeed * this.dtDraw);
+    const cy = this.cy = Math.round(this.camY), GROUND_Y = GROUND + cy;
+    this.bg.scroll(camW * K, cy);
 
     // level features: one sprite each, created as they scroll in and released behind us
     for (const f of this.sim.level.features) {
@@ -400,12 +423,12 @@ export class GameScene extends Phaser.Scene {
         e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e);
       }
       e.seen = this.frame;
-      e.img.setPosition(x - e.ox, GROUND - e.oy + 1 - (f.base ? Math.round((f.base * RISE_PX) / SLOPE_RISE) : 0));
+      e.img.setPosition(x - e.ox, GROUND_Y - e.oy + 1 - (f.base ? Math.round((f.base * RISE_PX) / SLOPE_RISE) : 0));
     }
     if (this.frame % 30 === 0) for (const [id, e] of this.feats) if (e.seen < this.frame) { this.bg.remove(e.img); dropFeatureTexture(this, e.f); this.feats.delete(id); }
 
     // player
-    const feetY = Math.floor(GROUND - s.y * K);
+    const feetY = Math.floor(GROUND_Y - s.y * K);
     let rot = 0;
     if (s.airTrick) {
       const tr = TRICKS[s.airTrick.id], p = 1 - s.airTrick.timeLeft / (this.airTrickTotal || tr.duration);
@@ -424,7 +447,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setTexture(skaterTex(this, this.skater.id, frame)).setRotation(backwards ? -rot : rot)
       .setPosition(PLAYER_X + (flip ? 0 : Math.sin(rot) * BODY), feetY - (flip ? BODY : Math.cos(rot) * BODY));
     this.player.setAlpha(s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
-    const floor = s.mode === 'grind' ? feetY : GROUND - Math.floor(this.sim.level.groundY(s.x) * K);
+    const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
     this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1).setVisible(s.mode !== 'grind');
 
     g.clear(); this.fx.clear();

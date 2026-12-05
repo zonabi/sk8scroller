@@ -2,6 +2,12 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-04 — The camera climbs with the ground fully, with you only when you are well up
+T-25. One number, `cy`, is how many art px the camera has climbed; everything in the world layer is drawn that much lower, the two skylines by 45% and 20% of it (`backdrop.ts`), the sky not at all. It follows the ground's own height completely, so raised street sits where street always sits and the city slides behind it, and follows the skater only past a 90 px dead zone at half rate — an ordinary jump (about 80 px) never moves it, a kicker jump moves it a few px. Capped at 96 px (`CAM_MAX`): beyond that the bottom of the sky and skyline art would show. Taller backdrop art is what 4–5 decks will need. All four numbers are knobs (*tuning → T-25*); `camFollow` 0 and `camGround` 0 give the old fixed camera.
+
+## 2026-12-04 — On slopes the wall stands on the ground and steps at the top of a climb
+The first slopes cut left the wall at street level, so raised street buried its foot. Now the slopes course draws the wall in strips (`GameScene.drawTerrain`, `World.ownWall = false`): at the raised height along a raised stretch, at street height elsewhere including the slope's own length, where the climbing pavement covers its foot. So the wall top steps 40 px at the top of each slope, like a terraced street, and graffiti that crosses the step is cut. A sheared wall tile would remove the step but needs one variant per position along the 1920-px wall tile.
+
 ## 2026-12-04 — Slopes: two ground heights, one slope size, no camera yet
 T-24's first cut keeps the camera still, so the ground only has street level and one raised level (30 world px, 40 art px), and every slope is one street tile long (192 world px) starting on the tile grid. That lets the art be the street tile sheared — paving, kerb, road and lane markings climb together, like the concept he approved — with no seams, from three textures made once. The raised street hides the foot of the back wall (graffiti gets cut off); that goes away with the moving camera (T-25), which is also what more heights need. Rules are general (`Level.baseY` / `slopeAt`, `Feature.base`); only the generator and the art assume two heights. Nothing stands on a slope yet.
 

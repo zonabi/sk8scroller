@@ -93,6 +93,11 @@ const DEF = {
   stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
   // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)
   checkpointLives: 1,       // lives handed back when you pass a checkpoint (never above the starting number)
+  // T-25 the camera follows you up (view only: no rule reads these)
+  camGround: 1,             // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
+  camFollow: 0.5,           // how much of your height above that the camera climbs, once you are past the dead zone
+  camDeadzone: 90,          // art px above the ground before the camera starts to follow: an ordinary jump (about 80) never moves it
+  camSpeed: 4,              // how fast the camera catches up, per second
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
   slopeSpeed: 1.6,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±25%)
   slopeMax: 0.3,            // the most a slope may add or take, as a fraction
@@ -122,6 +127,10 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'camFollow', group: 'T-25 Camera', label: 'Camera follows you up', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'How much of your height the camera climbs once you are well above the ground. 0 = the camera never follows a jump or a high rail' },
+  { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground. An ordinary jump tops out near 80, a kicker near 120' },
+  { key: 'camGround', group: 'T-25 Camera', label: 'Camera follows the ground', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'On slopes. 1 = raised street sits where street always sits and the city slides behind it. 0 = the camera stays put (before T-25)' },
+  { key: 'camSpeed', group: 'T-25 Camera', label: 'Camera catch-up speed', kind: 'slider', min: 1, max: 12, step: 0.5 },
   { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 1.6 = about a quarter faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
   { key: 'slopeMax', group: 'T-24 Slopes', label: 'Most speed a slope can add or take', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
   { key: 'slopeJump', group: 'T-24 Slopes', label: 'Uphill jumps go higher', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'How much of the climb is added to a jump made on an up-slope (and taken off one made downhill). 0 = every jump is the same' },
