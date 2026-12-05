@@ -24,6 +24,7 @@ import { AH, AW, APP_VERSION, GROUND, K, PAL, PLAYER_X, STREET_TOP, Z, Z_KEY } f
 
 /** T-23: something standing at a fixed place on a stage — a checkpoint flag or the finish gate, with a crew pal cheering beside it. */
 interface Marker { wx: number; img: Phaser.GameObjects.Image; ox: number; oy: number; pal: Phaser.GameObjects.Image; palDx: number; palKeys: [string, string]; passedAt: number }
+interface FeatSprite { f: Feature; img: Phaser.GameObjects.Image; ox: number; oy: number; seen: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: number; size: number }
 const TURN_SECS = 0.22;
 /** Tint for a deck with 0, 1 or 2 lower decks in front of it. */
@@ -52,7 +53,9 @@ export class GameScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private player!: Phaser.GameObjects.Image;
   private shadow!: Phaser.GameObjects.Image;
-  private feats = new Map<number, { f: Feature; img: Phaser.GameObjects.Image; ox: number; oy: number; seen: number }>();
+  private feats = new Map<number, FeatSprite>();
+  /** The same sprites as a list, so a frame can walk them without making an iterator. */
+  private featList: FeatSprite[] = [];
   private frame = 0;
   private frameMs = 16.7;
   private slowMs = 0; private runMs = 0;
@@ -118,7 +121,7 @@ export class GameScene extends Phaser.Scene {
       const at = Number(q.get('at'));
       if (at > 0) { while (this.sim.s.t < at) { const n = this.replayIn.next(); if (n.done) break; this.sim.step(n.value); } this.frozen = true; }
     }
-    this.acc = 0; this.sparks = []; this.finished = false; this.lives = []; this.feats = new Map(); this.landT = 0; this.lastCombo = 0;
+    this.acc = 0; this.sparks = []; this.finished = false; this.lives = []; this.feats = new Map(); this.featList = []; this.landT = 0; this.lastCombo = 0;
 
     this.bg = new World(this);
     this.shadow = this.bg.add(this.add.image(PLAYER_X, GROUND, 'shadow').setAlpha(0.45).setDepth(15));
@@ -196,6 +199,35 @@ export class GameScene extends Phaser.Scene {
     const s = this.sim.s;
     sfx.frame(s.finished ? 'over' : s.mode, s.speed, s.grind ? (s.grind.kind as 'rail' | 'ledge') : null, s.balance);
     this.draw();
+  }
+
+  // ---- QA (T-28) ----------------------------------------------------------
+  /**
+   * What is wrong with the picture right now, in words (empty = nothing). Called by tools/qa.mjs after every frame of its
+   * scenarios, never by the game. It knows where every world sprite ought to be and reports any that is drawn somewhere
+   * else: a sprite left on screen after the thing it shows has gone is the bug this exists to catch.
+   */
+  audit(): string[] {
+    const bad: string[] = [], s = this.sim.s, camW = s.x - PLAYER_X / K, live = new Set(this.sim.level.features);
+    const onScreen = (o: { x: number; y: number; displayWidth: number; displayHeight: number; originX: number; originY: number }): boolean => {
+      const l = o.x - o.displayWidth * o.originX, t = o.y - o.displayHeight * o.originY;
+      return l < AW && l + o.displayWidth > 0 && t < AH && t + o.displayHeight > 0;
+    };
+    for (const e of this.feats.values()) {
+      if (!e.img.visible || !onScreen(e.img)) continue;
+      const want = Math.floor((e.f.x - camW) * K) - e.ox;
+      if (!live.has(e.f)) bad.push(`sprite for a ${e.f.kind} that is no longer in the level is on screen at x=${Math.round(e.img.x)}`);
+      else if (Math.abs(e.img.x - want) > 1) bad.push(`${e.f.kind} #${e.f.id} is drawn at x=${Math.round(e.img.x)} but belongs at x=${want}`);
+    }
+    for (const m of this.markers) for (const o of [m.img, m.pal]) {
+      if (!o.visible || !onScreen(o)) continue;
+      const want = Math.floor((m.wx - camW) * K);
+      if (Math.abs(o.x - want) > 120) bad.push(`stage marker for x=${m.wx} is drawn at x=${Math.round(o.x)} but belongs near x=${want}`);
+    }
+    const feet = GROUND + this.cy - s.y * K;
+    if (s.mode !== 'over' && (feet < -40 || feet > AH + 8)) bad.push(`the skater's feet are off screen (y=${Math.round(feet)})`);
+    if (this.cy < 0 || this.cy > CAM_MAX) bad.push(`camera height ${this.cy} is out of range`);
+    return bad;
   }
 
   // ---- slopes (T-24) ---------------------------------------------------------
@@ -420,12 +452,15 @@ export class GameScene extends Phaser.Scene {
         const t = featureTexture(this, f), back = this.decksInFront(f);
         // a shop is part of the back wall: behind every other deck, and shaded in its own art
         const shop = f.skin === 'awning';
-        e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e);
+        e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e); this.featList.push(e);
       }
       e.seen = this.frame;
       e.img.setPosition(x - e.ox, GROUND_Y - e.oy + 1 - (f.base ? Math.round((f.base * RISE_PX) / SLOPE_RISE) : 0));
     }
-    if (this.frame % 30 === 0) for (const [id, e] of this.feats) if (e.seen < this.frame) { this.bg.remove(e.img); dropFeatureTexture(this, e.f); this.feats.delete(id); }
+    // T-28: a sprite that was not placed this frame must not stay where it last was. The world can jump (sent back to a
+    // checkpoint, a tutorial lesson laid out afresh), and what was on screen before the jump used to linger for up to half a second.
+    for (const e of this.featList) e.img.visible = e.seen === this.frame;
+    if (this.frame % 30 === 0) for (const [id, e] of this.feats) if (e.seen < this.frame) { this.bg.remove(e.img); dropFeatureTexture(this, e.f); this.feats.delete(id); this.featList.splice(this.featList.indexOf(e), 1); }
 
     // player
     const feetY = Math.floor(GROUND_Y - s.y * K);
@@ -448,7 +483,7 @@ export class GameScene extends Phaser.Scene {
       .setPosition(PLAYER_X + (flip ? 0 : Math.sin(rot) * BODY), feetY - (flip ? BODY : Math.cos(rot) * BODY));
     this.player.setAlpha(s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
     const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
-    this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1).setVisible(s.mode !== 'grind');
+    this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1);   // on a rail the shadow sits under the skates (hiding it there never worked, and this is the look that was approved)
 
     g.clear(); this.fx.clear();
     for (const p of this.sparks) { this.fx.fillStyle(p.color, 1); this.fx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size); }

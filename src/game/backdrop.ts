@@ -30,6 +30,7 @@ export class World {
   private rt: Phaser.GameObjects.RenderTexture;
   private items: Drawable[] = [];
   private dirty = false;
+  private shown: Drawable[] = [];
   private far: Phaser.GameObjects.TileSprite;
   private mid: Phaser.GameObjects.TileSprite;
   private wall: Phaser.GameObjects.TileSprite;
@@ -67,6 +68,9 @@ export class World {
   /** Redraw the world texture. Call once per frame after positioning everything. */
   flush(): void {
     if (this.dirty) { this.items.sort((a, b) => a.depth - b.depth); this.dirty = false; }
-    this.rt.clear().draw(this.items).render();
+    // T-28: a texture draw ignores `visible`, so hidden objects are left out here — otherwise hiding a world sprite does nothing
+    const show = this.shown; show.length = 0;
+    for (const o of this.items) if ((o as unknown as { visible: boolean }).visible) show.push(o);
+    this.rt.clear().draw(show).render();
   }
 }

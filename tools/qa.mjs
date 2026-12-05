@@ -1,0 +1,86 @@
+// Glitch hunt (T-28). Plays scenarios in headless Chrome and, many times a second, asks the game scene whether anything
+// in the picture is somewhere it should not be (GameScene.audit). Fails on the first scenario with a finding, a console
+// error, or a world sprite that ignores being hidden. Usage: npm run qa
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+import { preview } from 'vite';
+
+const chrome = process.env.CHROME ?? ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const PORT = 4181, base = `http://localhost:${PORT}/`;
+const server = await preview({ preview: { port: PORT } });
+const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+
+/** name, url query, seconds to watch, optional driver run once the game scene is up */
+const SCENARIOS = [
+  ['street, bot', '?bot&seed=7', 25],
+  ['street, no input (slams, game over)', '?seed=7', 14],
+  ['stacks, bot', '?bot&seed=7&course=stacks', 25],
+  ['stacks, no input', '?seed=3&course=stacks', 14],
+  ['slopes, bot', '?bot&seed=7&course=slopes', 30],
+  ['stage, bot to the finish', '?bot&seed=7&course=stage', 75],
+  ['stage, no input (sent back to the start)', '?seed=7&course=stage', 30],
+  // the bug this tool was written for: out of lives on a rail far down the stage, sent back with that rail still on screen
+  ['stage, last life lost on a rail after a checkpoint', '?bot&seed=7&course=stage', 45, async page => {
+    for (let i = 0; i < 900; i++) {
+      const on = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), s = g.sim.s; if (s.mode === 'grind' && s.checkpoint >= 0) { s.lives = 1; s.balance = 0.99; s.balanceVel = 3; return true; } return false; });
+      if (on) break;
+      await wait(40);
+      if (i === 899) throw new Error('never reached a rail after the first checkpoint');
+    }
+    for (let i = 0; i < 200; i++) { if (await page.evaluate(() => window.__sk8.scene.getScene('game').sim.s.continues > 0)) return; await wait(40); }
+    throw new Error('the skater was never sent back to the checkpoint');
+  }],
+];
+
+let failed = 0;
+for (const [name, query, secs, drive] of SCENARIOS) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  const errors = [], found = new Map();
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(base + query);
+  await wait(1200);
+  await page.keyboard.press('Space');
+  await wait(400);
+  let driven = !drive, frames = 0;
+  const end = Date.now() + secs * 1000;
+  const driving = drive ? drive(page).then(() => { driven = true; }, e => { errors.push(String(e)); driven = true; }) : null;
+  while (Date.now() < end) {
+    const r = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return g?.sim && g.audit ? { bad: g.audit(), t: g.sim.s.t } : null; });
+    if (r) { frames++; for (const b of r.bad) { const key = b.replace(/-?\d+/g, 'N'); if (!found.has(key)) found.set(key, `${b}  (first at ${r.t.toFixed(2)} s into the run)`); } }
+    await wait(16);
+  }
+  if (driving) await driving;
+  if (found.size && !fs.existsSync('shots')) fs.mkdirSync('shots');
+  const ok = !found.size && !errors.length && frames > 50;
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}  (${frames} checks)`);
+  for (const f of found.values()) console.log(`        ${f}`);
+  for (const e of errors.slice(0, 5)) console.log(`        console: ${e}`);
+  if (!ok) failed++;
+  await page.close();
+}
+
+// does the world layer honour "hidden"? Everything that hides a world sprite relies on the answer.
+{
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.goto(base + '?bot&seed=7');
+  await wait(1200); await page.keyboard.press('Space'); await wait(1500);
+  const count = async () => { const png = await page.screenshot({ clip: { x: 230, y: 420, width: 140, height: 190 }, encoding: 'binary' }); return png.length; };
+  await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); g.scene.pause(); });
+  await wait(200);
+  const before = await count();
+  await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); g.player.setVisible(false); g.shadow.setVisible(false); g.bg.flush(); });
+  await wait(200);
+  const after = await count();
+  console.log(`${before !== after ? 'ok  ' : 'FAIL'}  hiding a world sprite ${before !== after ? 'removes it from the picture' : 'does NOT remove it from the picture'}`);
+  if (before === after) failed++;
+  await page.close();
+}
+
+await browser.close();
+await new Promise(r => server.httpServer.close(r));
+if (failed) { console.error(`\nqa: ${failed} scenario(s) with findings`); process.exit(1); }
+console.log('\nqa: no findings');

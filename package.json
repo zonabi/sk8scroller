@@ -17,7 +17,8 @@
     "replay": "tsx tools/replay.ts",
     "check": "npm run typecheck && npm run test && npm run sim && npm run replay -- --verify",
     "shots": "npm run build && node tools/shot.mjs",
-    "perf": "npm run build && node tools/perf.mjs"
+    "perf": "npm run build && node tools/perf.mjs",
+    "qa": "npm run build && node tools/qa.mjs"
   },
   "dependencies": {
     "@fontsource/permanent-marker": "^5.3.0",
