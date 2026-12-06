@@ -4,7 +4,7 @@
  * the bot can't reliably survive, which means generation or tuning became unfair.
  */
 import { Sim } from '../src/core/sim';
-import { botInput, runBot } from '../src/core/bot';
+import { botInput, climberInput, runBot } from '../src/core/bot';
 import { STAGES } from '../src/core/stage';
 import { SKATERS } from '../src/core/skaters';
 
@@ -25,6 +25,27 @@ for (const course of ['street', 'stacks', 'slopes'] as const) for (const skater 
   console.log(`${course.padEnd(6)} ${skater.name.padEnd(5)} median dist ${med(dist)}  p10 dist ${dist[Math.floor(runs / 10)]}  median score ${med(score)}  survived 180s: ${survived}/${runs}`);
   if (med(dist) < MIN_MEDIAN_DISTANCE) fail = true;
 }
+// T-29a: the climbing bot must get onto every fire escape it passes, two floors up and three, and still never lose a run.
+// This is the check that the apartment lines can be made with every skater's jump.
+for (const course of ['street', 'stacks'] as const) for (const skater of SKATERS) {
+  let alive = 0, passed = 0, second = 0, third = 0;
+  for (let seed = 1; seed <= runs; seed++) {
+    const sim = new Sim({ seed, skater, playerLevel: 1, course });
+    const seen = new Set<number>(), on2 = new Set<number>(), on3 = new Set<number>();
+    for (let i = 0; i < 180 * 60 && sim.s.mode !== 'over'; i++) {
+      sim.step(climberInput(sim));
+      const gr = sim.s.grind;
+      if (sim.s.mode === 'grind' && gr?.skin === 'fireescape') (gr.h > 100 ? on3 : on2).add(gr.id);
+      if (i % 30 === 0) for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x) seen.add(f.id);
+    }
+    if (sim.s.mode !== 'over') alive++;
+    for (const id of seen) { passed++; if (on2.has(id)) second++; if (on3.has(id)) third++; }
+  }
+  const made = second + third;
+  console.log(`${course.padEnd(6)} ${skater.name.padEnd(5)} climbing: survived ${alive}/${runs}  fire escapes ridden ${made} of ${passed} passed (2nd floor ${second}, 3rd floor ${third})`);
+  if (alive < runs * 0.95 || !passed || made < passed * 0.95 || !third) fail = true;
+}
+
 // stages (T-23): the bot must reach the finish line every time, without ever being sent back to a checkpoint
 for (const stage of STAGES) for (const skater of SKATERS) {
   const secs: number[] = [], score: number[] = [];
@@ -39,4 +60,4 @@ for (const stage of STAGES) for (const skater of SKATERS) {
   console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} finished ${finished}/${runs}  no restarts ${clean}/${runs}  median time ${med(secs).toFixed(0)} s  median score ${med(score)}  (2nd star at ${stage.scoreTarget})`);
   if (finished < runs || clean < runs * 0.95) fail = true;
 }
-if (fail) { console.error('FAIL: bot median distance below threshold, or a stage the bot cannot finish cleanly — level gen or tuning is unfair.'); process.exit(1); }
+if (fail) { console.error('FAIL: bot median distance below threshold, a stage the bot cannot finish cleanly, or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }

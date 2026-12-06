@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { botInput } from '../core/bot';
+import { botInput, climberInput } from '../core/bot';
 import { CFG, recordedTuning } from '../core/config';
 import { SLOPE_RISE, isGrindable, type Feature } from '../core/level';
 import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
@@ -47,6 +47,7 @@ export class GameScene extends Phaser.Scene {
   private skater!: SkaterDef;
   private ctl!: InputController;
   private bot = false;
+  private botClimbs = false;
   private acc = 0;
   private bg!: World;
   private fx!: Phaser.GameObjects.Graphics;
@@ -102,6 +103,7 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave(), q = new URLSearchParams(location.search);
     this.skater = skaterById(save.skaterId);
     this.bot = q.has('bot');
+    this.botClimbs = q.get('bot') === 'climb';   // ?bot=climb: the autoplayer that goes up every line it can (T-29a)
     const seed = q.has('seed') ? Number(q.get('seed')) : (Math.random() * 2 ** 32) >>> 0;
     this.seed = seed; this.frozen = false;
     const wantTutorial = !!data?.tutorial && !this.bot && !playback;
@@ -189,7 +191,7 @@ export class GameScene extends Phaser.Scene {
       if (this.frozen) { this.acc = 0; break; }
       let input: Input;
       if (this.replayIn) { const n = this.replayIn.next(); if (n.done) { this.frozen = true; break; } input = n.value; }
-      else input = this.bot ? botInput(this.sim) : this.rec && !this.finished ? this.rec.push(this.ctl.sample()) : this.ctl.sample();   // the recording ends at the finish line
+      else input = this.bot ? (this.botClimbs ? climberInput(this.sim) : botInput(this.sim)) : this.rec && !this.finished ? this.rec.push(this.ctl.sample()) : this.ctl.sample();   // the recording ends at the finish line
       const ev = this.sim.step(input);
       for (const e of ev) this.onEvent(e);
       if (this.tut) for (const e of this.tut.step(this.sim, ev)) this.onTutorial(e);

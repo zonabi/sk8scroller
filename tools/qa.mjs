@@ -18,6 +18,9 @@ const SCENARIOS = [
   ['stacks, bot', '?bot&seed=7&course=stacks', 25],
   ['stacks, no input', '?seed=3&course=stacks', 14],
   ['slopes, bot', '?bot&seed=7&course=slopes', 30],
+  // the climbing bot goes up every apartment block: tall sprites, three decks, the camera climbing and coming back
+  ['street, climbing bot', '?bot=climb&seed=7', 40],
+  ['stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 40],
   ['stage, bot to the finish', '?bot&seed=7&course=stage', 75],
   ['stage, no input (sent back to the start)', '?seed=7&course=stage', 30],
   // the bug this tool was written for: out of lives on a rail far down the stage, sent back with that rail still on screen

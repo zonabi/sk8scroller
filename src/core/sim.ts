@@ -112,7 +112,7 @@ export class Sim {
   readonly level: Level;
   readonly s: SimState;
   private readonly rng: Rng;
-  private readonly skater: SkaterDef;
+  readonly skater: SkaterDef;
   private readonly playerLevel: number;
   private readonly freeLives: boolean;
   /** The stage being skated, or null on the endless courses and the tutorial. */

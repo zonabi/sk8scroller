@@ -17,7 +17,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
 - `npm run board -- intro` — paints the storyboard sheet and shot table for a cutscene into `docs/story/boards/`. `--shot S09` gives eight frames of one shot, `--at 21.4` one full frame. The animatic player is `/cine.html?scene=intro` on the dev server.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
-- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`) picks the course, `?bot` autoplays, `?pads` shows the touch button pads without a touch screen.
+- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
 
 ## Architecture — the one rule
 
@@ -46,6 +46,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Slopes (ground that climbs and drops) | `Level.terrain` / `baseY` / `slopeAt` and `Feature.base` in `src/core/level.ts`; the speed and jump terms in `core/sim.ts` (`slopeSpeed`, `slopeJump`); the sheared street art in `art/world.ts` (`streetSlope`) drawn by `GameScene.drawTerrain`. A sprite the frame did not place must be hidden or parked: the world layer leaves hidden objects out (`World.flush`), but it cannot know a sprite is stale |
 | Camera height and parallax | `GameScene.draw` works out `cy` (art px the camera has climbed) and draws the world that much lower; `World.scroll(artX, cy)` in `backdrop.ts` moves the street, wall and skylines by their own share. Anything new in the world layer must add `this.cy` to its y. Knobs: `cam*` in `config.ts` |
 | Apartment blocks, fire escapes | Patterns `T29` in `src/core/level.ts` (switch: `CFG.apartments`); art `fireEscape()` in `art/world.ts`. Floors are 48 world px apart, the ground floor is the back wall's height, a balcony rail is 84 or 132 up |
+| The autoplayers | `src/core/bot.ts`: `botInput` is the fairness baseline (never change what it does without saying so: its numbers are compared across changes); `climberInput` adds jumps up to any higher rail it can land on and is the reachability check for stacked lines. `npm run sim` reports both |
 | Add a level pattern | `PATTERNS` (street course) or `STACK_PATTERNS` (stacks course) in `src/core/level.ts`. `npm run sim` bot-checks both courses |
 | New mechanic | `src/core/sim.ts` + a test in `tests/` + bot support in `src/core/bot.ts` if the bot must handle it |
 | Skater look / poses | `src/game/art/skater.ts` — poses are data (hip, feet, hands; IK does the rest) |

@@ -35,19 +35,17 @@ await page.goto('http://localhost:4179/?bot&seed=7&course=stacks');
 await wait(1200);
 await page.keyboard.press('Space');
 for (const [name, ms] of [['stacks-1', 5200], ['stacks-2', 3300], ['stacks-3', 4100]]) { await wait(ms); await page.screenshot({ path: `${out}/${name}.png` }); }
-// T-29: an apartment block on the street course, then the skater set down on a third-floor fire escape on stacks
-// (the bot never climbs that high, so the skater is placed there: this is a still of the look and of the camera following)
+// T-29: an apartment block on the street course
 await page.goto('http://localhost:4179/?bot&seed=7&course=street');
 await wait(1200);
 await page.keyboard.press('Space');
 for (let i = 0; i < 3000; i++) { if (await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), f = g.sim.level.features.find(f => f.skin === 'fireescape'); return !!f && g.sim.s.x > f.x - 60; })) break; await wait(25); }
 await page.screenshot({ path: `${out}/apartments-street.png` });
-await page.goto('http://localhost:4179/?seed=7&course=stacks');
+// the climbing bot (?bot=climb) rides up to a third-floor fire escape by itself: a still of the look and of the camera following
+await page.goto('http://localhost:4179/?bot=climb&seed=7&course=stacks');
 await wait(1200);
 await page.keyboard.press('Space');
-await wait(300);
-await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), s = g.sim.s; g.sim.level.ensure(16000); const f = g.sim.level.features.find(f => f.skin === 'fireescape' && f.h > 100); s.x = f.x + 30; s.y = f.h + 6; s.vy = -40; s.mode = 'air'; });
-await wait(900);
+for (let i = 0; i < 3600; i++) { if (await page.evaluate(() => { const s = window.__sk8.scene.getScene('game').sim?.s; return !!s && s.mode === 'grind' && s.grind.skin === 'fireescape' && s.grind.h > 100 && s.grindTime > 0.45; })) break; await wait(25); }
 await page.screenshot({ path: `${out}/apartments-balcony.png` });
 // T-24: the slopes test course — a climb, the raised stretch, a drop
 await page.goto('http://localhost:4179/?bot&seed=7&course=slopes');

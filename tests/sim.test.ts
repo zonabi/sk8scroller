@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, comboValue, NO_INPUT, type Input } from '../src/core/sim';
-import { botInput, runBot } from '../src/core/bot';
+import { botInput, climberInput, runBot } from '../src/core/bot';
 import { Recorder, analyse, inputsOf, report } from '../src/core/replay';
 import { SKATERS } from '../src/core/skaters';
 import { MAX_LEVEL, legacyLevelForXp, levelForXp, xpForLevel, xpFromRun } from '../src/core/progression';
@@ -783,6 +783,29 @@ describe('T-29 apartment blocks', () => {
       expect(sim.s.grind).toBe(upper);
       expect(sim.s.y).toBe(to);
     }
+  });
+  it('T-29a: the climbing bot rides the whole line — every fire escape it passes, with every skater — and loses no run', () => {
+    for (const skater of SKATERS) for (const course of ['street', 'stacks'] as const) {
+      const sim = new Sim({ seed: 4, skater, playerLevel: 1, course }), passed = new Set<number>(), ridden = new Set<number>();
+      let third = 0;
+      for (let i = 0; i < 120 * 60 && sim.s.mode !== 'over'; i++) {
+        sim.step(climberInput(sim));
+        const g = sim.s.grind;
+        if (sim.s.mode === 'grind' && g?.skin === 'fireescape') { ridden.add(g.id); if (g.h > 100) third++; }
+        for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x) passed.add(f.id);
+      }
+      expect(sim.s.mode).not.toBe('over');
+      expect(sim.s.lives).toBe(CFG.lives);
+      expect(passed.size).toBeGreaterThan(3);
+      for (const id of passed) expect(ridden.has(id)).toBe(true);
+      expect(third).toBeGreaterThan(0);
+    }
+  });
+  it('T-29a: the climbing bot is the plain bot where there is nothing to climb, and is repeatable', () => {
+    const a = new Sim({ seed: 9, skater: SKATERS[0], playerLevel: 1, course: 'slopes' }), b = new Sim({ seed: 9, skater: SKATERS[0], playerLevel: 1, course: 'slopes' });
+    runBot(a, 60, climberInput); runBot(b, 60, climberInput);
+    expect(a.s.x).toBe(b.s.x); expect(a.totalScore).toBe(b.totalScore);
+    expect(a.s.mode).not.toBe('over');
   });
   it('you can drop from a balcony to whatever is below', () => {
     const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
