@@ -61,6 +61,12 @@ How feel changes are made on this project, and the record of each one.
 
 **S9 (2026-12-04/05, Mac Safari, keyboard; read 2026-12-05, not kept as golden runs).** 6 runs, 4.1 min: 1 STREET on 0.10.1 (NOVA, 258,766 points — his best), 2 SLOPES and 3 STACKS on 0.13.0. 78 grinds, 10 balance falls (13%), 7 of them with no balance input, 4 within 0.3 s of locking on; no grind longer than 2.2 s. This is the evidence under P-20 and P-18a. The first human SLOPES runs: 16 s and 42 s, one balance fall each, no slams on a slope.
 
+**S10 (2026-12-05 evening, Mac Safari, keyboard, 0.14.0 — his first runs after P-20, P-18a and T-29; read 2026-12-06, not kept as golden runs).** 4 runs, 5.2 min, all exact: 1 STREET (67 s) and 3 SLOPES (7 s quit, 71 s, and 168 s — his longest run on any course).
+- *Rails:* 70 grinds, **1 balance fall** (1.4%; S9 on the old numbers: 10 in 78, 13%). Bails overall 1.7 a minute (S9: 3.9). He asked for "slightly more generous"; this is a large drop on a small sample, and he still hops off within about a second (longest grind 1.4 s), so it does not yet say rails can be ridden "for a while". Ask him before moving the numbers either way.
+- *What ends runs now:* 5 obstacle slams, 4 of them a cone rolled into with no jump at 205–253 px/s. Earlier sessions' obstacle hits were at 150–185. Runs are longer and SLOPES adds downhill speed, so cones arrive faster than they ever have.
+- *Apartment blocks (STREET run):* he passed 4 fire escapes and rode 2, both second-floor; never reached a third floor. He was on awnings for 33 steps.
+- *Sketchy landings:* 3, all 147–203 ms short of finishing the trick (the P-09 pattern, unchanged).
+
 **Phone, 2026-12-04:** 60 fps / 16.7 ms on his iPhone on STREET and STACKS (numbers in `CLAUDE.md`). Safari showed its speaker icon during runs.
 
 ## Changes
