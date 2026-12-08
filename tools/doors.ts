@@ -3,14 +3,14 @@ import { SKATERS } from '../src/core/skaters';
 import { GY, OX, POSES, drawSkater } from '../src/game/art/skater';
 import { featureSprite } from '../src/game/art/world';
 import { Pix } from '../src/game/art/pixel';
-import type { Feature } from '../src/core/level';
+import { AWNING_H, FLOOR2_H, FLOOR3_H, type Feature } from '../src/core/level';
 import { writePng } from './sprites';
 
 const feats: Feature[] = [
-  { id: 1, kind: 'rail', x: 0, w: 150, h: 54, skin: 'awning' } as Feature,
-  { id: 3, kind: 'rail', x: 0, w: 150, h: 54, skin: 'awning' } as Feature,
-  { id: 2, kind: 'rail', x: 0, w: 170, h: 84, skin: 'fireescape' } as Feature,
-  { id: 4, kind: 'rail', x: 0, w: 170, h: 84, skin: 'fireescape' } as Feature,
+  { id: 1, kind: 'rail', x: 0, w: 150, h: AWNING_H, skin: 'awning' } as Feature,
+  { id: 3, kind: 'rail', x: 0, w: 150, h: AWNING_H, skin: 'awning' } as Feature,
+  { id: 2, kind: 'rail', x: 0, w: 170, h: FLOOR2_H, skin: 'fireescape' } as Feature,
+  { id: 4, kind: 'rail', x: 0, w: 170, h: FLOOR3_H, skin: 'fireescape' } as Feature,
 ];
 const sprites = feats.map(featureSprite), pad = 16, ground = Math.max(...sprites.map(s => s.oy)) + 8;
 const sheet = new Pix(sprites.reduce((w, s) => w + s.pix.w + pad, pad), ground + 12);

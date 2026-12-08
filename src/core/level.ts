@@ -116,22 +116,28 @@ const PATTERNS: { name: string; weight: number; minD: number; make: Pattern }[] 
 /**
  * T-29: an apartment block. A stoop to hop onto, the awning of the shop on its ground floor, then fire-escape balconies
  * on the second and third floors: each is a jump up from the one before, and you can drop back down from any of them.
- * Floors are 48 apart (the back wall and every shop are one floor, 72, tall), so a balcony rail is 84 or 132 up.
+ * T-29d (his call: storeys a skater fits in, and it may change the lines): a ground floor is 102 tall and every floor above it 60,
+ * so a balcony rail is 114 or 174 up, and a shop awning is 64. That puts the awning out of a street jump for everyone but NOVA
+ * (the stoop is the way on for the rest), and the third floor a 60 jump from the second, which only NOVA has.
+ * T-29e: each building stands clear of the next — the rails are ALLEY apart, which leaves a gap of wall between the buildings
+ * and makes every step up a jump across an alley.
  * Nothing here is compulsory — the street underneath is clear.
  */
+export const AWNING_H = 64, FLOOR2_H = 114, FLOOR3_H = 174, ALLEY = 44;
 const apartment = (lv: Level, x: number, tall: boolean): number => {
   lv.add('ledge', x, 150, 16);
-  lv.add('rail', x + 100, 240, 54, undefined, 'awning');
-  lv.add('rail', x + 300, 250, 84, undefined, 'fireescape');
-  if (tall) lv.add('rail', x + 500, 250, 132, undefined, 'fireescape');
-  return (tall ? 750 : 550) + 70;
+  lv.add('rail', x + 100, 240, AWNING_H, undefined, 'awning');
+  lv.add('rail', x + 340 + ALLEY, 250, FLOOR2_H, undefined, 'fireescape');
+  if (tall) lv.add('rail', x + 590 + 2 * ALLEY, 250, FLOOR3_H, undefined, 'fireescape');
+  return (tall ? 840 + 2 * ALLEY : 590 + ALLEY) + 70;
 };
-/** T-29: a walk-up with no shop — a handrail by the steps, then the two balconies. */
+/** T-29: a walk-up with no shop — a handrail by the steps, a rail on the wall above it, then the two balconies. */
 const walkUp = (lv: Level, x: number): number => {
   lv.add('rail', x, 200, 40);
-  lv.add('rail', x + 150, 240, 84, undefined, 'fireescape');
-  lv.add('rail', x + 350, 260, 132, undefined, 'fireescape');
-  return 610 + 70;
+  lv.add('rail', x + 150, 200, 72, undefined, 'fence');   // T-29d: the second floor is too far up from a handrail now; this is the step between
+  lv.add('rail', x + 350 + ALLEY, 240, FLOOR2_H, undefined, 'fireescape');
+  lv.add('rail', x + 590 + 2 * ALLEY, 260, FLOOR3_H, undefined, 'fireescape');
+  return 850 + 2 * ALLEY + 70;
 };
 const T29: typeof PATTERNS = [
   { name: 'apartment', weight: 2.5, minD: 0.1, make: (lv, x) => apartment(lv, x, false) },
@@ -145,7 +151,7 @@ const STACK_PATTERNS: typeof PATTERNS = [
   { name: 'ledge-under-rail', weight: 4, minD: 0, make: (lv, x) => {
       const w = lv.rng.int(260, 340);
       lv.add('ledge', x, w, 16);
-      lv.add('rail', x + 80, w + 40, 54, undefined, 'awning');   // always a shop: the ledge is its front step
+      lv.add('rail', x + 80, w + 40, AWNING_H, undefined, 'awning');   // always a shop: the ledge is its front step
       return w + 120 + 60;
     } },
   // two rails, the upper starting later and ending later

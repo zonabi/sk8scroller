@@ -8,7 +8,7 @@ import { trickForSlot } from '../src/core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../src/core/tutorial';
 import { CFG, withTuning } from '../src/core/config';
 import { STAGES, stageStars } from '../src/core/stage';
-import { SLOPE_RISE, SLOPE_RUN, railY } from '../src/core/level';
+import { AWNING_H, FLOOR2_H, FLOOR3_H, SLOPE_RISE, SLOPE_RUN, railY } from '../src/core/level';
 
 const mk = (seed = 1, playerLevel = 1) => {
   const sim = new Sim({ seed, skater: SKATERS[0], playerLevel });
@@ -767,7 +767,7 @@ describe('T-29 apartment blocks', () => {
     for (const course of ['street', 'stacks'] as const) {
       const all = [1, 2, 3, 4, 5].flatMap(seed => kinds(course, seed)), fe = all.filter(f => f.skin === 'fireescape');
       expect(fe.length).toBeGreaterThan(3);
-      expect(new Set(fe.map(f => f.h))).toEqual(new Set([84, 132]));
+      expect(new Set(fe.map(f => f.h))).toEqual(new Set([FLOOR2_H, FLOOR3_H]));
       expect(fe.every(f => f.kind === 'rail' && f.h2 === undefined)).toBe(true);
     }
   });
@@ -775,37 +775,40 @@ describe('T-29 apartment blocks', () => {
     withTuning({ ...CFG, apartments: 0 }, () => { for (const course of ['street', 'stacks'] as const) expect(kinds(course, 3).some(f => f.skin === 'fireescape')).toBe(false); });
     for (const course of ['stage', 'slopes'] as const) { const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(14000); expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false); }
   });
-  it('each level of a block is one jump up from the one below: awning to the second floor to the third', () => {
-    for (const [from, to] of [[54, 84], [84, 132]]) {
-      const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+  it('T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; the third floor from the second is NOVA\'s', () => {
+    const NOVA = SKATERS.find(s => s.id === 'nova')!;
+    for (const [from, to, skater, makes] of [[16, AWNING_H, SKATERS[0], true], [AWNING_H, FLOOR2_H, SKATERS[3], true], [FLOOR2_H, FLOOR3_H, NOVA, true], [FLOOR2_H, FLOOR3_H, SKATERS[3], false], [0, AWNING_H, NOVA, true], [0, AWNING_H, SKATERS[0], false]] as const) {
+      const sim = new Sim({ seed: 5, skater, playerLevel: 1 }); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
       sim.level.add('rail', 300, 240, from); const upper = sim.level.add('rail', 500, 250, to, undefined, 'fireescape');
       // put the skater on the lower one, just before the upper one starts, and jump
-      sim.s.x = 440; sim.s.y = from + 8; sim.s.vy = -60; sim.s.mode = 'air';
-      for (let i = 0; i < 30 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({}));
-      expect(sim.s.grind).toBe(sim.level.features[0]);
-      sim.s.balance = 0; sim.s.balanceVel = 0;
+      sim.s.x = 440;
+      if (from > 0) {
+        sim.s.y = from + 8; sim.s.vy = -60; sim.s.mode = 'air';
+        for (let i = 0; i < 30 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({}));
+        expect(sim.s.grind).toBe(sim.level.features[0]);
+        sim.s.balance = 0; sim.s.balanceVel = 0;
+      } else sim.level.features.shift();   // from the street: no lower rail
       sim.step(press({ jumpPressed: true }));
       for (let i = 0; i < 200 && (sim.s.mode as string) !== 'grind' && (sim.s.mode as string) !== 'ground'; i++) sim.step(press({ jumpHeld: true }));
-      expect(sim.s.mode).toBe('grind');
-      expect(sim.s.grind).toBe(upper);
-      expect(sim.s.y).toBe(to);
+      expect(sim.s.grind === upper).toBe(makes);
+      if (makes) expect(sim.s.y).toBe(to);
     }
   });
-  it('T-29a: the climbing bot rides the whole line — every fire escape it passes, with every skater — and loses no run', () => {
+  it('T-29a/d: the climbing bot rides every second-floor fire escape it passes with every skater, the third floors too with NOVA, and loses no run', () => {
     for (const skater of SKATERS) for (const course of ['street', 'stacks'] as const) {
       const sim = new Sim({ seed: 4, skater, playerLevel: 1, course }), passed = new Set<number>(), ridden = new Set<number>();
       let third = 0;
       for (let i = 0; i < 120 * 60 && sim.s.mode !== 'over'; i++) {
         sim.step(climberInput(sim));
         const g = sim.s.grind;
-        if (sim.s.mode === 'grind' && g?.skin === 'fireescape') { ridden.add(g.id); if (g.h > 100) third++; }
-        for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x) passed.add(f.id);
+        if (sim.s.mode === 'grind' && g?.skin === 'fireescape') { ridden.add(g.id); if (g.h === FLOOR3_H) third++; }
+        for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x && (f.h === FLOOR2_H || skater.id === 'nova')) passed.add(f.id);
       }
       expect(sim.s.mode).not.toBe('over');
       expect(sim.s.lives).toBe(CFG.lives);
       expect(passed.size).toBeGreaterThan(3);
       for (const id of passed) expect(ridden.has(id)).toBe(true);
-      expect(third).toBeGreaterThan(0);
+      if (skater.id === 'nova') expect(third).toBeGreaterThan(0); else expect(third).toBe(0);
     }
   });
   it('T-29a: the climbing bot is the plain bot where there is nothing to climb, and is repeatable', () => {
@@ -816,8 +819,8 @@ describe('T-29 apartment blocks', () => {
   });
   it('you can drop from a balcony to whatever is below', () => {
     const sim = mk(5); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
-    const top = sim.level.add('rail', 300, 400, 132, undefined, 'fireescape');
-    sim.s.x = 400; sim.s.y = 140; sim.s.vy = -60; sim.s.mode = 'air';
+    const top = sim.level.add('rail', 300, 400, FLOOR3_H, undefined, 'fireescape');
+    sim.s.x = 400; sim.s.y = FLOOR3_H + 8; sim.s.vy = -60; sim.s.mode = 'air';
     for (let i = 0; i < 30 && (sim.s.mode as string) !== 'grind'; i++) sim.step(press({}));
     expect(sim.s.grind).toBe(top);
     sim.step(press({ drop: true }));
@@ -892,4 +895,17 @@ describe('the push bonus outlasts the push (P-23a)', () => {
     expect(early.vy).toBeCloseTo(none.vy * (1 + CFG.pushJump), 6);
   });
   it('a push made long before does not', () => { expect(launch(900).vy).toBe(launch(0).vy); });
+});
+
+describe('buildings stand apart (T-29e)', () => {
+  it('no shop or apartment block overlaps the next one along, on either course', () => {
+    // what a building covers, world px: a shop is its awning's length; a block is its balcony's plus 10.5 (14 art px) either side
+    const span = (f: { x: number; w: number; skin?: string }) => f.skin === 'fireescape' ? [f.x - 10.5, f.x + f.w + 10.5] : [f.x, f.x + f.w];
+    for (const course of ['street', 'stacks'] as const) for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const lv = new Sim({ seed, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(20000);
+      const b = lv.features.filter(f => f.skin === 'awning' || f.skin === 'fireescape').map(span).sort((p, q) => p[0] - q[0]);
+      expect(b.length).toBeGreaterThan(4);
+      for (let i = 1; i < b.length; i++) expect(b[i][0]).toBeGreaterThanOrEqual(b[i - 1][1] + 20);
+    }
+  });
 });
