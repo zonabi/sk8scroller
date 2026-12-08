@@ -59,7 +59,7 @@ const DEF = {
   // P-05 push for a burst of speed
   pushBoost: 0.22,          // extra speed while a push lasts, as a fraction (0 = pushing disabled)
   pushSecs: 1.5,            // how long one push lasts
-  pushCooldown: 2.2,        // seconds from one push to the next
+  pushCooldown: 4,          // seconds from one push to the next (P-05b: 2.2 → 4, so the P-23 jump bonus, which lasts 2.5 s, cannot be kept up by pushing non-stop)
   // P-06 fakie: roll backwards, same direction
   fakieEnabled: 1,          // turning round, and 180s/540s leaving you fakie
   fakieBonus: 0.25,         // extra points for anything done fakie, as a fraction
