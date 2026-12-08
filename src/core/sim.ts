@@ -65,6 +65,8 @@ export interface SimState {
   groundSwipe: Dir | null; groundSwipeAge: number;
   /** Seconds of push boost left, and seconds until the next push is allowed (P-05). */
   pushT: number; pushCd: number;
+  /** P-23a: seconds since the last push was made (large before the first one, and after a slam). */
+  pushAge: number;
   /** T-24c: seconds spent rolling uphill without a break (back to 0 on flat or downhill ground, and after a slam). */
   uphill: number;
   /** Rolling backwards (still travelling right). grindFakie = stance when the current grind was locked (P-06). */
@@ -133,7 +135,7 @@ export class Sim {
     this.playerLevel = opts.playerLevel;
     this.s = {
       t: 0, x: 0, y: 0, vy: 0, speed: CFG.baseSpeed * opts.skater.speed, mode: 'ground',
-      grind: null, grindTrick: null, grindTime: 0, stanceTime: 0, switchAge: 99, rushChain: 0, dropFrom: -1, fatigue: 0, leftAt: -99, leftBalance: 0, leftVel: 0, leftFatigue: 0, balance: 0, balanceVel: 0, airTrick: null, swipeDir: null, swipeAge: 99, doneDir: null, queuedDir: null, queuedTurn: false, queuedAge: 0, coyote: 0, groundSwipe: null, groundSwipeAge: 0, pushT: 0, pushCd: 0, uphill: 0, fakie: false, grindFakie: false, turnCd: 0, turnAge: 99,
+      grind: null, grindTrick: null, grindTime: 0, stanceTime: 0, switchAge: 99, rushChain: 0, dropFrom: -1, fatigue: 0, leftAt: -99, leftBalance: 0, leftVel: 0, leftFatigue: 0, balance: 0, balanceVel: 0, airTrick: null, swipeDir: null, swipeAge: 99, doneDir: null, queuedDir: null, queuedTurn: false, queuedAge: 0, coyote: 0, groundSwipe: null, groundSwipeAge: 0, pushT: 0, pushCd: 0, pushAge: 99, uphill: 0, fakie: false, grindFakie: false, turnCd: 0, turnAge: 99,
       combo: [], comboTimer: 0, score: 0, bestCombo: 0,
       lives: CFG.lives, invuln: 0, bailTimer: 0,
       bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false,
@@ -186,6 +188,7 @@ export class Sim {
     this.level.ensure(s.x + 1500, s.x);
     if (s.invuln > 0) s.invuln -= dt;
     if (s.pushT > 0) s.pushT -= dt;
+    s.pushAge += dt;
     if (s.pushCd > 0) s.pushCd -= dt;
     if (s.turnCd > 0) s.turnCd -= dt;
     const prevX = s.x, prevY = s.y;
@@ -206,7 +209,7 @@ export class Sim {
       }
       case 'ground': {
         // P-05: a push lifts the target speed for a moment and gets there quickly; it fades at the normal rate
-        if (input.push && CFG.pushBoost > 0 && s.pushCd <= 0) { s.pushT = CFG.pushSecs; s.pushCd = CFG.pushCooldown; ev.push({ type: 'push' }); }
+        if (input.push && CFG.pushBoost > 0 && s.pushCd <= 0) { s.pushT = CFG.pushSecs; s.pushCd = CFG.pushCooldown; s.pushAge = 0; ev.push({ type: 'push' }); }
         // T-24: downhill you roll faster, uphill slower; the difference fades on the flat at the normal rate
         // T-24c: a climb only slows you once it has lasted a while, and then by a share of what a descent gives
         const slope = this.level.slopeAt(s.x);
@@ -219,8 +222,9 @@ export class Sim {
         s.turnAge += dt;
         if (input.turn && CFG.fakieEnabled && s.turnCd <= 0) { s.fakie = !s.fakie; s.turnCd = 0.3; s.turnAge = 0; ev.push({ type: 'turn', fakie: s.fakie }); }
         if (CFG.preJumpMs > 0) { if (input.trick) { s.groundSwipe = input.trick; s.groundSwipeAge = 0; } else s.groundSwipeAge += dt; }
-        // P-23: a push still going when you leave a ramp (a kicker, or a jump off an up-slope) sends you a little higher
-        const boost = s.pushT > 0 ? 1 + CFG.pushJump : 1;
+        // P-23: a push made shortly before you leave a ramp (a kicker, or a jump off an up-slope) sends you a little higher.
+        // P-23a: "shortly" is its own window, longer than the push, because you push when you see the ramp coming
+        const boost = s.pushAge <= CFG.pushJumpSecs ? 1 + CFG.pushJump : 1;
         const k = this.level.kickerAt(prevX);
         if (k && s.x >= k.x + k.w) {
           s.y = topY(k); s.vy = CFG.kickerV * this.skater.air * boost; s.mode = 'air';
@@ -437,7 +441,7 @@ export class Sim {
     if (!this.freeLives) s.lives -= 1;
     s.bails++;
     s.bailTimer = CFG.bailTime; s.invuln = CFG.bailTime + CFG.invulnTime;
-    s.speed *= CFG.bailSpeedFactor; s.vy = 0; s.pushT = 0; s.uphill = 0; s.fakie = false;
+    s.speed *= CFG.bailSpeedFactor; s.vy = 0; s.pushT = 0; s.pushAge = 99; s.uphill = 0; s.fakie = false;
     ev.push({ type: 'bail', reason });
   }
 }

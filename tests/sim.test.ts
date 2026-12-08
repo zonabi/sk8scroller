@@ -877,3 +877,19 @@ describe('a push carries into the jump off a ramp (P-23)', () => {
     expect(takeOff(mkFlat(), 300, 500).vy).toBe(takeOff(mkFlat(), -1, 500).vy);
   });
 });
+
+describe('the push bonus outlasts the push (P-23a)', () => {
+  const launch = (pushBefore: number) => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 }); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+    sim.level.add('kicker', 1200, 40, 18);
+    let pushed = false;
+    for (let i = 0; i < 3000 && sim.s.mode !== 'air'; i++) { const go = !pushed && pushBefore > 0 && sim.s.x >= 1240 - pushBefore; if (go) pushed = true; sim.step({ ...NO_INPUT, push: go }); }
+    return { vy: sim.s.vy, pushT: sim.s.pushT };
+  };
+  it('a push made two seconds before a kicker has worn off, and still lifts the launch', () => {
+    const none = launch(0), early = launch(360);
+    expect(early.pushT).toBeLessThanOrEqual(0);
+    expect(early.vy).toBeCloseTo(none.vy * (1 + CFG.pushJump), 6);
+  });
+  it('a push made long before does not', () => { expect(launch(900).vy).toBe(launch(0).vy); });
+});
