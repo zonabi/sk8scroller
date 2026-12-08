@@ -701,10 +701,17 @@ describe('slopes (T-24)', () => {
     until(sim, 800); expect(sim.s.y).toBe(SLOPE_RISE);
     until(sim, 1500); expect(sim.s.mode).toBe('ground'); expect(sim.s.y).toBe(0);
   });
-  it('uphill is slower and downhill faster than the same street flat', () => {
+  it('a short climb costs no speed, a long one a little, and downhill is faster than the same street flat (T-24c)', () => {
     const a = hill(), b = flat();
     until(a, 384 + SLOPE_RUN - 5); until(b, 384 + SLOPE_RUN - 5);
-    expect(a.s.speed).toBeLessThan(b.s.speed * 0.9);
+    expect(a.s.speed).toBeCloseTo(b.s.speed, 6);                       // about a second of uphill: nothing yet
+    const long = hill(), level = flat();
+    long.level.terrain = [{ x: 384, w: SLOPE_RUN * 4, y0: 0, y1: SLOPE_RISE * 4 }];
+    until(long, 384 + SLOPE_RUN * 4 - 5); until(level, 384 + SLOPE_RUN * 4 - 5);
+    expect(long.s.uphill).toBeGreaterThan(CFG.slopeUpDelay);
+    expect(long.s.speed).toBeLessThan(level.s.speed * 0.95);           // after two seconds of it, a little slower
+    expect(long.s.speed).toBeGreaterThan(level.s.speed * 0.8);
+    withTuning({}, () => { const old = hill(); until(old, 384 + SLOPE_RUN - 5); expect(old.s.speed).toBeLessThan(b.s.speed * 0.9); });   // as before T-24c
     until(a, 1152 + SLOPE_RUN - 5); until(b, 1152 + SLOPE_RUN - 5);
     expect(a.s.speed).toBeGreaterThan(b.s.speed * 1.1);
     until(a, 1152 + SLOPE_RUN + 400); until(b, 1152 + SLOPE_RUN + 400);

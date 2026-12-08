@@ -106,6 +106,9 @@ const DEF = {
   slopeJump: 1.5,           // a jump leaves along the slope: this much of the ground's own climb is added to (or taken off) the jump
   // T-23a being sent back has to be felt: you start again from nearly standing, a little before the checkpoint, and roll through it
   respawnBack: 180,         // how far before the checkpoint you are put back, world px (the street there is kept clear)
+  // T-24c a short climb costs nothing: uphill only slows you once it has gone on a while, and then gently
+  slopeUpDelay: 2,          // seconds of continuous uphill before it starts to slow you (a slope today takes about a second, so none of them do). 0 = at once, as before
+  slopeUpScale: 0.4,        // how much of the slope's speed change an uphill takes once it does (1 = as much as a downhill gives, as before)
   // P-21 a combo's multiplier stops growing
   comboMultCap: 8,          // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
   // P-22 no points for just rolling along
@@ -120,7 +123,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  apartments: 0, comboMultCap: 0, distancePoints: 1,
+  apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -141,6 +144,8 @@ export const KNOBS: Knob[] = [
   { key: 'camSpeed', group: 'T-25 Camera', label: 'Camera catch-up speed', kind: 'slider', min: 1, max: 12, step: 0.5 },
   { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 2 = about a third faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
   { key: 'slopeMax', group: 'T-24 Slopes', label: 'Most speed a slope can add or take', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
+  { key: 'slopeUpDelay', group: 'T-24 Slopes', label: 'Seconds uphill before you slow down', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'A climb shorter than this costs no speed. Today\'s slopes take about a second' },
+  { key: 'slopeUpScale', group: 'T-24 Slopes', label: 'How much a long climb slows you', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'As a share of what a downhill gives. 1 = the same' },
   { key: 'slopeJump', group: 'T-24 Slopes', label: 'Uphill jumps go higher', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'How much of the climb is added to a jump made on an up-slope (and taken off one made downhill). 0 = every jump is the same' },
   { key: 'respawnBack', group: 'T-23 Stages', label: 'Sent back: how far before the checkpoint', kind: 'slider', min: 0, max: 220, step: 10, hint: 'World px. 0 = on the checkpoint itself (before T-23a)' },
   { key: 'respawnSpeed', group: 'T-23 Stages', label: 'Sent back: starting speed', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'Fraction of the starting speed. 1 = already rolling (before T-23a)' },
