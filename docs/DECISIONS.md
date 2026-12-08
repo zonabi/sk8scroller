@@ -2,6 +2,15 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-07 — The combo cap limits the multiplier, not the combo
+P-21. He agreed the apartment lines pay too much and chose ×8. The alternatives were banking the combo on a change of level, or capping how many tricks a combo may hold. Capping the multiplier only is the smallest rule: nothing about how a line is skated changes, a longer line still pays more (each trick adds its own points), and it only stops the square-law growth. It touches 32 of his 479 recorded combos. Would change our mind: scores on apartment lines still dwarfing everything else, which would point at banking on a change of level.
+
+## 2026-12-07 — Doors are sized against the skater, and the awning canvas got shorter to make room
+T-29b. His note was that ground-floor doors look tiny ("if the character were to walk up to the door they wouldn't fit"). Measured: a standing skater is 60 art px; the apartment door was 44 and the shop door about 39. Apartment doors are now 64 with a lit transom. A shop door cannot be taller than the space under its awning, and the awning bar is fixed at 54 by the rules, so the canvas now hangs 10 px instead of 20 (its hem at head height) and the door runs from under it to the pavement: 51 px showing, top level with a skater's head. `npm run doors` draws both with a skater beside them. If doors still read small, his next step is taller storeys (and raising the awning with them), which is a layout change.
+
+## 2026-12-07 — Backdrop art reaches the bottom of the screen; the camera cap is no longer about art
+T-25b. The cap of 96 existed because the skylines and sky stopped near the street. Each skyline now carries its buildings 120 / 90 rows further down (the top rows are pixel-identical: the extra windows use their own dice) and the sky repeats its horizon colour to the bottom of the screen, so nothing can show through a chain-link fence at any height. `CAM_MAX` is 200, enough for a skater five decks up. Nothing in the game reaches past about 90 today, so this changes nothing you can see yet; when taller lines arrive the knob to raise is `camFollow`. Cost: 1.77 ms of JS per frame in `npm run perf`, unchanged.
+
 ## 2026-12-05 — Apartment blocks went onto STREET as well as STACKS
 He asked for apartment sections "on this main test level". STREET was "one level of rails" by its menu blurb and by a test; the blocks are two and three decks high. Put on both courses (STREET is the default and the one he calls the demo), the blurb changed to "rails, ledges, apartment blocks", and the whole thing sits behind `CFG.apartments` so every earlier recording keeps its layout and one toggle takes STREET back. They start about ten seconds in (`minD` 0.1) and are never in STAGE 1 or SLOPES. The bot never climbs them; its numbers are unchanged, and tests check each level is one jump from the one below.
 

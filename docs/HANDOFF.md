@@ -1,27 +1,25 @@
 # Handoff — where the project stands
 
-Updated 2026-12-06, version 0.14.0 (`main` at T-29a). Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-07, version 0.15.0 (P-22 and the docs commit after it). Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos, bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Four courses on the menu's course sticker:** STREET (endless, now with apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars) and SLOPES (a test course where the ground climbs and drops). The camera climbs with the ground and with a skater who is high up, with parallax. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **60 fps on his Mac and on his iPhone** (measured 2026-12-04 on STREET and STACKS).
 
-## The session of 2026-12-03 → 12-06 in one list
+## The session of 2026-12-07 in one list
 
-Everything below is on `main` and on the testers' build. IDs are the commit subjects.
+He answered the open questions from the 12-03 → 12-06 batch and six changes came out of it. One commit each; IDs are the commit subjects.
 
 | ID | What | His word so far |
 |---|---|---|
-| T-23, T-23a | STAGE 1: finite stage, checkpoints with a crew pal cheering, lives, stars, results; being sent back starts you nearly standing 180 px before the checkpoint | "feels pretty good and fair", length good, maybe a bit easy; cheer fine. T-23a not commented on |
-| T-24, T-24a | SLOPES test course; the back wall climbs with the slope | Played (S9, S10). Said the wall cut off abruptly → T-24a. No word on speed or jump |
-| T-25 | Camera that climbs, with parallax | None yet |
-| P-20, P-18a | Rails a little more generous; half the wobble carried between rails | None yet — but see S10: 1 balance fall in 70 grinds, was 10 in 78 |
-| T-28 | Glitch sweep: sprites stranded on screen when the world jumps; `npm run qa` | None yet |
-| T-29, T-29a | Apartment blocks with fire escapes on STREET and STACKS; a bot that climbs them | None yet. In S10 he rode 2 of the 4 fire escapes he passed, both second-floor |
-| — | Stairs concept redrawn (steps on the sidewalk, road slopes) | "the new road stairs look right" |
-| — | Shops look shorter than the wall (his note) | Not reproduced: they measure level. **Waiting on a screenshot from him** |
+| T-24b | Slopes change your speed by about a third (was a quarter) | Asked for it ("hardly noticeable, increase it just a small bit"). Unplayed |
+| T-25a | Camera dead zone scaled to each skater's jump, so NOVA's ordinary jump leaves the picture still | Asked for it. Unplayed |
+| T-29b | Taller doors on shops and apartment blocks; awning canvas hangs 10 px, was 20 | Asked for it; seen as a still (`shots/doors.png`), not in play. **If doors still read small, his stated next step is taller storeys** |
+| T-25b | Skylines and sky reach the bottom of the screen; `CAM_MAX` 96 → 200 | His go-ahead. Nothing visible changes yet |
+| P-21 | Combo multiplier stops at ×8 | His decision (chose 8 from 5 / 8 / 10). Unplayed |
+| P-22 | No points for rolling along: the score is tricks only | His decision. Unplayed |
 
-**Read `PLAYTEST.md` S10 before touching rails again.** His first runs on the new numbers show rails may now be on the easy side, and what ends his runs has moved to rolling into cones at speed.
+Settled by him the same day: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
 ## What the user has approved
 
@@ -30,6 +28,7 @@ Everything below is on `main` and on the testers' build. IDs are the commit subj
 - Feel after P-01…P-04 ("It feels much better now!").
 - Push (P-05): "I can notice it and it feels good to boost the player."
 - Sound: "good enough for the feel" — no further sound work wanted for now.
+- Rail balance after P-20 (2026-12-07): "it feels good now, balance is right, especially for the starter stages." Leave it alone; harder rails for later stages would be a per-stage setting.
 - Rail difficulty after P-15, P-15a and P-16 (2026-11-21, on the phone): "The new rail system feels real good!" Leave the balance numbers alone unless he raises them.
 - Dropping off a rail with ↓ (P-17, 2026-11-21): "jumping 'down' on a rail also feels good."
 - Turn round mid-jump (P-12) and push at 22% (P-05a), 2026-11-21: "feels good"; "stronger push feels right now".
@@ -70,14 +69,13 @@ Everything below is on `main` and on the testers' build. IDs are the commit subj
 
 ## Suggested next steps, in order
 
-1. **His verdict on the session's batch** (table above). The questions worth asking him: do rails now feel right or too easy; is the slope speed a mechanic or a flavour; does the camera swim; can he make the third-floor fire escape; and the shop-height screenshot.
-2. **Cones at speed** (S10): 4 of his 5 obstacle slams were a cone rolled into at 205–253 px/s, well above the 150–185 of earlier sessions — longer runs and downhills mean faster arrivals. Look at how far ahead a cone can be seen at that speed before changing anything.
-3. **Combo scores up the apartment blocks**: rail-to-rail hops never bank, so one block gave the climbing bot ×25 and 27,214 points. Watch his STREET scores; levers are a multiplier cap or banking on a change of level.
-4. **Taller backdrop art** (sky and skylines), then raise `CAM_MAX` — what 4–5 deck cities need. More than two ground heights is then a generator and art job (T-24's limits in `DECISIONS.md`).
-5. **T-26 pickups** once he says which effects he wants (suggested to him: on the harder lines; steadier balance, bigger jump, score multiplier or an extra life in preference to speed). **T-27 lines** — authored multi-track lines for a stage.
-6. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
-7. **Ledge hits on STACKS** (S8): the pattern he rolled into around 11–13 s, never investigated.
-8. Parked by him: **T-03 manuals, T-06 landing quality, P-19 jump buffer, P-08 trick names**. **T-11 Capacitor iOS shell** when the web build is worth wrapping.
+1. **His verdict on the 2026-12-07 batch** (table above; the questions are at the top of BACKLOG's playtest list). The two least certain: whether slope speed needs to last longer on the flat instead of being stronger, and whether the shorter awning canvas is an acceptable price for a taller shop door.
+2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
+3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
+4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
+5. **T-26 pickups** once he says which effects he wants (suggested to him: on the harder lines; steadier balance, bigger jump, score multiplier or an extra life in preference to speed).
+6. If apartment lines still pay too much under the ×8 cap: bank the combo on a change of level (DECISIONS, 2026-12-07).
+7. Parked by him: **T-03 manuals, T-06 landing quality, P-19 jump buffer, P-08 trick names**. **T-11 Capacitor iOS shell** when the web build is worth wrapping.
 
 ## How to work with this user
 
@@ -99,11 +97,12 @@ Everything below is on `main` and on the testers' build. IDs are the commit subj
 
 ## Known gaps
 
-- Phone: nothing since 0.10.1 has been measured on it (STAGE 1, SLOPES, the camera, the tall apartment sprites). Ask for a `?fps` screenshot on SLOPES and on a STREET apartment block. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
+- Phone: nothing since 0.10.1 has been measured on it (STAGE 1, SLOPES, the camera, the tall apartment sprites, the taller skyline textures of T-25b). Ask for a `?fps` screenshot on SLOPES and on a STREET apartment block. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
 - Touches in the black bars beside the game on a wide phone do nothing (Phaser only hears the canvas); the pads sit inside the picture.
 - Flips still rotate the side-view sprite (spins have a proper 8-frame turnaround).
 - Trick descriptions in `TRICKS.md` not yet checked by the user.
 - 56 trick swipes did nothing in the last session (P-10), not yet classified.
 - SLOPES: two ground heights, one slope size, nothing stands on a slope, the skater does not lean with the ground.
 - The crew pal's cheer is two frames and the sprites' arms cannot reach above the head.
-- Hopping rail to rail never banks a combo (see next steps, 3).
+- Hopping rail to rail never banks a combo; since P-21 its multiplier stops at ×8.
+- Nothing tells the player the multiplier has hit its cap.

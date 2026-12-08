@@ -16,6 +16,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run sprites` — dumps every skater pose to `shots/sprites.png`. Look at it after touching `src/game/art/`.
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
 - `npm run board -- intro` — paints the storyboard sheet and shot table for a cutscene into `docs/story/boards/`. `--shot S09` gives eight frames of one shot, `--at 21.4` one full frame. The animatic player is `/cine.html?scene=intro` on the dev server.
+- `npm run doors` — a shop and an apartment block's ground floor with a skater standing at each door, to `shots/doors.png`. Look at it after changing a building's ground floor: doors are sized against the skater (60 art px standing).
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
 - `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
 

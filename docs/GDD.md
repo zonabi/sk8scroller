@@ -37,7 +37,7 @@ long line of grinds, switch-ups and air tricks. Short runs, big combos, loud col
 - **Grinds:** land on a rail/ledge while falling to lock in (Frontside). Balance drifts like an inverted pendulum
   and gets worse the longer you hold and the harder the trick. Points tick up while you hold.
 - **Switch-ups:** swipe during a grind to change stance — new combo entry, plus a wobble.
-- **Combo:** every trick is an entry. Value = (sum of points, repeats worth 70% each time) × number of entries.
+- **Combo:** every trick is an entry. Value = (sum of points, repeats worth 70% each time) × number of entries, up to ×8 (P-21). The score is tricks only: rolling earns nothing (P-22).
   Banks ~0.9s after you land, unless you start another trick first. Bail = combo gone.
 - **Bails:** hitting a cone/barrier/ledge face, losing balance, or landing mid-trick. 3 lives. Brief invulnerability after.
 - **Progression:** XP = score ÷ 20. Ten levels. Each of the 4 swipe directions is a slot (separately for air and grind);
