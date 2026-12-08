@@ -98,7 +98,7 @@ const DEF = {
   // T-25 the camera follows you up (view only: no rule reads these)
   camGround: 1,             // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
   camFollow: 0.5,           // how much of your height above that the camera climbs, once you are past the dead zone
-  camDeadzone: 90,          // art px above the ground before the camera starts to follow: an ordinary jump (about 80) never moves it
+  camDeadzone: 100,         // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
   camSpeed: 4,              // how fast the camera catches up, per second
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
   slopeSpeed: 2.0,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±31%). Was 1.6 (±25%) before T-24b
@@ -132,7 +132,7 @@ export interface Knob {
 export const KNOBS: Knob[] = [
   { key: 'apartments', group: 'T-29 Apartment blocks', label: 'Apartment blocks with fire escapes', kind: 'toggle', hint: 'On STREET and STACKS. Off = the courses as they were before' },
   { key: 'camFollow', group: 'T-25 Camera', label: 'Camera follows you up', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'How much of your height the camera climbs once you are well above the ground. 0 = the camera never follows a jump or a high rail' },
-  { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground. An ordinary jump tops out near 80, a kicker near 120' },
+  { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground, scaled to each skater so it is always a quarter above their own full jump. A kicker jump goes about half as high again' },
   { key: 'camGround', group: 'T-25 Camera', label: 'Camera follows the ground', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'On slopes. 1 = raised street sits where street always sits and the city slides behind it. 0 = the camera stays put (before T-25)' },
   { key: 'camSpeed', group: 'T-25 Camera', label: 'Camera catch-up speed', kind: 'slider', min: 1, max: 12, step: 0.5 },
   { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 2 = about a third faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
