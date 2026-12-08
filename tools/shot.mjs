@@ -42,14 +42,11 @@ await page.keyboard.press('Space');
 for (let i = 0; i < 3000; i++) { if (await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), f = g.sim.level.features.find(f => f.skin === 'fireescape'); return !!f && g.sim.s.x > f.x - 60; })) break; await wait(25); }
 await page.screenshot({ path: `${out}/apartments-street.png` });
 // the climbing bot (?bot=climb) rides up to a third-floor fire escape by itself: a still of the look and of the camera following
-// T-29d: only NOVA jumps a whole storey, so she is the one sent up to the third floor
-await page.evaluate(() => localStorage.setItem('sk8scroller.save.v1', JSON.stringify({ v: 2, xp: 0, skaterId: 'nova' })));
 await page.goto('http://localhost:4179/?bot=climb&seed=7&course=stacks');
 await wait(1200);
 await page.keyboard.press('Space');
 for (let i = 0; i < 3600; i++) { if (await page.evaluate(() => { const s = window.__sk8.scene.getScene('game').sim?.s; return !!s && s.mode === 'grind' && s.grind.skin === 'fireescape' && s.grind.h > 140 && s.grindTime > 0.45; })) break; await wait(25); }
 await page.screenshot({ path: `${out}/apartments-balcony.png` });
-await page.evaluate(() => localStorage.removeItem('sk8scroller.save.v1'));
 // T-24: the slopes test course — a climb, the raised stretch, a drop
 await page.goto('http://localhost:4179/?bot&seed=7&course=slopes');
 await wait(1200);

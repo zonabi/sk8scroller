@@ -14,6 +14,13 @@ export interface Feature {
   skin?: RailSkin;
   /** T-24: height of the ground this stands on, when that is not street level. `h` and `h2` are measured from it. */
   base?: number;
+  /** T-29h: this rail carries straight on from the one that ends where it starts, at the same height: a grind rolls from one onto the other. */
+  join?: boolean;
+  /**
+   * T-29h, looks only: the building this fire escape hangs on, when several rails share one (a zig-zag fire escape).
+   * `x` and `w` are the whole building, `floors` its storeys, `id` picks its brick and its windows.
+   */
+  block?: { x: number; w: number; floors: number; id: number };
 }
 /** T-24: a stretch where the ground itself climbs or drops, from height y0 to y1. Between slopes the ground is flat at the last y1. */
 export interface Slope { x: number; w: number; y0: number; y1: number }
@@ -117,27 +124,43 @@ const PATTERNS: { name: string; weight: number; minD: number; make: Pattern }[] 
  * T-29: an apartment block. A stoop to hop onto, the awning of the shop on its ground floor, then fire-escape balconies
  * on the second and third floors: each is a jump up from the one before, and you can drop back down from any of them.
  * T-29d (his call: storeys a skater fits in, and it may change the lines): a ground floor is 102 tall and every floor above it 60,
- * so a balcony rail is 114 or 174 up, and a shop awning is 64. That puts the awning out of a street jump for everyone but NOVA
- * (the stoop is the way on for the rest), and the third floor a 60 jump from the second, which only NOVA has.
+ * so a balcony rail was 114 or 174 up, and a shop awning is 64. That puts the awning out of a street jump for everyone but NOVA
+ * (the stoop is the way on for the rest).
+ * T-29h (his call again: every storey as tall as the ground floor): floors are 102 apart all the way up, so the third-floor rail is
+ * at 216 — out of anyone's jump, and reached by the fire escape's own stair instead (see `zigzag`).
  * T-29e: each building stands clear of the next — the rails are ALLEY apart, which leaves a gap of wall between the buildings
  * and makes every step up a jump across an alley.
  * Nothing here is compulsory — the street underneath is clear.
  */
-export const AWNING_H = 64, FLOOR2_H = 114, FLOOR3_H = 174, ALLEY = 44;
+export const AWNING_H = 64, FLOOR2_H = 114, FLOOR3_H = 216, ALLEY = 44;
+/** How far a block of flats stands out past its fire escape at each end, world px. */
+export const BLOCK_EDGE = 10.5;
+/**
+ * T-29h: a three-storey block with a zig-zag fire escape — a second-floor balcony, the stair up from it, and the third-floor
+ * balcony the stair arrives at. The three are one line: the stair's handrail is a rail that climbs a whole storey, and each
+ * piece carries on from the last (`join`), so a grind that starts on the second floor rides up to the third with no jump.
+ * That is how every skater gets up there now that a storey (102) is far more than anyone jumps. Returns its length.
+ */
+const zigzag = (lv: Level, x: number): number => {
+  const low = lv.add('rail', x, 150, FLOOR2_H, undefined, 'fireescape');
+  const stair = lv.add('rail', x + 150, 136, FLOOR2_H, FLOOR3_H, 'fireescape');
+  const high = lv.add('rail', x + 286, 230, FLOOR3_H, undefined, 'fireescape');
+  stair.join = high.join = true;
+  low.block = stair.block = high.block = { x: x - BLOCK_EDGE, w: 516 + 2 * BLOCK_EDGE, floors: 3, id: low.id };
+  return 516;
+};
 const apartment = (lv: Level, x: number, tall: boolean): number => {
   lv.add('ledge', x, 150, 16);
   lv.add('rail', x + 100, 240, AWNING_H, undefined, 'awning');
+  if (tall) return 340 + ALLEY + zigzag(lv, x + 340 + ALLEY) + 70;
   lv.add('rail', x + 340 + ALLEY, 250, FLOOR2_H, undefined, 'fireescape');
-  if (tall) lv.add('rail', x + 590 + 2 * ALLEY, 250, FLOOR3_H, undefined, 'fireescape');
-  return (tall ? 840 + 2 * ALLEY : 590 + ALLEY) + 70;
+  return 590 + ALLEY + 70;
 };
 /** T-29: a walk-up with no shop — a handrail by the steps, a rail on the wall above it, then the two balconies. */
 const walkUp = (lv: Level, x: number): number => {
   lv.add('rail', x, 200, 40);
   lv.add('rail', x + 150, 200, 72, undefined, 'fence');   // T-29d: the second floor is too far up from a handrail now; this is the step between
-  lv.add('rail', x + 350 + ALLEY, 240, FLOOR2_H, undefined, 'fireescape');
-  lv.add('rail', x + 590 + 2 * ALLEY, 260, FLOOR3_H, undefined, 'fireescape');
-  return 850 + 2 * ALLEY + 70;
+  return 350 + ALLEY + zigzag(lv, x + 350 + ALLEY) + 70;
 };
 const T29: typeof PATTERNS = [
   { name: 'apartment', weight: 2.5, minD: 0.1, make: (lv, x) => apartment(lv, x, false) },
@@ -288,6 +311,12 @@ export class Level {
   }
 
   /** A look for the next upper-deck rail. Chosen from the feature count, not the dice, so adding looks never changes a level's layout. */
+  /** T-29h: the rail that carries straight on from `f` (see `Feature.join`), if there is one. */
+  joined(f: Feature): Feature | null {
+    const end = f.x + f.w, y = railY(f, end);
+    for (const g of this.features) if (g.join && g.kind === 'rail' && Math.abs(g.x - end) < 0.5 && Math.abs(railY(g, g.x) - y) < 0.5) return g;
+    return null;
+  }
   skin(...from: (RailSkin | undefined)[]): RailSkin | undefined { return from[this.nextId % from.length]; }
 
   near(x: number, range = 40): Feature[] {

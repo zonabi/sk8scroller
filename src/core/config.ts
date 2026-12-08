@@ -97,7 +97,7 @@ const DEF = {
   apartments: 1,            // 0 = the courses as they were laid out before T-29 (older recordings replay with 0)
   // T-25 the camera follows you up (view only: no rule reads these)
   camGround: 1,             // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
-  camFollow: 0.5,           // how much of your height above that the camera climbs, once you are past the dead zone
+  camFollow: 0.7,           // how much of your height above that the camera climbs, once you are past the dead zone
   camDeadzone: 100,         // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
   camSpeed: 4,              // how fast the camera catches up, per second
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)

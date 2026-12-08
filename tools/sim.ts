@@ -6,8 +6,7 @@
 import { Sim } from '../src/core/sim';
 import { botInput, climberInput, runBot } from '../src/core/bot';
 import { STAGES } from '../src/core/stage';
-import { FLOOR2_H, FLOOR3_H } from '../src/core/level';
-import { CFG } from '../src/core/config';
+import { FLOOR3_H } from '../src/core/level';
 import { SKATERS } from '../src/core/skaters';
 
 const runs = Number(process.argv[2] ?? 200);
@@ -30,8 +29,6 @@ for (const course of ['street', 'stacks', 'slopes'] as const) for (const skater 
 // T-29a: the climbing bot must get onto every fire escape it passes, two floors up and three, and still never lose a run.
 // This is the check that the apartment lines can be made with every skater's jump.
 for (const course of ['street', 'stacks'] as const) for (const skater of SKATERS) {
-  // T-29d: the third floor is a full storey (60) above the second, which is more than most skaters jump. Count it only for those who can.
-  const top = (CFG.jumpV * skater.air) ** 2 / (2 * CFG.gravity), reach3 = top >= FLOOR3_H - FLOOR2_H + 5;
   let alive = 0, passed = 0, second = 0, third = 0;
   for (let seed = 1; seed <= runs; seed++) {
     const sim = new Sim({ seed, skater, playerLevel: 1, course });
@@ -40,14 +37,14 @@ for (const course of ['street', 'stacks'] as const) for (const skater of SKATERS
       sim.step(climberInput(sim));
       const gr = sim.s.grind;
       if (sim.s.mode === 'grind' && gr?.skin === 'fireescape') (gr.h === FLOOR3_H ? on3 : on2).add(gr.id);
-      if (i % 30 === 0) for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x && (reach3 || f.h !== FLOOR3_H)) seen.add(f.id);
+      if (i % 30 === 0) for (const f of sim.level.features) if (f.skin === 'fireescape' && f.x + f.w < sim.s.x) seen.add(f.id);
     }
     if (sim.s.mode !== 'over') alive++;
     for (const id of seen) { passed++; if (on2.has(id)) second++; if (on3.has(id)) third++; }
   }
   const made = second + third;
-  console.log(`${course.padEnd(6)} ${skater.name.padEnd(5)} climbing: survived ${alive}/${runs}  fire escapes ridden ${made} of ${passed} passed (2nd floor ${second}, 3rd floor ${reach3 ? third : `out of reach: jump ${top.toFixed(0)}, needs ${FLOOR3_H - FLOOR2_H + 5} to land it`})`);
-  if (alive < runs * 0.95 || !passed || made < passed * 0.95 || (reach3 && !third)) fail = true;
+  console.log(`${course.padEnd(6)} ${skater.name.padEnd(5)} climbing: survived ${alive}/${runs}  fire escapes ridden ${made} of ${passed} passed (2nd floor ${second}, 3rd floor ${third})`);
+  if (alive < runs * 0.95 || !passed || made < passed * 0.95 || !third) fail = true;
 }
 
 // stages (T-23): the bot must reach the finish line every time, without ever being sent back to a checkpoint

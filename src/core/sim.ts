@@ -313,11 +313,14 @@ export class Sim {
         break;
       }
       case 'grind': {
-        const f = s.grind!, tr = TRICKS[s.grindTrick!];
+        let f = s.grind!;
+        const tr = TRICKS[s.grindTrick!];
         s.x += s.speed * dt;
         s.grindTime += dt; s.stanceTime += dt; s.switchAge += dt; s.fatigue += dt;
         // P-18: whatever ends this grind, this is the balance it ended in
         s.leftAt = s.t; s.leftBalance = s.balance; s.leftVel = s.balanceVel; s.leftFatigue = s.fatigue;
+        // T-29h: a rail that carries straight on from this one (a fire-escape stair off its balcony) is the same grind
+        if (s.x > f.x + f.w) { const on = this.level.joined(f); if (on) { f = on; s.grind = on; } }
         if (s.x > f.x + f.w) {
           s.mode = 'air'; s.vy = CFG.railEndPop; s.grind = null; s.coyote = CFG.coyoteMs / 1000;
           // P-12: a jump pressed on this very frame used to be lost
