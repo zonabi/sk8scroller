@@ -101,8 +101,8 @@ const DEF = {
   camDeadzone: 90,          // art px above the ground before the camera starts to follow: an ordinary jump (about 80) never moves it
   camSpeed: 4,              // how fast the camera catches up, per second
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
-  slopeSpeed: 1.6,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±25%)
-  slopeMax: 0.3,            // the most a slope may add or take, as a fraction
+  slopeSpeed: 2.0,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±31%). Was 1.6 (±25%) before T-24b
+  slopeMax: 0.4,            // the most a slope may add or take, as a fraction (0.3 before T-24b)
   slopeJump: 1.5,           // a jump leaves along the slope: this much of the ground's own climb is added to (or taken off) the jump
   // T-23a being sent back has to be felt: you start again from nearly standing, a little before the checkpoint, and roll through it
   respawnBack: 180,         // how far before the checkpoint you are put back, world px (the street there is kept clear)
@@ -135,7 +135,7 @@ export const KNOBS: Knob[] = [
   { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground. An ordinary jump tops out near 80, a kicker near 120' },
   { key: 'camGround', group: 'T-25 Camera', label: 'Camera follows the ground', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'On slopes. 1 = raised street sits where street always sits and the city slides behind it. 0 = the camera stays put (before T-25)' },
   { key: 'camSpeed', group: 'T-25 Camera', label: 'Camera catch-up speed', kind: 'slider', min: 1, max: 12, step: 0.5 },
-  { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 1.6 = about a quarter faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
+  { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 2 = about a third faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
   { key: 'slopeMax', group: 'T-24 Slopes', label: 'Most speed a slope can add or take', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
   { key: 'slopeJump', group: 'T-24 Slopes', label: 'Uphill jumps go higher', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'How much of the climb is added to a jump made on an up-slope (and taken off one made downhill). 0 = every jump is the same' },
   { key: 'respawnBack', group: 'T-23 Stages', label: 'Sent back: how far before the checkpoint', kind: 'slider', min: 0, max: 220, step: 10, hint: 'World px. 0 = on the checkpoint itself (before T-23a)' },
