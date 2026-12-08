@@ -230,7 +230,9 @@ export class Sim {
         // lower than the launch — so the natural thing to do on a ramp, press jump, was the one way to waste it
         const lip = !!k && s.x >= k.x + k.w;
         if (k && (lip || (input.jumpPressed && CFG.kickerJump > 0))) {
-          s.y = lip ? topY(k) : this.level.groundY(s.x); s.vy = CFG.kickerV * this.skater.air * boost; s.mode = 'air';
+          // P-23c: rolling off the lip without pressing anything takes only part of the push bonus — the full one is for a jump you timed
+          const lift = input.jumpPressed ? boost : 1 + (boost - 1) * CFG.pushJumpLip;
+          s.y = lip ? topY(k) : this.level.groundY(s.x); s.vy = CFG.kickerV * this.skater.air * lift; s.mode = 'air';
           ev.push({ type: 'launch' });
         } else {
           s.y = this.level.groundY(s.x);

@@ -112,6 +112,7 @@ const DEF = {
   // P-23 a push carries into the jump off a ramp
   pushJump: 0.06,           // extra take-off speed, as a fraction, for a jump off an up-slope or a kicker launch made while a push is still going (about an eighth higher). 0 = none, as before
   pushJumpSecs: 2.5,        // P-23a: how long after a push that bonus is still there (it used to end with the push itself, 1.5 s — and a ramp comes into view about 2 s out)
+  pushJumpLip: 0.5,         // P-23c: how much of that bonus you get for rolling off a kicker's lip without pressing jump (1 = all of it, as before)
   // P-24 a jump pressed on a kicker is the kicker's launch
   kickerJump: 1,            // 1 = pressing jump anywhere on a kicker launches you as its lip would (with the push bonus). 0 = it was an ordinary jump, weaker than the launch, as before
   // P-21 a combo's multiplier stops growing
@@ -128,7 +129,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0,
+  apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -162,6 +163,7 @@ export const KNOBS: Knob[] = [
   { key: 'distancePoints', group: 'P-22 Distance points', label: 'Points for distance rolled', kind: 'toggle', hint: 'On = 1 point per 10 px rolled is added to the score, as before. Off = the score is tricks only' },
   { key: 'pushJump', group: 'P-23 Push into a ramp', label: 'Higher off a ramp while pushing', kind: 'slider', min: 0, max: 0.2, step: 0.01, hint: 'Extra take-off speed for a jump off an up-slope, or a kicker launch, made while a push is still going. 0.06 = about an eighth higher. 0 = off' },
   { key: 'pushJumpSecs', group: 'P-23 Push into a ramp', label: 'Seconds a push still counts for the jump', kind: 'slider', min: 0.5, max: 4, step: 0.25, hint: 'A push made this long before leaving the ramp still gives the higher jump. The push itself lasts 1.5 s' },
+  { key: 'pushJumpLip', group: 'P-23 Push into a ramp', label: 'Share of it for rolling off without a jump', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'A pushed launch off a kicker with no jump pressed gets this much of the bonus. 1 = the same as a pressed jump' },
   { key: 'kickerJump', group: 'P-24 Jump on a kicker', label: 'Jumping on a kicker launches you', kind: 'toggle', hint: 'On = a jump pressed anywhere on the ramp is the full launch. Off = it is an ordinary, lower jump and the launch is lost' },
   { key: 'railDrop', group: 'P-17 Drop off a rail', label: 'Down arrow drops you off the rail', kind: 'toggle', hint: '↓ on the keyboard or the left pad while grinding: step off and fall to whatever is below. The combo carries on' },
   { key: 'rushMs', group: 'P-15 Jamming trick buttons on a rail', label: 'Rushed switch-up window (ms)', kind: 'slider', min: 0, max: 400, step: 10, hint: 'A switch-up this soon after the previous one shoves your balance; under half of this, twice as hard. The first switch-up of a grind is never rushed. 0 = off' },

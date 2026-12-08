@@ -892,7 +892,8 @@ describe('the push bonus outlasts the push (P-23a)', () => {
   it('a push made two seconds before a kicker has worn off, and still lifts the launch', () => {
     const none = launch(0), early = launch(360);
     expect(early.pushT).toBeLessThanOrEqual(0);
-    expect(early.vy).toBeCloseTo(none.vy * (1 + CFG.pushJump), 6);
+    expect(early.vy).toBeCloseTo(none.vy * (1 + CFG.pushJump * CFG.pushJumpLip), 6);   // P-23c: no jump pressed, so part of the bonus
+    expect(CFG.pushJumpLip).toBeLessThan(1);
   });
   it('a push made long before does not', () => { expect(launch(900).vy).toBe(launch(0).vy); });
 });
