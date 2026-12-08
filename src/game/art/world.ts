@@ -69,13 +69,14 @@ export function skyline(w: number, h: number, seed: number, near: boolean, below
   return p;
 }
 
-export type WallSeg = { x: number; w: number; kind: 'brick' | 'shutter' | 'fence' | 'concrete' };
+export type WallSeg = { x: number; w: number; kind: 'brick' | 'shutter' | 'fence' | 'concrete' | 'alley' };
 /** The wall right behind the pavement. Returns the segments so graffiti can be placed on solid ones. */
 export function wall(w: number, h: number): { pix: Pix; segs: WallSeg[] } {
   const p = new Pix(w, h), r = new Rng(23), segs: WallSeg[] = [];
-  const kinds: WallSeg['kind'][] = ['brick', 'shutter', 'brick', 'fence', 'concrete', 'brick', 'shutter', 'concrete'];
+  // T-30: the wall is a row of separate buildings — every so often there is an alley between two of them, open to the city behind
+  const kinds: WallSeg['kind'][] = ['brick', 'alley', 'shutter', 'brick', 'fence', 'concrete', 'alley', 'brick', 'shutter', 'concrete'];
   for (let x = 0, i = 0; x < w; i++) {
-    const kind = kinds[i % kinds.length], sw = Math.min(w - x, kind === 'fence' ? 150 : kind === 'shutter' ? 130 : r.int(240, 330));
+    const kind = kinds[i % kinds.length], sw = Math.min(w - x, kind === 'fence' ? 150 : kind === 'shutter' ? 130 : kind === 'alley' ? 76 : r.int(240, 330));
     segs.push({ x, w: sw, kind });
     if (kind === 'brick') {
       const br = [0x5a2f48, 0x6b3850, 0x7a4258, 0x643450];
@@ -93,12 +94,21 @@ export function wall(w: number, h: number): { pix: Pix; segs: WallSeg[] } {
         const frame = xx < 6 || xx >= sw - 6 || y < 8;
         p.set(x + xx, y, frame ? (xx === 5 || xx === sw - 6 || y === 7 ? 0x2a2a40 : 0x4a4460) : [0x6a7aa0, 0x566488, 0x465274, 0x3a4462][y % 4]);
       }
+    } else if (kind === 'alley') {
+      // nothing but what stands in it: the side of each neighbour running back into shadow, a dumpster, a wire of bulbs overhead
+      for (let d = 0; d < 9; d++) { const c = mix(0x4a2a44, 0x150c22, d / 8); p.rect(x + d, 2 + d, 1, h - 2 - d, c); p.rect(x + sw - 1 - d, 2 + d, 1, h - 2 - d, c); }
+      for (let y = h - 10; y < h; y++) for (let xx = 9; xx < sw - 9; xx++) if (bayer(xx, y) < (y - (h - 10)) / 12) p.set(x + xx, y, 0x1a1026);                 // the ground falling into shadow
+      const dx = x + 16, dy = h - 26, bin = [0x1f4a44, 0x2c665c, 0x3f8a78];
+      p.rect(dx, dy, 36, 26, INK); p.rect(dx + 1, dy + 5, 34, 20, bin[1]); p.rect(dx + 1, dy + 5, 34, 2, bin[2]); p.rect(dx + 1, dy + 19, 34, 6, bin[0]);
+      p.rect(dx - 1, dy, 38, 5, INK); p.rect(dx, dy + 1, 36, 3, bin[0]); p.rect(dx, dy + 1, 36, 1, bin[2]);                                               // lid
+      for (const rx of [dx + 9, dx + 18, dx + 27]) p.rect(rx, dy + 8, 1, 10, bin[0]);                                                                    // ribs
+      for (let xx = 9; xx < sw - 9; xx++) { const sag = Math.round(5 * Math.sin((Math.PI * (xx - 9)) / (sw - 18))); p.set(x + xx, 16 + sag, 0x2a1830); if (xx % 11 === 3) { p.set(x + xx, 17 + sag, 0xffd98a); p.set(x + xx, 18 + sag, 0xff9a5a); } }
     } else { // chain-link: see-through
       for (let y = 6; y < h; y++) for (let xx = 0; xx < sw; xx++) if ((xx + y) % 8 === 0 || (xx - y + 800) % 8 === 0) p.set(x + xx, y, 0x8088a8);
       p.rect(x, 4, sw, 2, 0xb8c2d8);
       for (let px = 0; px < sw; px += 50) { p.rect(x + px, 2, 3, h - 2, 0xb8c2d8); p.rect(x + px + 2, 2, 1, h - 2, 0x6a7490); }
     }
-    if (kind !== 'fence') { p.rect(x, 0, sw, 3, kind === 'shutter' ? 0x4a4460 : 0x8a6a80); p.rect(x, 3, sw, 1, 0x2a1830); p.rect(x, 0, 1, h, 0x2a1830); }
+    if (kind !== 'fence' && kind !== 'alley') { p.rect(x, 0, sw, 3, kind === 'shutter' ? 0x4a4460 : 0x8a6a80); p.rect(x, 3, sw, 1, 0x2a1830); p.rect(x, 0, 1, h, 0x2a1830); }
     x += sw;
   }
   return { pix: p, segs };

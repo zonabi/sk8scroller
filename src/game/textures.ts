@@ -76,7 +76,7 @@ function graffitiWall(): Pix {
   const cans: [number, number][] = [[0xff3d6e, 0xffd23f], [0x00d9ff, 0x7b2ff7], [0x3dff8f, 0x00a0c8], [0xffd23f, 0xff7b00], [0xf5f5f5, 0x00d9ff], [0xff7b00, 0xc2255c]];
   let wi = 0;
   for (const s of segs) {
-    if (s.kind === 'fence' || s.x + 250 > WALL_W) continue;   // keep pieces off the tile seam
+    if (s.kind === 'fence' || s.kind === 'alley' || s.x + 250 > WALL_W) continue;   // keep pieces off the tile seam
     const [c1, c2] = cans[wi % cans.length], big = s.kind !== 'shutter';
     piece(pix, s.x + r.int(14, 30), r.int(12, 22), words[wi % words.length], big ? FONT.spray : FONT.piece, big ? 46 : 36, c1, c2, r);
     if (big && s.w > 260) piece(pix, s.x + s.w - r.int(80, 100), r.int(40, 56), words[(wi + 5) % words.length].toLowerCase(), FONT.marker, 16, 0xf5f5f5, 0xf5f5f5, r);
