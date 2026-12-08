@@ -1,7 +1,7 @@
 {
   "name": "sk8scroller",
   "private": true,
-  "version": "0.18.0",
+  "version": "0.19.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -13,6 +13,7 @@
     "sprites": "tsx tools/sprites.ts",
     "fakie": "tsx tools/fakie-sheet.ts",
     "doors": "tsx tools/doors.ts",
+    "block": "tsx tools/block.ts",
     "cities": "tsx tools/cities.ts",
     "board": "tsx tools/board.ts",
     "replay": "tsx tools/replay.ts",
