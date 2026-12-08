@@ -163,59 +163,67 @@ const WALL_H = 96;
 /** Art px from the foot of the back wall down to the line the skates roll on (view.ts: GROUND − STREET_TOP). */
 const CURB = 7;
 
+/** T-29c: how tall a shop is, art px. A third taller than the back wall (96), so its storey is one a skater fits in. */
+const SHOP_H = 128;
+
 /**
  * A shop awning you can grind, with the shop it belongs to: painted front, lit windows, a door, and a sign above.
- * The shop is part of the back wall: exactly as tall as the wall, standing where the wall stands (not out on the
- * pavement), and dimmed like it. Only the awning reaches out toward the street, so it and its bar stay bright.
- * The grindable edge is the awning's metal front bar, in exactly the place a plain rail's bar would be.
+ * The shop is part of the back wall's line: it stands where the wall stands (not out on the pavement) and is dimmed like it,
+ * but since T-29c it is taller than the wall (his call: a storey has to fit a skater; it need not match the wall).
+ * The grindable edge is the awning's metal front bar, in exactly the place a plain rail's bar would be, and that height is
+ * fixed by the rules (every skater has to reach it from the street). So the awning is drawn the way a real one hangs:
+ * the canvas climbs from the front bar back up to the wall, and only a short valance hangs below the bar. That leaves
+ * everything under the bar for the door.
  */
 function shopfront(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
-  const H = Math.round(f.h * K) + 4, oy = WALL_H + CURB + 1, T = oy - H, PH = WALL_H, D = 10;   // T: wall above the bar (the sign goes there), D: how far the canvas hangs (T-29b: 20 → 10, so its hem clears a skater's head and the door under it is a door you could walk through)
-  const far = (c: number) => mix(c, 0x1e1238, 0.28);                                            // as far back as the wall
+  const H = Math.round(f.h * K) + 4, PH = SHOP_H, oy = PH + CURB + 1, T = oy - H, A = 20, V = 4;   // T: row of the bar · A: how far the canvas climbs above it · V: the valance below it
+  const far = (c: number) => mix(c, 0x1e1238, 0.28);                                                // as far back as the wall
   const shop = SHOPS[f.id % SHOPS.length], wallC = ramp(far(shop.paint)), a = ramp(shop.stripe), cream = ramp(0xf2ead8), r = new Rng(f.id * 7 + 1);
   const p = new Pix(w + 4, PH), L = 2, R = w + 2, glow = ramp(0xf0b85a), frame = far(mix(shop.paint, INK, 0.55));
   p.part(q => {
-    // the building front, wall top to wall foot
+    // the building front, roof line to the wall's foot
     q.rect(L, 3, w, PH - 3, wallC[1]);
     q.each((x, y, c) => c === -1 ? -1 : y < 3 ? c : (x * 7 + y * 13) % 23 === 0 ? wallC[0] : (x * 5 + y * 11) % 31 === 0 ? wallC[2] : c);       // weathered paint
     q.rect(L - 1, 0, w + 2, 3, wallC[2]); q.rect(L - 1, 2, w + 2, 1, wallC[0]);                                                                   // cornice
     q.rect(L, 3, 2, PH - 3, wallC[0]); q.rect(R - 2, 3, 2, PH - 3, wallC[0]); q.rect(L, PH - 4, w, 4, far(mix(shop.paint, INK, 0.5)));           // edges, kick plate
     // sign board with the name, centred in the wall above the awning (as big as that space allows)
-    const S = T >= 36 ? 3 : T >= 26 ? 2 : 0;
+    const space = T - A, S = space >= 36 ? 3 : space >= 26 ? 2 : 0;
     if (S) {
-      const name = shop.name, tw = name.length * 6 * S - S, bh = 7 * S + 8, by = Math.max(4, Math.round((T - bh) / 2)), bw = Math.min(w - 16, tw + 14 * S), bx = L + Math.round((w - bw) / 2);
+      const name = shop.name, tw = name.length * 6 * S - S, bh = 7 * S + 8, by = Math.max(4, Math.round((space - bh) / 2)), bw = Math.min(w - 16, tw + 14 * S), bx = L + Math.round((w - bw) / 2);
       q.rect(bx, by, bw, bh, INK); q.rect(bx + 1, by + 1, bw - 2, bh - 2, mix(shop.paint, INK, 0.75)); q.rect(bx + 1, by + 1, bw - 2, 1, mix(shop.neon, INK, 0.5));
       let tx = bx + Math.round((bw - tw) / 2);
       for (const ch of name) { const g = SIGN_FONT[ch]; if (g) for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (g[gy][gx] === '1') { q.rect(tx + gx * S + 1, by + 4 + gy * S + 1, S, S, mix(shop.neon, INK, 0.6)); q.rect(tx + gx * S, by + 4 + gy * S, S, S, shop.neon); } tx += 6 * S; }
     }
-    // windows and a door under the awning
-    const top = T + D + 8, bot = PH - 5;
-    if (bot - top >= 10) {
-      // T-29b: the door runs from under the awning (its frame carries on up behind the canvas) right down to the pavement,
-      // which makes it as tall as a skater; before, it stopped at the kick plate and stood about 39 px to a skater's 60
-      const doorW = 26, doorX = r.next() < 0.5 ? L + 12 : R - 12 - doorW, dTop = T + 8, dBot = PH, glassTop = top + 1, glassH = Math.round((dBot - glassTop) * 0.55);
-      q.rect(doorX - 2, dTop, doorW + 4, dBot - dTop, frame); q.rect(doorX, dTop + 2, doorW, dBot - dTop - 2, far(mix(shop.paint, INK, 0.35)));
-      q.rect(doorX + 3, glassTop, doorW - 6, glassH, glow[0]); q.rect(doorX + 3, glassTop, doorW - 6, 1, glow[2]);
-      q.rect(doorX + 3, glassTop + glassH + 3, doorW - 6, dBot - glassTop - glassH - 7, far(mix(shop.paint, INK, 0.2)));     // lower panel
-      q.rect(doorX + doorW - 6, glassTop + glassH - 4, 2, 5, STEEL[0]); q.rect(doorX - 2, dBot - 2, doorW + 4, 2, far(mix(shop.paint, INK, 0.7)));   // handle, threshold
-      const from = doorX < w / 2 ? doorX + doorW + 10 : L + 12, to = doorX < w / 2 ? R - 12 : doorX - 10;
-      for (let x0 = from; x0 + 30 <= to; x0 += 70) {
-        const ww = Math.min(62, to - x0);
-        q.rect(x0 - 1, top - 1, ww + 2, bot - top + 2, frame);
-        for (let y = top; y < bot; y++) for (let x = x0; x < x0 + ww; x++) q.set(x, y, bayer(x, y) < (y - top) / (bot - top) * 0.8 ? glow[0] : (x - x0 + (y - top)) % 19 < 3 ? glow[2] : glow[1]);   // lit from inside, a streak of glare
-        q.rect(x0 + (ww >> 1), top, 1, bot - top, frame);
-        if (bot - top > 16) q.rect(x0 + 4, bot - 7, ww - 8, 2, mix(glow[0], INK, 0.45));                                                                                                           // counter inside
-      }
+    // windows and a door under the awning. The door's frame starts behind the valance and runs to the pavement.
+    const top = T + 6 + V + 3, sill = PH - 16;
+    const doorW = 28, doorX = r.next() < 0.5 ? L + 12 : R - 12 - doorW, dTop = T + 6, dBot = PH, glassTop = top + 1, glassH = Math.round((dBot - glassTop) * 0.56);
+    q.rect(doorX - 2, dTop, doorW + 4, dBot - dTop, frame); q.rect(doorX, dTop + 2, doorW, dBot - dTop - 2, far(mix(shop.paint, INK, 0.35)));
+    q.rect(doorX + 3, glassTop, doorW - 6, glassH, glow[0]); q.rect(doorX + 3, glassTop, doorW - 6, 1, glow[2]);
+    q.rect(doorX + 3, glassTop + glassH + 3, doorW - 6, dBot - glassTop - glassH - 7, far(mix(shop.paint, INK, 0.2)));                            // lower panel
+    q.rect(doorX + doorW - 6, glassTop + glassH - 5, 2, 6, STEEL[0]); q.rect(doorX - 2, dBot - 2, doorW + 4, 2, far(mix(shop.paint, INK, 0.7)));   // handle, threshold
+    const from = doorX < w / 2 ? doorX + doorW + 10 : L + 12, to = doorX < w / 2 ? R - 12 : doorX - 10;
+    for (let x0 = from; x0 + 30 <= to; x0 += 70) {
+      const ww = Math.min(62, to - x0);
+      q.rect(x0 - 1, top - 1, ww + 2, sill - top + 2, frame);
+      for (let y = top; y < sill; y++) for (let x = x0; x < x0 + ww; x++) q.set(x, y, bayer(x, y) < (y - top) / (sill - top) * 0.8 ? glow[0] : (x - x0 + (y - top)) % 19 < 3 ? glow[2] : glow[1]);   // lit from inside, a streak of glare
+      q.rect(x0 + (ww >> 1), top, 1, sill - top, frame);
+      q.rect(x0 + 4, sill - 8, ww - 8, 2, mix(glow[0], INK, 0.45));                                                                                // counter inside
+      q.rect(x0 - 2, sill + 1, ww + 4, 2, wallC[2]);                                                                                               // sill
     }
-    // shadow the awning throws on the wall behind it
-    for (let x = L; x < R; x++) for (let y = T + D + 2; y < T + D + 7 && y < PH; y++) if (bayer(x, y) < 0.6) q.set(x, y, mix(wallC[0], INK, 0.45));
-    // the awning: striped canvas hanging from the bar, scalloped hem
+    // shadow the awning throws on the front below it
+    for (let x = L; x < R; x++) for (let y = T + 6 + V; y < T + 6 + V + 5 && y < PH; y++) if (bayer(x, y) < 0.55) q.set(x, y, mix(q.get(x, y) === -1 ? wallC[0] : q.get(x, y), INK, 0.45));
+    // the awning: striped canvas climbing from the bar back to the wall (lit along the front, in shade where it meets the wall)
     for (let x = L; x < R; x++) {
-      const k = (x - L) % 10, c = Math.floor((x - L) / 10) % 2 ? cream : a;
-      const hem = D - (k === 0 || k === 9 ? 4 : k === 1 || k === 8 ? 2 : k === 2 || k === 7 ? 1 : 0);
-      for (let y = 0; y < hem; y++) q.set(x, T + 6 + y, y < 3 ? c[2] : y > hem - 5 ? c[0] : c[1]);
+      const c = Math.floor((x - L) / 10) % 2 ? cream : a;
+      for (let y = 0; y < A; y++) q.set(x, T - A + 2 + y, y < 2 ? c[0] : y < 7 && bayer(x, y) < (7 - y) / 7 ? c[0] : y > A - 5 ? c[2] : c[1]);
     }
-    for (let x = L; x < R; x++) q.set(x, T + 6 + D - 6, mix(a[0], INK, 0.3));                                                                    // valance seam
+    q.rect(L, T - A + 1, w, 1, mix(a[0], INK, 0.4));                                                                                             // where it is fixed to the wall
+    for (const x of [L, R - 1]) q.rect(x, T - A + 2, 1, A, mix(a[0], INK, 0.3));                                                                  // its two ends
+    // a short scalloped valance below the bar
+    for (let x = L; x < R; x++) {
+      const k = (x - L) % 10, c = Math.floor((x - L) / 10) % 2 ? cream : a, hem = V + 1 - (k === 0 || k === 9 ? 3 : k === 1 || k === 8 ? 1 : 0);
+      for (let y = 0; y < hem; y++) q.set(x, T + 6 + y, y === hem - 1 ? c[0] : c[1]);
+    }
     for (let x = L; x < R; x++) for (let i = 0; i < 4; i++) q.set(x, T + 2 + i, STEEL[i]);                                                        // the bar you grind
   });
   return { pix: p, ox: 2, oy };
