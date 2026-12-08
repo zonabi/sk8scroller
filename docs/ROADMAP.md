@@ -12,6 +12,6 @@ Each milestone ends with something you can hand to a friend. Task cards are in B
 | ▢ | **M5 Retention** | Daily seed + leaderboard, missions, cosmetics, music. | T-19 … T-22 |
 | ▢ | **M6 Launch** | Store page, trailer, analytics, crash reporting, Android. | later |
 
-Updated 2026-12-07 at version 0.17.0. The testers' build is https://zonabi.github.io/sk8scroller/ (deploys on every push to `main`).
+Updated 2026-12-07 at version 0.18.0. The testers' build is https://zonabi.github.io/sk8scroller/ (deploys on every push to `main`).
 
 Current state and what to do next: `docs/HANDOFF.md`.

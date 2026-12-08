@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-07 (late evening), version 0.17.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-07 (night), version 0.18.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -39,6 +39,16 @@ Third batch, after he played 0.16.0 (0.17.0):
 | T-30 | Two alleys in the back wall tile | Asked for it. Unplayed |
 
 His verdicts on the second batch: **uphill good** (T-24c kept), **push bonus on kickers good** (P-23 kept).
+
+Fourth batch, after he played 0.17.0 on the dev server (S11, two recorded runs) (0.18.0):
+
+| ID | What | His word so far |
+|---|---|---|
+| P-24 | A jump pressed on a kicker is the kicker's launch (it was a weaker ordinary jump that wasted the ramp — he did that at 13 of 16 kickers) | Asked for it. Unplayed |
+| P-05b | 4 s between pushes (was 2.2) | Asked for it. Unplayed |
+| T-29g | **Mock-up only**: a stair landing between the second and third floors, `docs/concept/fire-escape-landing.png` | Asked for the mock-up to understand it. Waiting on his yes/no |
+
+His verdicts on the third batch: **storey and awning sizes right**, alleys fine for now, push window "much better". He confirmed he cannot reach a third floor (TANK).
 
 Settled by him the same day: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
@@ -90,7 +100,7 @@ Settled by him the same day: **rails are right** (P-20 kept); the camera "in gen
 
 ## Suggested next steps, in order
 
-1. **His verdict on the third 2026-12-07 batch** (P-23a, T-29d, T-29e, T-30; questions at the top of BACKLOG's playtest list). The one that matters: third floors are now NOVA-only. If he wants everyone up there, build T-29g (a stair landing between floors).
+1. **His answer on the landing mock-up (T-29g)**, then build it if yes: BACKLOG has the steps. And his verdict on P-24 and P-05b.
 2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
 4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
