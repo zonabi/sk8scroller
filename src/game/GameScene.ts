@@ -4,7 +4,7 @@ import { CFG, recordedTuning } from '../core/config';
 import { SLOPE_RISE, isGrindable, type Feature } from '../core/level';
 import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, simFor } from '../core/replay';
-import { Sim, comboValue, type Input, type SimEvent } from '../core/sim';
+import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
 import { STAR_LABELS, stageStars } from '../core/stage';
 import { TRICKS, TRICK_LIST } from '../core/tricks';
@@ -506,7 +506,7 @@ export class GameScene extends Phaser.Scene {
     this.scoreText.setText(String(this.sim.totalScore));
     const n = s.combo.length;
     if (n) {
-      this.comboTotal.setVisible(true).setText(`${comboValue(s.combo)} x${n}`);
+      this.comboTotal.setVisible(true).setText(`${comboValue(s.combo)} x${comboMult(n)}`);
       if (n !== this.lastCombo) {
         // names only change when a trick is added — never restamp text per frame
         this.comboNames.setText((n > 4 ? '… + ' : '') + s.combo.slice(-4).map(c => c.name).join(' + '));

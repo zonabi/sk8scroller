@@ -819,3 +819,17 @@ describe('T-29 apartment blocks', () => {
     expect(sim.s.lives).toBe(CFG.lives);
   });
 });
+
+describe('combo multiplier cap (P-21)', () => {
+  const e = (id: string, points: number) => ({ trickId: id, name: id, points });
+  const twelve = Array.from({ length: 12 }, (_, i) => e(`t${i}`, 100));
+  it('a combo is multiplied by its trick count only up to the cap; tricks past it still add their own points', () => {
+    expect(comboValue(twelve.slice(0, 8))).toBe(800 * 8);
+    expect(comboValue(twelve)).toBe(1200 * 8);
+    expect(comboValue(twelve.slice(0, 3))).toBe(300 * 3);
+  });
+  it('with the cap off a combo scores as it did before', () => {
+    withTuning({ comboMultCap: 0 }, () => expect(comboValue(twelve)).toBe(1200 * 12));
+    withTuning({}, () => expect(comboValue(twelve)).toBe(1200 * 12));   // a recording made before the cap replays without it
+  });
+});

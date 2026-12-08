@@ -92,7 +92,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Difficulty of the default lock-in grind; other stances are measured against it. */
 const EASIEST = 0.8;
 
-/** Score of a combo: repeated tricks decay, then everything is multiplied by the trick count. */
+/** P-21: what a combo of `count` tricks is multiplied by — the trick count, up to the cap. */
+export const comboMult = (count: number): number => (CFG.comboMultCap > 0 ? Math.min(count, CFG.comboMultCap) : count);
+
+/** Score of a combo: repeated tricks decay, then everything is multiplied by the trick count (capped, P-21). */
 export function comboValue(combo: ComboEntry[]): number {
   const seen: Record<string, number> = {};
   let sum = 0;
@@ -101,7 +104,7 @@ export function comboValue(combo: ComboEntry[]): number {
     sum += e.points * CFG.repeatPenalty ** n;
     seen[e.trickId] = n + 1;
   }
-  return Math.round(sum * combo.length);
+  return Math.round(sum * comboMult(combo.length));
 }
 
 /**
