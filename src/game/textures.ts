@@ -4,13 +4,15 @@ import { Rng } from '../core/rng';
 import { INK, Pix, mix } from './art/pixel';
 import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from './art/skater';
 import { skaterById } from '../core/skaters';
-import { featureSprite, shadow, sky, skyline, street, streetRaised, streetSlope, wall, wheelIcon } from './art/world';
+import { backstreet, featureSprite, shadow, sky, skyline, street, streetRaised, streetSlope, wall, wheelIcon } from './art/world';
 import { AH, AW, FONT, GROUND, STREET_TOP } from './view';
 
 export const SPRITE = { frame: FRAME, ox: OX, gy: GY };
 export const WALL_H = 96, WALL_W = 1920;
 /** T-25b: rows of building added under each skyline (see `skyline`), enough that both always reach the bottom of the screen however far the camera climbs. */
 export const FAR_BELOW = 120, MID_BELOW = 90;
+/** T-31: the block behind the street (`backstreet`): tile size, and how many rows its roof lines wander over. Tall enough to reach the bottom of the screen at any camera height. */
+export const NEAR_W = 960, NEAR_H = 260, NEAR_ROOFS = 56;
 
 /** Upload a Pix as a crisp (nearest-neighbour) texture. */
 function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
@@ -61,6 +63,7 @@ export function textureSteps(scene: Phaser.Scene): [label: string, run: () => vo
   return [
     ['mixing the sky', () => { if (!has('sky')) pixTex(scene, 'sky', sky(AW, GROUND, AH - GROUND)); }],
     ['raising the skyline', () => { if (!has('city-far')) { pixTex(scene, 'city-far', skyline(AW, 150, 11, false, FAR_BELOW)); pixTex(scene, 'city-mid', skyline(AW, 190, 29, true, MID_BELOW)); } }],
+    ['building the block behind', () => { if (!has('city-near')) pixTex(scene, 'city-near', backstreet(NEAR_W, NEAR_H, NEAR_ROOFS, 47)); }],
     ['pouring concrete', () => { if (!has('street')) { pixTex(scene, 'street', street(256, AH - STREET_TOP)); pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
     ['tagging the wall', () => { if (!has('wall')) pixTex(scene, 'wall', wallArt = graffitiWall()); }],
   ];

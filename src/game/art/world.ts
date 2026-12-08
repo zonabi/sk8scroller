@@ -69,6 +69,38 @@ export function skyline(w: number, h: number, seed: number, near: boolean, below
   return p;
 }
 
+/**
+ * T-31: the block behind the street — the backs of low buildings standing shoulder to shoulder, between the wall and the
+ * skylines. It is what you see down an alley, through a fence and over the wall when the camera climbs, where there used to
+ * be only distant towers and sky. No gaps in it, on purpose: its whole job is to close the world off behind the street.
+ * `roofs` is how many rows at the top the roof lines wander over; below that it is all building, down to the last row.
+ */
+export function backstreet(w: number, h: number, roofs: number, seed: number): Pix {
+  const p = new Pix(w, h), r = new Rng(seed), haze = 0x241640;
+  const tones = [0x4a3050, 0x3e2c52, 0x54343f, 0x3a3358, 0x47303a];
+  for (let x = 0; x < w;) {
+    const bw = Math.min(w - x, r.int(54, 118)), top = r.int(2, roofs), col = mix(r.pick(tones), haze, 0.42), dk = mix(col, INK, 0.35), lt = mix(col, 0xb07a8a, 0.22);
+    p.rect(x, top, bw, h - top, col);
+    for (let y = top + 5; y < h; y += 5) for (let i = 0; i < bw; i++) if ((i + (((y - top) / 5) % 2) * 5) % 10 === 0 || y % 10 === 0 && bayer(x + i, y) < 0.3) p.set(x + i, y, dk);   // a hint of brick courses
+    p.rect(x, top, bw, 2, lt); p.rect(x, top + 2, bw, 1, dk);                                                                                   // parapet catching the last light
+    p.rect(x, top, 1, h - top, dk); p.rect(x + bw - 1, top, 1, h - top, mix(col, 0xff7b6b, 0.18));
+    // back windows: small, mostly dark, a few lit
+    for (let wy = top + 12; wy < h - 14; wy += 26) for (let wx = x + 8; wx + 9 < x + bw - 6; wx += 19) {
+      const lit = r.next() < 0.16;
+      p.rect(wx - 1, wy - 1, 11, 15, dk); p.rect(wx, wy, 9, 13, lit ? 0xd9a24e : 0x1a1430); if (lit) p.rect(wx, wy, 9, 4, 0xf0c878); else p.rect(wx + 1, wy + 1, 2, 5, 0x34306a);
+      p.rect(wx + 4, wy, 1, 13, dk); p.rect(wx - 2, wy + 14, 13, 1, lt);
+    }
+    // something on the roof: a water tank, a stair bulkhead, vents, an aerial
+    const k = r.int(0, 4), rx = x + r.int(8, Math.max(9, bw - 30));
+    if (k === 0 && top > 26) { p.rect(rx + 2, top - 6, 2, 6, dk); p.rect(rx + 14, top - 6, 2, 6, dk); p.rect(rx, top - 22, 18, 16, mix(0x5a3a34, haze, 0.4)); p.rect(rx, top - 22, 18, 2, lt); for (let i = 0; i < 18; i += 4) p.rect(rx + i, top - 20, 1, 14, dk); p.rect(rx - 1, top - 25, 20, 3, dk); p.rect(rx + 3, top - 28, 12, 3, dk); }
+    else if (k === 1 && top > 18) { p.rect(rx, top - 14, 22, 14, mix(col, INK, 0.15)); p.rect(rx, top - 14, 22, 2, lt); p.rect(rx + 13, top - 10, 6, 10, dk); }
+    else if (k === 2 && top > 8) { for (const vx of [0, 10, 20]) { p.rect(rx + vx, top - 6, 5, 6, dk); p.rect(rx + vx - 1, top - 8, 7, 2, lt); } }
+    else if (k === 3 && top > 24) { p.rect(rx + 6, top - 22, 1, 22, dk); p.rect(rx + 2, top - 20, 9, 1, dk); p.rect(rx + 4, top - 16, 5, 1, dk); }
+    x += bw;
+  }
+  return p;
+}
+
 export type WallSeg = { x: number; w: number; kind: 'brick' | 'shutter' | 'fence' | 'concrete' | 'alley' };
 /** The wall right behind the pavement. Returns the segments so graffiti can be placed on solid ones. */
 export function wall(w: number, h: number): { pix: Pix; segs: WallSeg[] } {

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FAR_BELOW, MID_BELOW, WALL_H, makeTextures } from './textures';
+import { FAR_BELOW, MID_BELOW, NEAR_H, NEAR_ROOFS, NEAR_W, WALL_H, makeTextures } from './textures';
 import { AH, AW, STREET_TOP, Z } from './view';
 
 /** Zooms the camera so scenes can work in 640×360 art units. Call first in every scene's create(). */
@@ -8,7 +8,9 @@ export function setupCamera(scene: Phaser.Scene): void {
 }
 
 /** T-25: how much of the camera's climb each skyline layer follows (the street follows all of it, the sky none). */
-const FAR_Y = 0.2, MID_Y = 0.45;
+const FAR_Y = 0.2, MID_Y = 0.45, NEAR_Y = 0.75;
+/** T-31: where the block behind the street sits with the camera on the ground: its lowest roofs just clear the wall's top, its highest stand NEAR_ROOFS above it. */
+const NEAR_TOP = STREET_TOP - WALL_H - NEAR_ROOFS - 6;
 /**
  * The furthest the camera may climb, art px. It was 96 while the sky and skylines stopped at the street; since T-25b they
  * reach the bottom of the screen at any height, so this is now only how far a skater five decks up needs the view to rise.
@@ -33,6 +35,7 @@ export class World {
   private shown: Drawable[] = [];
   private far: Phaser.GameObjects.TileSprite;
   private mid: Phaser.GameObjects.TileSprite;
+  private near: Phaser.GameObjects.TileSprite;
   private wall: Phaser.GameObjects.TileSprite;
   private street: Phaser.GameObjects.TileSprite;
 
@@ -43,6 +46,7 @@ export class World {
     this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
     this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, AW, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
     this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, AW, 190 + MID_BELOW, 'city-mid').setOrigin(0).setDepth(-3));
+    this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, AW, NEAR_H, 'city-near').setOrigin(0).setDepth(-2.5));
     this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, AW, WALL_H, 'wall').setOrigin(0).setDepth(-2));
     this.street = this.add(scene.add.tileSprite(0, STREET_TOP, AW, AH - STREET_TOP, 'street').setOrigin(0).setDepth(-1));
   }
@@ -61,6 +65,7 @@ export class World {
    */
   scroll(artX: number, camY = 0): void {
     this.far.tilePositionX = Math.floor(artX * 0.08); this.mid.tilePositionX = Math.floor(artX * 0.22);
+    this.near.tilePositionX = Math.floor(artX * 0.55) % NEAR_W; this.near.y = NEAR_TOP + Math.round(camY * NEAR_Y);
     this.wall.tilePositionX = Math.floor(artX); this.street.tilePositionX = Math.floor(artX);
     this.far.y = STREET_TOP - WALL_H - 110 + Math.round(camY * FAR_Y); this.mid.y = STREET_TOP - WALL_H - 120 + Math.round(camY * MID_Y);
     this.wall.y = this.ownWall ? STREET_TOP - WALL_H + camY : -4000; this.street.y = STREET_TOP + camY;
