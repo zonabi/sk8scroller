@@ -909,3 +909,28 @@ describe('buildings stand apart (T-29e)', () => {
     }
   });
 });
+
+describe('a jump pressed on a kicker is its launch (P-24)', () => {
+  const ride = (jumpAt: number, push: boolean) => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 }); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
+    sim.level.add('kicker', 1200, 40, 18);
+    const types: string[] = []; let pushed = false;
+    for (let i = 0; i < 3000 && sim.s.mode !== 'air'; i++) {
+      const p = push && !pushed && sim.s.x >= 1150; if (p) pushed = true;
+      for (const e of sim.step({ ...NO_INPUT, push: p, jumpPressed: sim.s.x >= jumpAt, jumpHeld: sim.s.x >= jumpAt })) types.push(e.type);
+    }
+    return { vy: sim.s.vy, y: sim.s.y, types };
+  };
+  it('pressed halfway up the ramp it leaves at the launch speed, not the jump speed, and takes the push bonus', () => {
+    const lip = ride(1e9, false), mid = ride(1220, false), pushed = ride(1220, true);
+    expect(mid.vy).toBe(lip.vy); expect(mid.vy).toBe(CFG.kickerV);
+    expect(mid.types).toContain('launch'); expect(mid.types).not.toContain('jump');
+    expect(mid.y).toBeLessThan(lip.y);                                   // from where you were on the ramp
+    expect(pushed.vy).toBeCloseTo(CFG.kickerV * (1 + CFG.pushJump), 6);
+  });
+  it('a jump just before the ramp is still an ordinary jump, and switched off so is one on it', () => {
+    expect(ride(1190, false).vy).toBe(CFG.jumpV);
+    const was = CFG.kickerJump; CFG.kickerJump = 0;
+    try { expect(ride(1220, false).vy).toBe(CFG.jumpV); } finally { CFG.kickerJump = was; }
+  });
+});
