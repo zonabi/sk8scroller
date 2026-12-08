@@ -141,7 +141,8 @@ export class Sim {
 
   /** A stage's distance stops counting at the finish line. */
   get distance(): number { return Math.floor((this.stage ? Math.min(this.s.x, this.stage.length) : this.s.x) / 10); }
-  get totalScore(): number { return this.s.score + this.distance; }
+  /** P-22: tricks only — rolling along scores nothing (older recordings still add their distance). */
+  get totalScore(): number { return CFG.distancePoints ? this.s.score + this.distance : this.s.score; }
   get targetSpeed(): number {
     return (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, this.s.x * CFG.speedRamp)) * this.skater.speed;
   }

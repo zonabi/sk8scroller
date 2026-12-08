@@ -833,3 +833,13 @@ describe('combo multiplier cap (P-21)', () => {
     withTuning({}, () => expect(comboValue(twelve)).toBe(1200 * 12));   // a recording made before the cap replays without it
   });
 });
+
+describe('no points for rolling (P-22)', () => {
+  it('rolling along with no tricks scores nothing, and the distance is still measured', () => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 });
+    for (let i = 0; i < 120; i++) sim.step(NO_INPUT);
+    expect(sim.distance).toBeGreaterThan(20);
+    expect(sim.totalScore).toBe(sim.s.score);
+    withTuning({}, () => expect(sim.totalScore).toBe(sim.s.score + sim.distance));   // as recordings made before P-22 replay
+  });
+});
