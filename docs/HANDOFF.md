@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-07, version 0.15.0 (P-22 and the docs commit after it). Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-07 (evening), version 0.16.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -18,6 +18,16 @@ He answered the open questions from the 12-03 → 12-06 batch and six changes ca
 | T-25b | Skylines and sky reach the bottom of the screen; `CAM_MAX` 96 → 200 | His go-ahead. Nothing visible changes yet |
 | P-21 | Combo multiplier stops at ×8 | His decision (chose 8 from 5 / 8 / 10). Unplayed |
 | P-22 | No points for rolling along: the score is tricks only | His decision. Unplayed |
+
+Second batch the same evening, after he played 0.15.0 (0.16.0):
+
+| ID | What | His word so far |
+|---|---|---|
+| T-24c | Uphill costs no speed for the first 2 s, then 40% of what downhill gives. No slope in the game lasts 2 s, so today nothing slows you uphill | Asked for it. Unplayed |
+| P-23 | A push still going at take-off: 6% more take-off speed off an up-slope or a kicker | Asked for it ("a tad bit higher"). Unplayed. He said "ramp"; kickers were included on that reading |
+| T-29c | Shops 128 px tall (wall is 96); awning canvas climbs 20 px above its bar; door 58 px | Asked for taller storeys and the awning back. Seen only as a still |
+
+His verdicts on the first batch: **downhill speed good** (T-24b), **camera good** (T-25a kept), **combo cap "really good"** (P-21 kept), doors "better, not quite right" (→ T-29c). No word yet on P-22 or T-25b.
 
 Settled by him the same day: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
@@ -69,7 +79,7 @@ Settled by him the same day: **rails are right** (P-20 kept); the camera "in gen
 
 ## Suggested next steps, in order
 
-1. **His verdict on the 2026-12-07 batch** (table above; the questions are at the top of BACKLOG's playtest list). The two least certain: whether slope speed needs to last longer on the flat instead of being stronger, and whether the shorter awning canvas is an acceptable price for a taller shop door.
+1. **His verdict on the second 2026-12-07 batch** (T-24c, P-23, T-29c; the questions are at the top of BACKLOG's playtest list). Least certain: the shop standing a third taller than the wall next to it, and whether apartment ground floors should follow (a layout change: balcony rails move).
 2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
 4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.

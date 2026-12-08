@@ -2,6 +2,9 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-07 — Shops are taller than the wall, and the awning now climbs from its bar
+T-29c, superseding the shop half of T-29b and his earlier rule that a shop is exactly wall height (his words now: "increase the height of a floor… it doesn't need to match wall height… allows us to bring back more of the awning"). A shop is 128 art px, a third taller than the wall. Height alone could not make the door taller: the door sits under the awning's bar, and the bar is the rail, fixed at 54 because every skater must reach it from the street (TANK's jump is 55.8). So the awning is redrawn the way a real one hangs: 20 px of canvas climbing from the front bar back to the wall, a 4 px valance below it. The door under it shows 58 px (was 51, and 39 at the start of the day), its top 65 above the skate line to a skater's 60, and the sign is back to full size. Rules and layouts untouched. Apartment ground floors were left at wall height (their doors are already 64); raising them moves the balcony rails, which is a layout change to do on its own if he wants it.
+
 ## 2026-12-07 — The combo cap limits the multiplier, not the combo
 P-21. He agreed the apartment lines pay too much and chose ×8. The alternatives were banking the combo on a change of level, or capping how many tricks a combo may hold. Capping the multiplier only is the smallest rule: nothing about how a line is skated changes, a longer line still pays more (each trick adds its own points), and it only stops the square-law growth. It touches 32 of his 479 recorded combos. Would change our mind: scores on apartment lines still dwarfing everything else, which would point at banking on a change of level.
 
