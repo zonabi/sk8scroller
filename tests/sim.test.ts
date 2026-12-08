@@ -850,3 +850,30 @@ describe('no points for rolling (P-22)', () => {
     withTuning({}, () => expect(sim.totalScore).toBe(sim.s.score + sim.distance));   // as recordings made before P-22 replay
   });
 });
+
+describe('a push carries into the jump off a ramp (P-23)', () => {
+  const hill = () => {
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'slopes' });
+    sim.level.features.length = 0;
+    sim.level.terrain = [{ x: 384, w: SLOPE_RUN, y0: 0, y1: SLOPE_RISE }];
+    (sim.level as unknown as { genX: number }).genX = 1e9;
+    return sim;
+  };
+  const takeOff = (sim: Sim, pushAt: number, jumpAt: number) => {
+    for (let i = 0; i < 3000 && sim.s.x < pushAt; i++) sim.step(NO_INPUT);
+    if (pushAt >= 0) sim.step({ ...NO_INPUT, push: true });
+    for (let i = 0; i < 3000 && sim.s.x < jumpAt; i++) sim.step(NO_INPUT);
+    const speed = sim.s.speed; sim.step({ ...NO_INPUT, jumpPressed: true, jumpHeld: true });
+    return { vy: sim.s.vy, speed };
+  };
+  it('jumping off the top of an up-slope with a push still going leaves faster than the extra speed alone explains', () => {
+    const plain = takeOff(hill(), -1, 384 + SLOPE_RUN - 10), pushed = takeOff(hill(), 300, 384 + SLOPE_RUN - 10);
+    expect(pushed.vy).toBeGreaterThan(plain.vy * 1.06);
+    const was = CFG.pushJump; CFG.pushJump = 0;
+    try { const off = takeOff(hill(), 300, 384 + SLOPE_RUN - 10); expect(pushed.vy).toBeCloseTo(off.vy * 1.06, 3); } finally { CFG.pushJump = was; }
+  });
+  it('a push changes nothing about a jump on the flat', () => {
+    const mkFlat = () => { const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 }); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9; return sim; };
+    expect(takeOff(mkFlat(), 300, 500).vy).toBe(takeOff(mkFlat(), -1, 500).vy);
+  });
+});

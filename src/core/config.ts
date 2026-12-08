@@ -109,6 +109,8 @@ const DEF = {
   // T-24c a short climb costs nothing: uphill only slows you once it has gone on a while, and then gently
   slopeUpDelay: 2,          // seconds of continuous uphill before it starts to slow you (a slope today takes about a second, so none of them do). 0 = at once, as before
   slopeUpScale: 0.4,        // how much of the slope's speed change an uphill takes once it does (1 = as much as a downhill gives, as before)
+  // P-23 a push carries into the jump off a ramp
+  pushJump: 0.06,           // extra take-off speed, as a fraction, for a jump off an up-slope or a kicker launch made while a push is still going (about an eighth higher). 0 = none, as before
   // P-21 a combo's multiplier stops growing
   comboMultCap: 8,          // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
   // P-22 no points for just rolling along
@@ -123,7 +125,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1,
+  apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -155,6 +157,7 @@ export const KNOBS: Knob[] = [
   { key: 'relockKick', group: 'P-18 The lean follows you', label: 'Jolt when you land back on a rail', kind: 'slider', min: 0, max: 2, step: 0.05, hint: 'Pushes the lean further the way it already leans. 0 = landing is free' },
   { key: 'comboMultCap', group: 'P-21 Combo cap', label: 'Highest combo multiplier', kind: 'slider', min: 0, max: 20, step: 1, hint: 'A combo is multiplied by the number of tricks in it, up to this. Tricks past it still add their own points. 0 = no cap' },
   { key: 'distancePoints', group: 'P-22 Distance points', label: 'Points for distance rolled', kind: 'toggle', hint: 'On = 1 point per 10 px rolled is added to the score, as before. Off = the score is tricks only' },
+  { key: 'pushJump', group: 'P-23 Push into a ramp', label: 'Higher off a ramp while pushing', kind: 'slider', min: 0, max: 0.2, step: 0.01, hint: 'Extra take-off speed for a jump off an up-slope, or a kicker launch, made while a push is still going. 0.06 = about an eighth higher. 0 = off' },
   { key: 'railDrop', group: 'P-17 Drop off a rail', label: 'Down arrow drops you off the rail', kind: 'toggle', hint: '↓ on the keyboard or the left pad while grinding: step off and fall to whatever is below. The combo carries on' },
   { key: 'rushMs', group: 'P-15 Jamming trick buttons on a rail', label: 'Rushed switch-up window (ms)', kind: 'slider', min: 0, max: 400, step: 10, hint: 'A switch-up this soon after the previous one shoves your balance; under half of this, twice as hard. The first switch-up of a grind is never rushed. 0 = off' },
   { key: 'rushKick', group: 'P-15 Jamming trick buttons on a rail', label: 'Shove per rushed switch-up', kind: 'slider', min: 0, max: 3, step: 0.05, hint: 'At 1: a quick pair is a visible wobble, four jammed in a row falls about 3 times in 10, mashing down a whole rail nearly always falls' },

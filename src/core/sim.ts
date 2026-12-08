@@ -219,14 +219,16 @@ export class Sim {
         s.turnAge += dt;
         if (input.turn && CFG.fakieEnabled && s.turnCd <= 0) { s.fakie = !s.fakie; s.turnCd = 0.3; s.turnAge = 0; ev.push({ type: 'turn', fakie: s.fakie }); }
         if (CFG.preJumpMs > 0) { if (input.trick) { s.groundSwipe = input.trick; s.groundSwipeAge = 0; } else s.groundSwipeAge += dt; }
+        // P-23: a push still going when you leave a ramp (a kicker, or a jump off an up-slope) sends you a little higher
+        const boost = s.pushT > 0 ? 1 + CFG.pushJump : 1;
         const k = this.level.kickerAt(prevX);
         if (k && s.x >= k.x + k.w) {
-          s.y = topY(k); s.vy = CFG.kickerV * this.skater.air; s.mode = 'air';
+          s.y = topY(k); s.vy = CFG.kickerV * this.skater.air * boost; s.mode = 'air';
           ev.push({ type: 'launch' });
         } else {
           s.y = this.level.groundY(s.x);
           // T-24: a jump leaves along the slope — higher off an up-slope, flatter off a down-slope
-          if (input.jumpPressed) { s.vy = CFG.jumpV * this.skater.air + s.speed * slope * CFG.slopeJump; s.mode = 'air'; ev.push({ type: 'jump' }); }
+          if (input.jumpPressed) { s.vy = (CFG.jumpV * this.skater.air + s.speed * slope * CFG.slopeJump) * (slope > 0 ? boost : 1); s.mode = 'air'; ev.push({ type: 'jump' }); }
         }
         // P-07: a swipe made a moment before leaving the ground was meant for the air
         if (s.mode === 'air' && s.groundSwipe) {
