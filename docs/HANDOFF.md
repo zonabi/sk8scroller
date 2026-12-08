@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-07 (evening), version 0.16.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-07 (late evening), version 0.17.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -28,6 +28,17 @@ Second batch the same evening, after he played 0.15.0 (0.16.0):
 | T-29c | Shops 128 px tall (wall is 96); awning canvas climbs 20 px above its bar; door 58 px | Asked for taller storeys and the awning back. Seen only as a still |
 
 His verdicts on the first batch: **downhill speed good** (T-24b), **camera good** (T-25a kept), **combo cap "really good"** (P-21 kept), doors "better, not quite right" (→ T-29c). No word yet on P-22 or T-25b.
+
+Third batch, after he played 0.16.0 (0.17.0):
+
+| ID | What | His word so far |
+|---|---|---|
+| P-23a | Push bonus counts for 2.5 s before the ramp (was 1.5) | Asked for it. Unplayed |
+| T-29d | Ground floors 102, storeys 60; awning 64, balconies 114 and 174. **Third floor is NOVA-only**; awning from the street NOVA-only | Asked for taller storeys and higher awnings, accepted that lines change. Unplayed — the reach question is his to judge (BACKLOG T-29g is the fix if he wants one) |
+| T-29e | Buildings no longer overlap: rails 44 apart, an alley's width of wall between them | Asked for it. Unplayed |
+| T-30 | Two alleys in the back wall tile | Asked for it. Unplayed |
+
+His verdicts on the second batch: **uphill good** (T-24c kept), **push bonus on kickers good** (P-23 kept).
 
 Settled by him the same day: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
@@ -79,7 +90,7 @@ Settled by him the same day: **rails are right** (P-20 kept); the camera "in gen
 
 ## Suggested next steps, in order
 
-1. **His verdict on the second 2026-12-07 batch** (T-24c, P-23, T-29c; the questions are at the top of BACKLOG's playtest list). Least certain: the shop standing a third taller than the wall next to it, and whether apartment ground floors should follow (a layout change: balcony rails move).
+1. **His verdict on the third 2026-12-07 batch** (P-23a, T-29d, T-29e, T-30; questions at the top of BACKLOG's playtest list). The one that matters: third floors are now NOVA-only. If he wants everyone up there, build T-29g (a stair landing between floors).
 2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
 4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
