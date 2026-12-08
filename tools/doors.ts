@@ -1,0 +1,27 @@
+/** T-29b: a shop and an apartment block's ground floor with a skater standing at each door, to judge door height. Usage: npm run doors [out.png] [scale] */
+import { SKATERS } from '../src/core/skaters';
+import { GY, OX, POSES, drawSkater } from '../src/game/art/skater';
+import { featureSprite } from '../src/game/art/world';
+import { Pix } from '../src/game/art/pixel';
+import type { Feature } from '../src/core/level';
+import { writePng } from './sprites';
+
+const feats: Feature[] = [
+  { id: 1, kind: 'rail', x: 0, w: 150, h: 54, skin: 'awning' } as Feature,
+  { id: 3, kind: 'rail', x: 0, w: 150, h: 54, skin: 'awning' } as Feature,
+  { id: 2, kind: 'rail', x: 0, w: 170, h: 84, skin: 'fireescape' } as Feature,
+  { id: 4, kind: 'rail', x: 0, w: 170, h: 84, skin: 'fireescape' } as Feature,
+];
+const sprites = feats.map(featureSprite), pad = 16, ground = Math.max(...sprites.map(s => s.oy)) + 8;
+const sheet = new Pix(sprites.reduce((w, s) => w + s.pix.w + pad, pad), ground + 12);
+sheet.rect(0, ground - 7, sheet.w, 19, 0x8a8a9c);                                    // pavement, from the wall's foot down
+let x = pad, i = 0;
+for (const s of sprites) {
+  for (let yy = 0; yy < s.pix.h; yy++) for (let xx = 0; xx < s.pix.w; xx++) { const c = s.pix.get(xx, yy); if (c !== -1) sheet.set(x + xx, ground - s.oy + yy, c); }
+  const sk = drawSkater(SKATERS[i++ % SKATERS.length], POSES.roll0), sx = x + s.pix.w - 52;
+  for (let yy = 0; yy < sk.h; yy++) for (let xx = 0; xx < sk.w; xx++) { const c = sk.get(xx, yy); if (c !== -1) sheet.set(sx + xx - OX, ground - GY + yy, c); }
+  x += s.pix.w + pad;
+}
+const out = process.argv[2] ?? 'shots/doors.png';
+writePng(out, sheet, Number(process.argv[3] ?? 3), 0x2a1a4a);
+console.log(`doors → ${out}`);

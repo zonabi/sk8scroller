@@ -165,7 +165,7 @@ const CURB = 7;
  * The grindable edge is the awning's metal front bar, in exactly the place a plain rail's bar would be.
  */
 function shopfront(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
-  const H = Math.round(f.h * K) + 4, oy = WALL_H + CURB + 1, T = oy - H, PH = WALL_H, D = 20;   // T: wall above the bar (the sign goes there), D: how far the canvas hangs
+  const H = Math.round(f.h * K) + 4, oy = WALL_H + CURB + 1, T = oy - H, PH = WALL_H, D = 10;   // T: wall above the bar (the sign goes there), D: how far the canvas hangs (T-29b: 20 → 10, so its hem clears a skater's head and the door under it is a door you could walk through)
   const far = (c: number) => mix(c, 0x1e1238, 0.28);                                            // as far back as the wall
   const shop = SHOPS[f.id % SHOPS.length], wallC = ramp(far(shop.paint)), a = ramp(shop.stripe), cream = ramp(0xf2ead8), r = new Rng(f.id * 7 + 1);
   const p = new Pix(w + 4, PH), L = 2, R = w + 2, glow = ramp(0xf0b85a), frame = far(mix(shop.paint, INK, 0.55));
@@ -186,9 +186,13 @@ function shopfront(f: Feature, w: number): { pix: Pix; ox: number; oy: number } 
     // windows and a door under the awning
     const top = T + D + 8, bot = PH - 5;
     if (bot - top >= 10) {
-      const doorW = 24, doorX = r.next() < 0.5 ? L + 12 : R - 12 - doorW;
-      q.rect(doorX - 1, top - 2, doorW + 2, bot - top + 4, frame); q.rect(doorX + 1, top, doorW - 2, bot - top + 2, far(mix(shop.paint, INK, 0.35)));
-      q.rect(doorX + 4, top + 3, doorW - 8, Math.max(4, (bot - top) >> 1), glow[0]); q.rect(doorX + doorW - 6, top + ((bot - top) >> 1) + 3, 2, 3, STEEL[0]);
+      // T-29b: the door runs from under the awning (its frame carries on up behind the canvas) right down to the pavement,
+      // which makes it as tall as a skater; before, it stopped at the kick plate and stood about 39 px to a skater's 60
+      const doorW = 26, doorX = r.next() < 0.5 ? L + 12 : R - 12 - doorW, dTop = T + 8, dBot = PH, glassTop = top + 1, glassH = Math.round((dBot - glassTop) * 0.55);
+      q.rect(doorX - 2, dTop, doorW + 4, dBot - dTop, frame); q.rect(doorX, dTop + 2, doorW, dBot - dTop - 2, far(mix(shop.paint, INK, 0.35)));
+      q.rect(doorX + 3, glassTop, doorW - 6, glassH, glow[0]); q.rect(doorX + 3, glassTop, doorW - 6, 1, glow[2]);
+      q.rect(doorX + 3, glassTop + glassH + 3, doorW - 6, dBot - glassTop - glassH - 7, far(mix(shop.paint, INK, 0.2)));     // lower panel
+      q.rect(doorX + doorW - 6, glassTop + glassH - 4, 2, 5, STEEL[0]); q.rect(doorX - 2, dBot - 2, doorW + 4, 2, far(mix(shop.paint, INK, 0.7)));   // handle, threshold
       const from = doorX < w / 2 ? doorX + doorW + 10 : L + 12, to = doorX < w / 2 ? R - 12 : doorX - 10;
       for (let x0 = from; x0 + 30 <= to; x0 += 70) {
         const ww = Math.min(62, to - x0);
@@ -253,10 +257,14 @@ function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number }
     }
     // ground floor: a front door up two steps, and windows with bars
     const doorX = 10 + r.int(0, Math.max(1, W - 60)), gy = Y(0);
-    q.rect(doorX - 2, gy - 50, 26, 50, trim[0]); q.rect(doorX, gy - 48, 22, 44, far(0x3a2a2e)); q.rect(doorX + 3, gy - 44, 16, 14, glow[0]); q.rect(doorX + 17, gy - 24, 2, 3, STEEL[1]);
-    q.rect(doorX - 6, gy - 4, 34, 4, trim[1]); q.rect(doorX - 3, gy - 8, 28, 4, trim[2]);
+    // T-29b: a door a skater fits through — 64 px of door above the stoop to a skater's 60 (it was 44), with a lit transom over it
+    q.rect(doorX - 2, gy - 76, 30, 76, trim[0]); q.rect(doorX, gy - 74, 26, 66, far(0x3a2a2e));
+    q.rect(doorX + 2, gy - 72, 22, 9, glow[1]); q.rect(doorX + 12, gy - 72, 2, 9, trim[0]); q.rect(doorX, gy - 62, 26, 2, trim[0]);         // transom
+    q.rect(doorX + 4, gy - 56, 18, 18, glow[0]); q.rect(doorX + 4, gy - 56, 18, 1, glow[2]);                                                   // glass in the door
+    q.rect(doorX + 4, gy - 34, 18, 22, far(0x4a3438)); q.rect(doorX + 20, gy - 38, 2, 4, STEEL[1]);                                             // lower panel, handle
+    q.rect(doorX - 6, gy - 4, 38, 4, trim[1]); q.rect(doorX - 3, gy - 8, 32, 4, trim[2]);
     for (let x = 14; x + 22 < W - 8; x += 46) {
-      if (x + 26 > doorX - 8 && x < doorX + 30) continue;
+      if (x + 26 > doorX - 8 && x < doorX + 34) continue;
       const top = gy - 62;
       q.rect(x - 1, top - 1, 24, 32, body[0]);
       for (let y = 0; y < 30; y++) for (let i = 0; i < 22; i++) q.set(x + i, top + y, i % 5 === 0 ? iron[0] : dark);
