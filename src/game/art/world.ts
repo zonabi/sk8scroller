@@ -6,12 +6,13 @@ import { INK, Pix, bayer, mix, ramp } from './pixel';
 
 const STEEL: [number, number, number, number] = [0xf4f7ff, 0xb8c2d8, 0x8a94ae, 0x565f7a];
 
-export function sky(w: number, h: number): Pix {
-  const p = new Pix(w, h), r = new Rng(3);
+/** `below` (T-25b): extra rows under the horizon, all in the horizon's own colour, for when the camera has climbed and the street has dropped away. */
+export function sky(w: number, h: number, below = 0): Pix {
+  const p = new Pix(w, h + below), r = new Rng(3);
   const stops: [number, number][] = [[0, 0x120a26], [0.2, 0x26134c], [0.42, 0x54206e], [0.62, 0xa82c6c], [0.8, 0xee5a3c], [0.93, 0xffa64a], [1, 0xffd98a]];
   const at = (t: number) => { for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); return stops[stops.length - 1][1]; };
   const BANDS = 18;
-  p.each((x, y) => { const f = (y / h) * BANDS, b = Math.floor(f); return at((b + (f - b > bayer(x, y) ? 1 : 0)) / BANDS); });
+  p.each((x, y) => { const f = Math.min(1, y / h) * BANDS, b = Math.floor(f); return at((b + (f - b > bayer(x, y) ? 1 : 0)) / BANDS); });
   for (let i = 0; i < 90; i++) { const y = r.int(0, h * 0.4); p.set(r.int(0, w), y, r.next() < 0.2 ? 0xffffff : 0x9a8ad0); }
   // low sun with scanline cuts
   const sx = w * 0.72, sy = h * 0.8, R = 44;
@@ -33,19 +34,23 @@ export function sky(w: number, h: number): Pix {
   return p;
 }
 
-export function skyline(w: number, h: number, seed: number, near: boolean): Pix {
-  const p = new Pix(w, h), r = new Rng(seed);
+/**
+ * `below` (T-25b): every building carries on this many rows further down, so the skyline still reaches the street when the
+ * camera has climbed. The top `h` rows are exactly what they were without it (the extra windows have their own dice).
+ */
+export function skyline(w: number, h: number, seed: number, near: boolean, below = 0): Pix {
+  const p = new Pix(w, h + below), r = new Rng(seed), r2 = new Rng(seed + 1000);
   const tones = near ? [0x3a2a6e, 0x46317c, 0x30245c] : [0x2a1650, 0x321a5a];
   for (let x = 0; x < w;) {
     const bw = r.int(near ? 44 : 26, near ? 84 : 56), bh = r.int(h * 0.35, h * 0.95), col = r.pick(tones), top = h - bh;
     const right = Math.min(w, x + bw);
-    p.rect(x, top, right - x, bh, col);
+    p.rect(x, top, right - x, bh + below, col);
     p.rect(x, top, right - x, near ? 2 : 1, mix(col, 0xff9a8a, 0.35));                  // sunlit parapet
-    p.rect(right - (near ? 3 : 1), top, near ? 3 : 1, bh, mix(col, 0xff7b6b, 0.3));     // sunlit side
-    p.rect(x, top, 1, bh, mix(col, INK, 0.35));
+    p.rect(right - (near ? 3 : 1), top, near ? 3 : 1, bh + below, mix(col, 0xff7b6b, 0.3));     // sunlit side
+    p.rect(x, top, 1, bh + below, mix(col, INK, 0.35));
     const pw = near ? 8 : 5, ph = near ? 10 : 7, ww = near ? 4 : 2, wh = near ? 5 : 3;
-    for (let wy = top + 6; wy < h - 4; wy += ph) for (let wx = x + 4; wx < right - ww - 4; wx += pw) {
-      const lit = r.next() < (near ? 0.22 : 0.3);
+    for (let wy = top + 6; wy < h + below - 4; wy += ph) for (let wx = x + 4; wx < right - ww - 4; wx += pw) {
+      const lit = (wy < h - 4 ? r : r2).next() < (near ? 0.22 : 0.3);
       p.rect(wx, wy, ww, wh, lit ? (r.next() < 0.5 ? 0xffd98a : 0xff9a5a) : mix(col, INK, 0.3));
       if (lit && near) p.rect(wx, wy, ww, 1, 0xfff6c8);
     }

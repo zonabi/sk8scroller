@@ -9,6 +9,8 @@ import { AH, AW, FONT, GROUND, STREET_TOP } from './view';
 
 export const SPRITE = { frame: FRAME, ox: OX, gy: GY };
 export const WALL_H = 96, WALL_W = 1920;
+/** T-25b: rows of building added under each skyline (see `skyline`), enough that both always reach the bottom of the screen however far the camera climbs. */
+export const FAR_BELOW = 120, MID_BELOW = 90;
 
 /** Upload a Pix as a crisp (nearest-neighbour) texture. */
 function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
@@ -57,8 +59,8 @@ function piece(p: Pix, x0: number, y0: number, word: string, font: string, size:
 export function textureSteps(scene: Phaser.Scene): [label: string, run: () => void][] {
   const has = (k: string) => scene.textures.exists(k);
   return [
-    ['mixing the sky', () => { if (!has('sky')) pixTex(scene, 'sky', sky(AW, GROUND)); }],
-    ['raising the skyline', () => { if (!has('city-far')) { pixTex(scene, 'city-far', skyline(AW, 150, 11, false)); pixTex(scene, 'city-mid', skyline(AW, 190, 29, true)); } }],
+    ['mixing the sky', () => { if (!has('sky')) pixTex(scene, 'sky', sky(AW, GROUND, AH - GROUND)); }],
+    ['raising the skyline', () => { if (!has('city-far')) { pixTex(scene, 'city-far', skyline(AW, 150, 11, false, FAR_BELOW)); pixTex(scene, 'city-mid', skyline(AW, 190, 29, true, MID_BELOW)); } }],
     ['pouring concrete', () => { if (!has('street')) { pixTex(scene, 'street', street(256, AH - STREET_TOP)); pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
     ['tagging the wall', () => { if (!has('wall')) pixTex(scene, 'wall', wallArt = graffitiWall()); }],
   ];

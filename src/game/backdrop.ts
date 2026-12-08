@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { WALL_H, makeTextures } from './textures';
+import { FAR_BELOW, MID_BELOW, WALL_H, makeTextures } from './textures';
 import { AH, AW, STREET_TOP, Z } from './view';
 
 /** Zooms the camera so scenes can work in 640×360 art units. Call first in every scene's create(). */
@@ -10,10 +10,10 @@ export function setupCamera(scene: Phaser.Scene): void {
 /** T-25: how much of the camera's climb each skyline layer follows (the street follows all of it, the sky none). */
 const FAR_Y = 0.2, MID_Y = 0.45;
 /**
- * The furthest the camera may climb, art px. Past this the bottom of the sky and skyline art would show above the wall;
- * taller backdrop art is what raises it.
+ * The furthest the camera may climb, art px. It was 96 while the sky and skylines stopped at the street; since T-25b they
+ * reach the bottom of the screen at any height, so this is now only how far a skater five decks up needs the view to rise.
  */
-export const CAM_MAX = 96;
+export const CAM_MAX = 200;
 
 type Drawable = Phaser.GameObjects.GameObject & { depth: number };
 
@@ -41,8 +41,8 @@ export class World {
     this.rt = scene.add.renderTexture(0, 0, AW, AH).setOrigin(0).setDepth(0);
     this.rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
-    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, AW, 150, 'city-far').setOrigin(0).setDepth(-4));
-    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, AW, 190, 'city-mid').setOrigin(0).setDepth(-3));
+    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, AW, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
+    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, AW, 190 + MID_BELOW, 'city-mid').setOrigin(0).setDepth(-3));
     this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, AW, WALL_H, 'wall').setOrigin(0).setDepth(-2));
     this.street = this.add(scene.add.tileSprite(0, STREET_TOP, AW, AH - STREET_TOP, 'street').setOrigin(0).setDepth(-1));
   }
