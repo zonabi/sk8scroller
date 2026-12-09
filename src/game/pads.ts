@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { CFG } from '../core/config';
-import { AH, AW, PAL, Z, hex } from './view';
+import { AH, AW, IS_TABLET, PAL, V, Z, hex } from './view';
+export { IS_TABLET };
 
 /**
  * P-13 on-screen button pads (touch layout 1): two faint four-button diamonds that mirror the keyboard.
@@ -26,19 +27,14 @@ let lefty = false;
 export const setPadsLefty = (on: boolean): void => { lefty = on; };
 export const padsLefty = (): boolean => lefty;
 
-/**
- * P-13b: a tablet is held by its lower corners, a phone by its sides, so tablets get their own pad position and size.
- * Tablet = the short side of the screen is 600 CSS px or more (phones are about 430 at most, the smallest iPad 744). `?tablet` forces it.
- */
-export const IS_TABLET = Math.min(screen.width, screen.height) >= 600 || new URLSearchParams(location.search).has('tablet');
-
 const G = { size: 0, d: 0, reach: 0, lx: 0, rx: 0, y: 0 };
 /** Pad geometry in art units, read from the live tuning. */
 function geom(): typeof G {
   const size = IS_TABLET ? CFG.padSizeTablet : CFG.padSize, inset = IS_TABLET ? CFG.padInsetTablet : CFG.padInset, d = size * 0.76, half = d + size / 2;
   G.size = size; G.d = d;
   G.reach = half + size * 0.3;                       // a thumb that lands a little outside a button still counts
-  G.lx = inset + half; G.rx = AW - inset - half;
+  // the gap is from the edge of the screen, or from the notch / rounded corner where there is one (T-33)
+  G.lx = Math.max(inset, V.safeL + 6) + half; G.rx = AW - Math.max(inset, V.safeR + 6) - half;
   G.y = Math.max(half + 2, Math.min(AH - half - 2, AH * (IS_TABLET ? CFG.padYTablet : CFG.padY)));
   return G;
 }
@@ -118,5 +114,6 @@ export class PadView {
     this.tip.setVisible(!!g); if (g) this.tip.setPosition(g.x, g.y);
   }
   press(btn: number, on: boolean): void { this.glow[btn]?.setVisible(on); }
+  destroy(): void { this.tip.scene.tweens.killTweensOf(this.tip); this.tip.destroy(); for (const i of this.base) i.destroy(); for (const i of this.glow) i.destroy(); }
   hide(): void { this.tip.setVisible(false); for (const i of this.base) i.setVisible(false); for (const i of this.glow) i.setVisible(false); }
 }

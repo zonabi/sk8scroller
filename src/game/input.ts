@@ -81,6 +81,11 @@ export class InputController {
     this.jumpQueued = false; this.trickQueued = null; this.trickNext = null; this.pushQueued = false; this.turnQueued = false; this.dropQueued = false;
     for (const k of Object.values(this.keys)) k.reset();
   }
+  /** The layout changed (T-33): draw the pads again where they now belong. Anything held is let go. */
+  relayout(): void {
+    if (!this.pads) return;
+    this.reset(); this.pads.destroy(); this.pads = new PadView(this.scene);
+  }
   /** True when the on-screen button pads are in use. */
   get usesPads(): boolean { return !!this.pads; }
   /** Tutorial: pulse one pad button (-1 = none). */

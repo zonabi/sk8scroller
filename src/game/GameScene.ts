@@ -20,7 +20,7 @@ import { loadSave, writeSave } from './storage';
 import { RISE_PX, SPRITE, WALL_H, wallSlopeKey, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
-import { AH, AW, APP_VERSION, GROUND, K, PAL, PLAYER_X, STREET_TOP, Z, Z_KEY } from './view';
+import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, Z_KEY, ux, uy, viewStale } from './view';
 
 /** T-23: something standing at a fixed place on a stage — a checkpoint flag or the finish gate, with a crew pal cheering beside it. */
 interface Marker { wx: number; img: Phaser.GameObjects.Image; ox: number; oy: number; pal: Phaser.GameObjects.Image; palDx: number; palKeys: [string, string]; passedAt: number }
@@ -61,6 +61,7 @@ export class GameScene extends Phaser.Scene {
   private frameMs = 16.7;
   private slowMs = 0; private runMs = 0;
   private fpsEl: HTMLElement | null = null;
+  private scoreLabel!: Graf;
   private scoreText!: Num;
   private comboNames!: Graf;
   private comboTotal!: Num;
@@ -134,16 +135,17 @@ export class GameScene extends Phaser.Scene {
     this.fx = this.bg.add(this.add.graphics().setDepth(30));   // pixel sparks: part of the world
     this.gfx = this.add.graphics().setDepth(50);                // balance meter: sharp UI
 
-    graf(this, 12, 5, 'score', { size: 9, fill: PAL.white, angle: -4 });
-    this.scoreText = num(this, 12, 34, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0, '0123456789');
-    for (let i = 0; i < CFG.lives; i++) this.lives.push(this.add.image(AW - 18 - i * 20, 20, 'wheel').setDepth(100));
-    this.comboNames = graf(this, AW / 2, AH - 44, '', { size: 11, fill: PAL.white, align: 'center', ephemeral: true }).setOrigin(0.5, 1);
-    this.comboTotal = num(this, AW / 2, AH - 24, { font: 'spray', size: 24, fill: PAL.white, block: PAL.ink, angle: -2, outlineWidth: 6 }, 0.5, '0123456789x');
+    // where each of these sits is set in placeHud(), so the layout can change with the window (T-33)
+    this.scoreLabel = graf(this, 0, 0, 'score', { size: 9, fill: PAL.white, angle: -4 });
+    this.scoreText = num(this, 0, 0, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0, '0123456789');
+    for (let i = 0; i < CFG.lives; i++) this.lives.push(this.add.image(0, 0, 'wheel').setDepth(100));
+    this.comboNames = graf(this, 0, 0, '', { size: 11, fill: PAL.white, align: 'center', ephemeral: true }).setOrigin(0.5, 1);
+    this.comboTotal = num(this, 0, 0, { font: 'spray', size: 24, fill: PAL.white, block: PAL.ink, angle: -2, outlineWidth: 6 }, 0.5, '0123456789x');
     this.frame = 0; this.slowMs = 0; this.runMs = 0;
     this.fpsEl = q.has('fps') ? document.getElementById('fps') : null;
 
     for (const t of TRICK_LIST) { warm(this, t.name.toUpperCase(), CALL[t.type]); warm(this, `FAKIE ${t.name.toUpperCase()}`, CALL[t.type]); }
-    this.fakieTag = graf(this, 14, 52, 'FAKIE', { font: 'piece', size: 14, fill: [PAL.cyan, PAL.green], block: PAL.ink, angle: -5 });
+    this.fakieTag = graf(this, 0, 0, 'FAKIE', { font: 'piece', size: 14, fill: [PAL.cyan, PAL.green], block: PAL.ink, angle: -5 });
     this.fakieTag.img.setVisible(false);
     for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
     this.markers = [];
@@ -152,18 +154,19 @@ export class GameScene extends Phaser.Scene {
     if (this.sim.level.course === 'slopes') {
       // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
       this.bg.ownWall = false;
-      for (let i = 0; i < 4; i++) this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, AW, WALL_H, 'wall').setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
+      for (let i = 0; i < 4; i++) this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, WALL_H, 'wall').setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
       terrainTextures(this);
       // at most a couple of slopes and raised stretches are ever on screen at once
       for (let i = 0; i < 3; i++) {
         this.wallSlopes.push(this.bg.add(this.add.image(0, 0, wallSlopeKey(0, true)).setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
         this.slopeImgs.push(this.bg.add(this.add.image(0, STREET_TOP - RISE_PX, 'slope-up').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
-        this.highTiles.push(this.bg.add(this.add.tileSprite(0, STREET_TOP - RISE_PX, AW, AH - STREET_TOP + RISE_PX, 'street-high').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
+        this.highTiles.push(this.bg.add(this.add.tileSprite(0, STREET_TOP - RISE_PX, MAX_W, ART_H - STREET_TOP + RISE_PX, 'street-high').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
       }
     }
 
     this.ctl = new InputController(this, () => this.sim.s.mode, save.tilt, save.lefty);
     if (wantTutorial) this.startTutorial(save.lefty);
+    this.placeHud();
     // pause: the ❙❙ button, P or ESC, and by itself when the page loses focus (never for the bot: tools must not stall)
     this.paused = false;
     const pause = () => this.pauseRun();
@@ -183,7 +186,11 @@ export class GameScene extends Phaser.Scene {
     // frame pacing stats: drives the ?fps readout and the auto quality step-down
     this.frameMs += (deltaMs - this.frameMs) * 0.05;
     if (!document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over') { this.runMs += deltaMs; if (deltaMs > 22) this.slowMs += deltaMs; }
-    if (this.fpsEl && this.frame % 20 === 0) this.fpsEl.textContent = `${(1000 / this.frameMs).toFixed(0)} fps · ${this.frameMs.toFixed(1)} ms · Z${Z} · boot ${uiPerf.bootMs.toFixed(0)} ms`;
+    if (this.frame % 20 === 0) {
+      if (this.fpsEl) this.fpsEl.textContent = `${(1000 / this.frameMs).toFixed(0)} fps · ${this.frameMs.toFixed(1)} ms · Z${Z} · ${AW}×${AH} ×${V.s.toFixed(2)} · boot ${uiPerf.bootMs.toFixed(0)} ms`;
+      // T-33: the window changed shape (phone turned, browser bar came or went): lay the picture out again, the run carries on
+      if (!this.finished && viewStale()) this.relayout();
+    }
     this.acc += Math.min(deltaMs, 100) / 1000;
     this.dtDraw = Math.min(deltaMs, 100) / 1000;
     while (this.acc >= CFG.dt) {
@@ -215,7 +222,7 @@ export class GameScene extends Phaser.Scene {
     const bad: string[] = [], s = this.sim.s, camW = s.x - PLAYER_X / K, live = new Set(this.sim.level.features);
     const onScreen = (o: { x: number; y: number; displayWidth: number; displayHeight: number; originX: number; originY: number }): boolean => {
       const l = o.x - o.displayWidth * o.originX, t = o.y - o.displayHeight * o.originY;
-      return l < AW && l + o.displayWidth > 0 && t < AH && t + o.displayHeight > 0;
+      return l < V.ww && l + o.displayWidth > 0 && t < V.wt + V.wh && t + o.displayHeight > V.wt;
     };
     for (const e of this.feats.values()) {
       if (!e.img.visible || !onScreen(e.img)) continue;
@@ -229,7 +236,7 @@ export class GameScene extends Phaser.Scene {
       if (Math.abs(o.x - want) > 120) bad.push(`stage marker for x=${m.wx} is drawn at x=${Math.round(o.x)} but belongs near x=${want}`);
     }
     const feet = GROUND + this.cy - s.y * K;
-    if (s.mode !== 'over' && (feet < -40 || feet > AH + 8)) bad.push(`the skater's feet are off screen (y=${Math.round(feet)})`);
+    if (s.mode !== 'over' && (feet < V.wt - 40 || feet > V.wt + V.wh + 8)) bad.push(`the skater's feet are off screen (y=${Math.round(feet)})`);
     if (this.cy < 0 || this.cy > CAM_MAX) bad.push(`camera height ${this.cy} is out of range`);
     return bad;
   }
@@ -243,7 +250,7 @@ export class GameScene extends Phaser.Scene {
     const lv = this.sim.level, scroll = Math.floor(camW * K), sy = STREET_TOP + this.cy;
     let si = 0, hi = 0, wi = 0, high = lv.elevBehind > 0, from = -1e9;
     const span = (t: Phaser.GameObjects.TileSprite | undefined, a: number, b: number, y: number, h: number): void => {
-      const x0 = Math.max(0, Math.floor((a - camW) * K)), x1 = Math.min(AW, Math.floor((b - camW) * K));
+      const x0 = Math.max(0, Math.floor((a - camW) * K)), x1 = Math.min(V.ww, Math.floor((b - camW) * K));
       if (x1 <= x0 || !t) return;
       t.setPosition(x0, y).setSize(x1 - x0, h);
       t.tilePositionX = scroll + x0;
@@ -251,13 +258,13 @@ export class GameScene extends Phaser.Scene {
     // the wall stands on the ground: level along a flat, and on a slope a piece of the same wall cut on the tilt (T-24a),
     // so its top and its foot climb with the pavement and the paint on it carries straight through
     const flat = (a: number, b: number, up: boolean): void => {
-      if (Math.floor((b - camW) * K) <= 0 || Math.floor((a - camW) * K) >= AW) return;
+      if (Math.floor((b - camW) * K) <= 0 || Math.floor((a - camW) * K) >= V.ww) return;
       span(this.wallTiles[wi++], a, b, sy - WALL_H - (up ? RISE_PX : 0), WALL_H);
-      if (up) span(this.highTiles[hi++], a, b, sy - RISE_PX, AH - STREET_TOP + RISE_PX);
+      if (up) span(this.highTiles[hi++], a, b, sy - RISE_PX, ART_H - STREET_TOP + RISE_PX);
     };
     for (const sl of lv.terrain) {
       const x = Math.floor((sl.x - camW) * K);
-      if (x > AW) break;
+      if (x > V.ww) break;
       const climb = sl.y1 > sl.y0;
       flat(from, sl.x, high);
       if (x + 256 > 0 && si < this.slopeImgs.length) {
@@ -294,7 +301,7 @@ export class GameScene extends Phaser.Scene {
   private drawStage(camW: number): void {
     const s = this.sim.s, st = this.sim.stage!;
     for (const m of this.markers) {
-      const x = Math.floor((m.wx - camW) * K), on = x > -120 && x < AW + 120;
+      const x = Math.floor((m.wx - camW) * K), on = x > -120 && x < V.ww + 120;
       m.img.setVisible(on); m.pal.setVisible(on);
       if (!on) continue;
       m.img.setPosition(x - m.ox, GROUND + this.cy - m.oy - 4);
@@ -303,7 +310,7 @@ export class GameScene extends Phaser.Scene {
       m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, GROUND + this.cy - 5 - (hyped && beat ? 3 : 0));
     }
     // how far along: a strip on the road with a pip per checkpoint and a marker for you
-    const g = this.gfx, x0 = AW / 2 - 110, w = 220, y = AH - 8, at = Math.min(1, Math.max(0, s.x / st.length));
+    const g = this.gfx, x0 = AW / 2 - 110, w = 220, y = V.gh - 8, at = Math.min(1, Math.max(0, s.x / st.length));
     g.fillStyle(PAL.ink, 0.8).fillRoundedRect(x0 - 3, y - 3, w + 6, 8, 4);
     g.fillStyle(PAL.steel, 0.5).fillRect(x0, y, w, 2);
     g.fillStyle(PAL.green, 1).fillRect(x0, y, w * at, 2);
@@ -324,9 +331,9 @@ export class GameScene extends Phaser.Scene {
     for (const id of LESSONS) { const [a, b] = lessonText(id, this.tutKind, lefty); warm(this, a, GameScene.TUT_TITLE); if (b) warm(this, b, GameScene.TUT_HOW); }
     for (let i = 1; i <= this.tut.count; i++) warm(this, `lesson ${i} of ${this.tut.count}`, GameScene.TUT_STEP);
     warm(this, 'NICE!', CALL.air); warm(this, 'TRY AGAIN', CALL.grind);
-    this.tutStep = graf(this, AW / 2, 54, '', GameScene.TUT_STEP).setOrigin(0.5, 0);
-    this.tutTitle = graf(this, AW / 2, 64, '', GameScene.TUT_TITLE).setOrigin(0.5, 0);
-    this.tutHow = graf(this, AW / 2, 100, '', GameScene.TUT_HOW).setOrigin(0.5, 0);
+    this.tutStep = graf(this, 0, 0, '', GameScene.TUT_STEP).setOrigin(0.5, 0);
+    this.tutTitle = graf(this, 0, 0, '', GameScene.TUT_TITLE).setOrigin(0.5, 0);
+    this.tutHow = graf(this, 0, 0, '', GameScene.TUT_HOW).setOrigin(0.5, 0);
     for (const l of this.lives) l.setVisible(false);      // nothing costs a life in here
   }
   private onTutorial(e: TutorialEvent): void {
@@ -334,6 +341,7 @@ export class GameScene extends Phaser.Scene {
     if (e.type === 'lesson') {
       const [title, how] = lessonText(e.id, this.tutKind, this.tutLefty);
       this.tutTitle.setText(title); this.tutHow.setText(how); this.tutStep.setText(`lesson ${tut.number} of ${tut.count}`);
+      this.fitWidth(this.tutTitle); this.fitWidth(this.tutHow);
       this.tutTitle.alpha = 1; this.tutHow.alpha = 1;
       this.ctl.hint(lessonHint(e.id));
       if (e.retry) this.popup('TRY AGAIN', 'grind');
@@ -390,10 +398,13 @@ export class GameScene extends Phaser.Scene {
 
   /** A trick call-out: slaps in like a sticker, then fades. */
   private popup(text: string, kind: keyof typeof CALL): void {
-    const t = graf(this, PLAYER_X + 40, 176 - (this.popN++ % 4) * 30, text.toUpperCase(), CALL[kind]).setOrigin(0, 0.5);
+    const t = graf(this, ux(PLAYER_X) + 40, V.gy - 128 - (this.popN++ % 4) * 30, text.toUpperCase(), CALL[kind]).setOrigin(0, 0.5);
     t.angle = Phaser.Math.Between(-9, 5);
-    t.setScale(1.7);
-    this.tweens.add({ targets: t, scale: 1, duration: 130, ease: 'Back.easeOut' });
+    // on a narrow screen a long name is pulled back from the right edge, and shrunk if it still does not fit
+    const room = AW - 6 - V.safeR, k = Math.min(1, (room - 6 - V.safeL) / t.textWidth);
+    if (t.x + t.textWidth * k > room) t.x = room - t.textWidth * k;
+    t.setScale(1.7 * k);
+    this.tweens.add({ targets: t, scale: k, duration: 130, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, y: t.y - 22, alpha: 0, delay: 520, duration: 380, onComplete: () => t.destroy() });
   }
   private burst(n: number, color: number, size: number): void {
@@ -453,7 +464,7 @@ export class GameScene extends Phaser.Scene {
     // level features: one sprite each, created as they scroll in and released behind us
     for (const f of this.sim.level.features) {
       const x = Math.floor((f.x - camW) * K);
-      if (x > AW + 20) break;                       // features are sorted by x
+      if (x > V.ww + 20) break;                     // features are sorted by x
       if (x + f.w * K < -40) continue;
       let e = this.feats.get(f.id);
       if (!e) {
@@ -497,7 +508,7 @@ export class GameScene extends Phaser.Scene {
 
     g.clear(); this.fx.clear();
     for (const p of this.sparks) { this.fx.fillStyle(p.color, 1); this.fx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size); }
-    if (s.mode === 'grind') this.drawBalance(g, feetY - 78, s.balance);
+    if (s.mode === 'grind') this.drawBalance(g, uy(feetY) - 60 * V.s - 18, s.balance);
     if (this.markers.length) this.drawStage(camW);
     if (this.slopeImgs.length) this.drawTerrain(camW);
 
@@ -510,12 +521,39 @@ export class GameScene extends Phaser.Scene {
       if (n !== this.lastCombo) {
         // names only change when a trick is added — never restamp text per frame
         this.comboNames.setText((n > 4 ? '… + ' : '') + s.combo.slice(-4).map(c => c.name).join(' + '));
+        this.fitWidth(this.comboNames);
         this.comboTotal.setScale(1.5);
         this.tweens.add({ targets: this.comboTotal, scale: 1 + Math.min(n, 8) * 0.03, duration: 160, ease: 'Back.easeOut' });
       }
       this.comboTotal.setTint(HYPE[Math.min(n, HYPE.length - 1)]);
     } else if (this.lastCombo) { this.comboNames.setText(''); this.comboTotal.setVisible(false); }
     this.lastCombo = n;
+  }
+
+  // ---- layout (T-33) ---------------------------------------------------------
+  /** Put the HUD where this screen wants it. Called at the start and whenever the layout changes. */
+  private placeHud(): void {
+    const l = V.safeL, r = AW - V.safeR, t = V.safeT;
+    this.scoreLabel.x = 12 + l; this.scoreLabel.y = 5 + t;
+    this.scoreText.setPosition(12 + l, 34 + t);
+    this.fakieTag.x = 14 + l; this.fakieTag.y = 52 + t;
+    this.lives.forEach((img, i) => img.setPosition(r - 18 - i * 20, 20 + t));
+    this.comboNames.x = AW / 2; this.comboNames.y = V.gh - 44; this.fitWidth(this.comboNames);
+    this.comboTotal.setPosition(AW / 2, V.gh - 24);
+    if (this.tut) {
+      this.tutStep.x = this.tutTitle.x = this.tutHow.x = AW / 2;
+      this.tutStep.y = 54 + t; this.tutTitle.y = 64 + t; this.tutHow.y = 100 + t;
+      this.fitWidth(this.tutTitle); this.fitWidth(this.tutHow);
+    }
+  }
+  /** Shrink a line of lettering that is wider than the screen (only ever happens on a narrow one). */
+  private fitWidth(g: Graf): void { g.setScale(Math.min(1, (AW - 16 - V.safeL - V.safeR) / g.textWidth)); }
+  /** The window changed shape mid-run: resize the picture and move the HUD and pads. Nothing about the run changes. */
+  private relayout(): void {
+    const wasTall = AH > AW;
+    setupCamera(this);
+    this.bg.fit(); this.placeHud(); this.ctl.relayout();
+    if ((AH > AW) !== wasTall && !this.bot) this.pauseRun();   // turned the phone: stop until they have a grip on it again
   }
 
   /** How many lower rails or ledges this one overlaps (0–2): that many decks stand in front of it. */
@@ -529,12 +567,12 @@ export class GameScene extends Phaser.Scene {
 
   /** Balance meter: a spray-painted bar with a safe zone and a paint-marker needle. */
   private drawBalance(g: Phaser.GameObjects.Graphics, y: number, b: number): void {
-    const w = 84, x = PLAYER_X - w / 2, danger = Math.abs(b) > 0.6;
+    const w = 84, px = ux(PLAYER_X), x = px - w / 2, danger = Math.abs(b) > 0.6;
     g.fillStyle(PAL.ink, 1).fillRoundedRect(x - 3, y - 3, w + 6, 13, 6.5);
     g.fillStyle(PAL.pink, 1).fillRoundedRect(x, y, w, 7, 3.5);
     g.fillStyle(PAL.yellow, 1).fillRect(x + w * 0.2, y, w * 0.6, 7);
     g.fillStyle(PAL.green, 1).fillRect(x + w * 0.35, y, w * 0.3, 7);
-    const nx = PLAYER_X + b * (w / 2 - 2);
+    const nx = px + b * (w / 2 - 2);
     g.fillStyle(PAL.ink, 1).fillTriangle(nx - 7, y - 9, nx + 7, y - 9, nx, y + 6);
     g.fillStyle(danger ? PAL.pink : PAL.white, 1).fillTriangle(nx - 4.5, y - 7.5, nx + 4.5, y - 7.5, nx, y + 3);
   }

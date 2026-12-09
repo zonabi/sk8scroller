@@ -5,7 +5,7 @@ import { Pix } from './art/pixel';
 import { setupCamera } from './backdrop';
 import { firstDraw } from './loading';
 import { graf, uiPerf } from './ui';
-import { AH, AW, PAL } from './view';
+import { AH, AW, PAL, V } from './view';
 
 const KEY = 'intro-frame';
 /** The cutscene is painted in software (src/cine), so it runs at a film-like 30 pictures a second, not 60. */
@@ -47,14 +47,16 @@ export class IntroScene extends Phaser.Scene {
     this.tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.img = this.tex.getContext().createImageData(SW, SH);
     this.px = new Uint32Array(this.img.data.buffer);
-    this.add.image(0, 0, KEY).setOrigin(0).setDisplaySize(AW, AH);
+    // the film is 16:9: as large as fits, centred (T-33: the screen may be wider, or taller, than that)
+    const k = Math.min(AW / SW, AH / SH);
+    this.add.image(AW / 2, AH / 2, KEY).setDisplaySize(SW * k, SH * k);
     this.paint(0);
 
     // skip: small and out of the way, but a thumb-sized target
-    const skip = graf(this, AW - 10, AH - 7, 'skip >>', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(1, 1);
+    const skip = graf(this, AW - 10 - V.safeR, AH - 7 - V.safeB, 'skip >>', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(1, 1);
     skip.alpha = 0.75;
     const leave = (): void => this.leave();
-    this.add.zone(AW - 120, AH - 48, 120, 48).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerdown', leave);
+    this.add.zone(AW - 120 - V.safeR, AH - 48 - V.safeB, 120 + V.safeR, 48 + V.safeB).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerdown', leave);
     for (const k of ['ESC', 'ENTER', 'SPACE']) this.input.keyboard?.on(`keydown-${k}`, leave);
     // the title card says TAP TO ROLL: from there on, a tap anywhere goes to the menu
     const last = TOTAL - intro.shots[intro.shots.length - 1].dur;

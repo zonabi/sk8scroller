@@ -77,6 +77,10 @@ const DEF = {
   padSizeTablet: 44,        // button diameter on a tablet, art px (was padSize's 52)
   padInsetTablet: 8,        // gap from the side of the screen on a tablet, art px (was padInset's 26)
   padInset: 26,             // gap from the side of the screen to the pad, art px. Was 14 before P-13a
+  // T-33 the picture fits the screen (read by game/view.ts; the sim never looks at these)
+  viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
+  viewZoom: 1,              // phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
+  playerAt: 0.234,          // phones only: where the skater sits, as a fraction of the screen's width from the left. 0.234 = as before (150 of 640)
   // P-14 one thumb across two trick buttons presses both
   padChordDeg: 15,          // a touch within this many degrees of the line between two trick buttons presses both; also lets a rolling thumb press the next button. 0 = off
   // P-15 jamming trick buttons on a rail costs balance
@@ -130,6 +134,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
+  viewFill: 0, viewZoom: 1, playerAt: 0.234,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -143,6 +148,9 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'viewFill', group: 'T-33 Picture fits the screen', label: 'Fill a wide screen', kind: 'toggle', hint: 'On = no black bars at the sides on a phone held sideways (the picture shows more street). Off = always 16:9' },
+  { key: 'viewZoom', group: 'T-33 Picture fits the screen', label: 'Zoom on a phone', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'How much bigger the skater and the street are drawn. Snaps to whole pixels, so on most phones the steps are 1, 1.33 and 1.67. Bigger = you see less of what is coming' },
+  { key: 'playerAt', group: 'T-33 Picture fits the screen', label: 'Where the skater sits on a phone', kind: 'slider', min: 0.15, max: 0.45, step: 0.005, hint: 'Fraction of the screen from the left edge. Further right = clear of the left pad, but less warning of what is coming' },
   { key: 'apartments', group: 'T-29 Apartment blocks', label: 'Apartment blocks with fire escapes', kind: 'toggle', hint: 'On STREET and STACKS. Off = the courses as they were before' },
   { key: 'camFollow', group: 'T-25 Camera', label: 'Camera follows you up', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'How much of your height the camera climbs once you are well above the ground. 0 = the camera never follows a jump or a high rail' },
   { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground, scaled to each skater so it is always a quarter above their own full jump. A kicker jump goes about half as high again' },

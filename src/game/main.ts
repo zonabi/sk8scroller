@@ -14,7 +14,7 @@ import { initFlag, loadPlayback } from './recording';
 import { loadSave } from './storage';
 import { loadTuning } from './tuning';
 import { uiPerf } from './ui';
-import { AH, AW, FONT, PAL, Z } from './view';
+import { AH, AW, FONT, PAL, Z, layout } from './view';
 
 bootMark('code');   // page load → scripts downloaded, parsed and running
 // Fonts must be ready before any text or wall graffiti is rasterised.
@@ -30,6 +30,7 @@ sfx.init(loadSave().mute);
 (window as unknown as { __sk8audio: unknown }).__sk8audio = sfx;
 loading.fontsReady();
 loading.stage('shaking the cans', 0.15);
+layout();   // T-33: the picture's shape for this screen (tuning is loaded, so its knobs count)
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,

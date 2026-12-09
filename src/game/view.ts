@@ -5,8 +5,20 @@
  *    instead of being pixelated along with the sprites.
  * Scenes work in ART units; the camera zooms by Z.
  */
-export const AW = 640;
-export const AH = 360;
+import { CFG } from '../core/config';
+
+/** The grid the pixel art is authored on, and the frame the world is positioned in (street at the bottom, row 360). Never changes. */
+export const ART_W = 640;
+export const ART_H = 360;
+/**
+ * The size of the screen in art units: what scenes lay their UI out in. 640×360 on a 16:9 screen; wider on a wider
+ * one (T-33). These are live values — `layout()` sets them from the window — so read them at use, never
+ * copy them into a constant.
+ */
+export let AW = ART_W;
+export let AH = ART_H;
+/** The widest the picture goes, art units (a 2.37:1 screen). Past that the sides are letterboxed again. */
+export const MAX_W = 852;
 export const Z_KEY = 'sk8scroller.zcap';
 /** Integer zoom picked once at boot from the device's real pixel size. */
 export const Z = (() => {
@@ -16,7 +28,7 @@ export const Z = (() => {
   const cap = Number(localStorage.getItem(Z_KEY)) || 4;
   const dpr = window.devicePixelRatio || 1;
   const long = Math.max(window.innerWidth, window.innerHeight) * dpr, short = Math.min(window.innerWidth, window.innerHeight) * dpr;
-  return Math.max(2, Math.min(4, cap, Math.floor(Math.min(long / AW, short / AH) + 0.15)));
+  return Math.max(2, Math.min(4, cap, Math.floor(Math.min(long / ART_W, short / ART_H) + 0.15)));
 })();
 /** World units (core) → art pixels. Must match K in art/world.ts. */
 export const K = 4 / 3;
@@ -24,8 +36,79 @@ export const K = 4 / 3;
 export const GROUND = 304;
 /** Art y where the pavement tile starts. */
 export const STREET_TOP = 297;
-/** Art x where the skater sits. */
-export const PLAYER_X = 150;
+/** Art x where the skater sits (live, like AW: set by `layout()`). */
+export let PLAYER_X = 150;
+
+const Q = new URLSearchParams(location.search);
+/**
+ * P-13b: a tablet is held by its lower corners, a phone by its sides, so tablets get their own pad position and size.
+ * Tablet = the short side of the screen is 600 CSS px or more (phones are about 430 at most, the smallest iPad 744). `?tablet` forces it.
+ */
+export const IS_TABLET = Math.min(screen.width, screen.height) >= 600 || Q.has('tablet');
+/** A phone: a touch screen that is not a tablet. `?phone` forces it, for looking at the phone layout on a desktop. */
+export const IS_PHONE = Q.has('phone') || (navigator.maxTouchPoints > 0 && !IS_TABLET);
+
+/**
+ * T-33: how the picture is laid out on this screen right now.
+ *
+ * The UI is AW×AH art units. The world (everything that goes through `World.add`) is drawn into its own small texture
+ * and shown `s` times bigger: `ww`×`wh` art px of it, starting at art row `wt`. World code keeps working in the fixed
+ * art frame (GROUND = 304, PLAYER_X…); only the window onto it moves. `ux` / `uy` turn a world position into a UI one.
+ */
+export const V = {
+  /** World zoom: UI units per art px. Always a whole number of canvas pixels (s × Z), so pixels stay square and even. */
+  s: 1,
+  /** The part of the world on screen: ww × wh art px, from art row wt. */
+  ww: ART_W, wh: ART_H, wt: 0,
+  /** Height of the game picture, UI units (all of AH, except in portrait where the controls sit below it). */
+  gh: ART_H,
+  /** Where the skating line (GROUND) falls on screen, UI y. */
+  gy: 304,
+  /** Screen edges to keep lettering and buttons clear of (notch, rounded corners, home bar), UI units. */
+  safeL: 0, safeR: 0, safeT: 0, safeB: 0,
+  key: '',
+};
+export type View = typeof V;
+/** World art x / y → UI x / y. */
+export const ux = (x: number): number => x * V.s;
+export const uy = (y: number): number => (y - V.wt) * V.s;
+
+const even = (n: number): number => Math.round(n / 2) * 2;
+const clampN = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+/** The nearest zoom that puts a whole number of canvas pixels on each art pixel, never below 1. */
+const snap = (t: number): number => Math.max(Z, Math.round(t * Z)) / Z;
+let probe: HTMLElement | null = null;
+const M = { ...V, aw: ART_W, ah: ART_H, px: 150 };
+/** Work the layout out for the window as it is now, without applying it. */
+function measure(): typeof M {
+  const el = document.getElementById('game'), w = el?.clientWidth || window.innerWidth, h = el?.clientHeight || window.innerHeight || 1;
+  M.ah = ART_H; M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, MAX_W) : ART_W;
+  M.gh = M.ah; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1; M.gy = GROUND;
+  M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
+  M.ww = Math.ceil(M.aw / M.s); M.wh = Math.ceil(M.gh / M.s); M.wt = GROUND - Math.round(M.gy / M.s);
+  // the notch and rounded corners: CSS knows them (env(safe-area-inset-*)); turn them into art units, less any letterbox bar that already covers them
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe), css = Math.min(w / M.aw, h / M.ah), barX = (w - M.aw * css) / 2, barY = (h - M.ah * css) / 2;
+  const inset = (v: string, bar: number): number => Math.max(0, Math.round(((parseFloat(v) || 0) - bar) / css));
+  M.safeL = inset(cs.paddingLeft, barX); M.safeR = inset(cs.paddingRight, barX); M.safeT = inset(cs.paddingTop, barY); M.safeB = inset(cs.paddingBottom, barY);
+  M.key = `${M.aw}x${M.ah}/${M.gh}@${M.s}:${M.px}:${M.safeL},${M.safeR},${M.safeT},${M.safeB}`;
+  return M;
+}
+/** Has the window (or a layout knob) changed since `layout()` last ran? Cheap enough to ask a few times a second. */
+export const viewStale = (): boolean => measure().key !== V.key;
+/** Lay the picture out for the window as it is now. Returns true if anything changed. */
+export function layout(): boolean {
+  const m = measure();
+  if (m.key === V.key) return false;
+  AW = m.aw; AH = m.ah; PLAYER_X = m.px;
+  V.s = m.s; V.ww = m.ww; V.wh = m.wh; V.wt = m.wt; V.gh = m.gh; V.gy = m.gy;
+  V.safeL = m.safeL; V.safeR = m.safeR; V.safeT = m.safeT; V.safeB = m.safeB; V.key = m.key;
+  return true;
+}
 
 /** Spray-can palette for UI and accents. */
 export const PAL = {

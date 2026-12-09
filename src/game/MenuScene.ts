@@ -13,7 +13,7 @@ import { loadSave, writeSave, type Save } from './storage';
 import { SPRITE, skaterTex } from './textures';
 import { openTuningPanel, tuningCount } from './tuning';
 import { drips, graf, uiPerf, warm } from './ui';
-import { AH, AW, PAL } from './view';
+import { AH, AW, PAL, V, viewStale } from './view';
 
 export class MenuScene extends Phaser.Scene {
   private save!: Save;
@@ -39,9 +39,9 @@ export class MenuScene extends Phaser.Scene {
 
     const lvl = levelForXp(this.save.xp);
     const next = lvl < MAX_LEVEL ? `${this.save.xp}/${xpForLevel(lvl + 1)} xp` : 'max';
-    graf(this, 10, 6, `LVL ${lvl}`, { font: 'spray', size: 15, fill: [PAL.green, PAL.cyan] });
-    graf(this, 12, 28, next, { size: 9 });
-    graf(this, AW - 10, 6, `BEST ${this.save.best}`, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange] }).setOrigin(1, 0);
+    graf(this, 10 + V.safeL, 6 + V.safeT, `LVL ${lvl}`, { font: 'spray', size: 15, fill: [PAL.green, PAL.cyan] });
+    graf(this, 12 + V.safeL, 28 + V.safeT, next, { size: 9 });
+    graf(this, AW - 10 - V.safeR, 6 + V.safeT, `BEST ${this.save.best}`, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange] }).setOrigin(1, 0);
 
     // skaters as name-tag stickers
     const cards: Phaser.GameObjects.Container[] = [];
@@ -55,7 +55,7 @@ export class MenuScene extends Phaser.Scene {
       });
     };
     SKATERS.forEach((sk, i) => {
-      const c = this.add.container(98 + i * 148, 170), w = 122, h = 132;
+      const c = this.add.container(AW / 2 - 222 + i * 148, 170), w = 122, h = 132;
       const g = this.add.graphics();
       g.fillStyle(PAL.ink, 0.5).fillRoundedRect(-w / 2 + 3, -h / 2 + 4, w, h, 7);
       g.fillStyle(PAL.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
@@ -131,14 +131,14 @@ export class MenuScene extends Phaser.Scene {
       sfx.play('tap'); this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
       open(() => { this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; });
     };
-    graf(this, AW - 10, 30, 'settings', { size: 11, fill: PAL.cyan }).setOrigin(1, 0)
+    graf(this, AW - 10 - V.safeR, 30 + V.safeT, 'settings', { size: 11, fill: PAL.cyan }).setOrigin(1, 0)
       .button(() => sheet(done => openSettings(reset => { done(); this.save = loadSave(); if (reset) this.scene.restart(); })));
-    const tune = graf(this, AW - 10, 48, '', { size: 9, fill: PAL.green }).setOrigin(1, 0);
+    const tune = graf(this, AW - 10 - V.safeR, 48 + V.safeT, '', { size: 9, fill: PAL.green }).setOrigin(1, 0);
     const showTune = () => tune.setText(tuningCount() ? `tuning: ${tuningCount()} changed` : 'tuning');
     showTune();
     tune.button(() => sheet(done => openTuningPanel(() => { done(); showTune(); })));
     // watch the opening again
-    graf(this, AW - 10, 64, 'intro', { size: 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
+    graf(this, AW - 10 - V.safeR, 64 + V.safeT, 'intro', { size: 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
   }
 
   update(t: number): void {
@@ -146,5 +146,7 @@ export class MenuScene extends Phaser.Scene {
     this.bg.scroll(t * 0.03);
     this.bg.flush();
     if (++this.frames === 2) firstDraw(uiPerf);
+    // T-33: the window changed shape, or a layout knob was moved in the tuning panel: build the menu again for it (not under an open sheet)
+    if (this.frames % 30 === 0 && viewStale() && !document.querySelector('.panel, #tune')) this.scene.restart();
   }
 }

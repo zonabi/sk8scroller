@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
 import { FAR_BELOW, MID_BELOW, NEAR_H, NEAR_ROOFS, NEAR_W, WALL_H, makeTextures } from './textures';
-import { AH, AW, STREET_TOP, Z } from './view';
+import { AH, ART_H, ART_W, AW, MAX_W, STREET_TOP, V, Z, layout } from './view';
 
-/** Zooms the camera so scenes can work in 640×360 art units. Call first in every scene's create(). */
+/**
+ * Lays the picture out for the window as it is now (T-33) and zooms the camera so scenes can work in art units
+ * (AW×AH: 640×360 on a 16:9 screen). Call first in every scene's create(), and again if the window changes shape.
+ */
 export function setupCamera(scene: Phaser.Scene): void {
-  scene.cameras.main.setZoom(Z).centerOn(AW / 2, AH / 2);
+  layout();
+  const sc = scene.scale, w = AW * Z, h = AH * Z;
+  if (sc.width !== w || sc.height !== h) sc.setGameSize(w, h);
+  scene.cameras.main.setViewport(0, 0, w, h).setZoom(Z).centerOn(AW / 2, AH / 2);
 }
 
 /** T-25: how much of the camera's climb each skyline layer follows (the street follows all of it, the sky none). */
@@ -29,7 +35,8 @@ type Drawable = Phaser.GameObjects.GameObject & { depth: number };
  * display list and only appears via this layer.
  */
 export class World {
-  private rt: Phaser.GameObjects.RenderTexture;
+  private rt!: Phaser.GameObjects.RenderTexture;
+  private sky: Phaser.GameObjects.Image;
   private items: Drawable[] = [];
   private dirty = false;
   private shown: Drawable[] = [];
@@ -41,14 +48,25 @@ export class World {
 
   constructor(private scene: Phaser.Scene) {
     makeTextures(scene);
-    this.rt = scene.add.renderTexture(0, 0, AW, AH).setOrigin(0).setDepth(0);
+    this.sky = this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
+    this.fit();
+    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
+    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, MAX_W, 190 + MID_BELOW, 'city-mid').setOrigin(0).setDepth(-3));
+    this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, MAX_W, NEAR_H, 'city-near').setOrigin(0).setDepth(-2.5));
+    this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, MAX_W, WALL_H, 'wall').setOrigin(0).setDepth(-2));
+    this.street = this.add(scene.add.tileSprite(0, STREET_TOP, MAX_W, ART_H - STREET_TOP, 'street').setOrigin(0).setDepth(-1));
+  }
+  /**
+   * T-33: size the world's texture to the part of the world on screen (V.ww × V.wh art px from row V.wt) and show it
+   * V.s times bigger. Called at the start and whenever the layout changes; what is in the world is untouched.
+   */
+  fit(): void {
+    this.rt?.destroy();
+    this.rt = this.scene.add.renderTexture(0, 0, V.ww, V.wh).setOrigin(0).setDepth(0).setScale(V.s);
     this.rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
-    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, AW, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
-    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, AW, 190 + MID_BELOW, 'city-mid').setOrigin(0).setDepth(-3));
-    this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, AW, NEAR_H, 'city-near').setOrigin(0).setDepth(-2.5));
-    this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, AW, WALL_H, 'wall').setOrigin(0).setDepth(-2));
-    this.street = this.add(scene.add.tileSprite(0, STREET_TOP, AW, AH - STREET_TOP, 'street').setOrigin(0).setDepth(-1));
+    this.rt.camera.setScroll(0, V.wt);
+    // the sky is one still picture, 640 wide: on a wider view it is scaled up to reach across
+    this.sky.setScale(Math.max(1, V.ww / ART_W)).setY(Math.min(0, V.wt));
   }
   /** Move an object from the scene into the world layer. Draw order follows its depth. */
   add<T extends Drawable>(o: T): T {
