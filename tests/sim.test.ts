@@ -772,7 +772,7 @@ describe('T-29 apartment blocks', () => {
       // T-29h: the only way from one floor to the next is the stair, a rail that climbs exactly one storey and joins both balconies
       const stairs = fe.filter(f => f.h2 !== undefined);
       expect(stairs.length).toBeGreaterThan(0);
-      for (const st of stairs) { expect([st.h, st.h2]).toEqual([FLOOR2_H, FLOOR3_H]); expect(st.join).toBe(true); expect(st.block?.floors).toBe(3); }
+      for (const st of stairs) { expect([st.h, st.h2]).toEqual([FLOOR2_H, FLOOR3_H]); expect(!!st.join || !!st.block?.stack).toBe(true); expect(st.block?.floors).toBe(3); }
     }
   });
   it('switched off, there are none, and the other courses never have any', () => {
@@ -962,5 +962,40 @@ describe('a zig-zag fire escape is one line (T-29h)', () => {
     const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 }); sim.level.features.length = 0; (sim.level as unknown as { genX: number }).genX = 1e9;
     const a = sim.level.add('rail', 300, 100, 40); sim.level.add('rail', 400, 100, 40);
     expect(sim.level.joined(a)).toBe(null);
+  });
+});
+
+describe('a stacked fire escape (T-29i)', () => {
+  const find = (seed: number) => {
+    const sim = new Sim({ seed, skater: SKATERS[3], playerLevel: 1, course: 'street' }); sim.level.ensure(40000); (sim.s as unknown as { invuln: number }).invuln = 1e9;
+    const stair = sim.level.features.find(f => f.block?.stack && f.h2 !== undefined);
+    return stair ? { sim, stair, low: stair.block!.stack![0], high: stair.block!.stack![2] } : null;
+  };
+  const got = [1, 2, 3, 4, 5, 6, 7, 8].map(find).find(Boolean)!;
+  const start = (hopAt: number) => {
+    const { sim, stair, low, high } = find(sim0.seed)!;
+    sim.s.x = low.x + 10; sim.s.y = FLOOR2_H + 6; sim.s.vy = -40; sim.s.mode = 'air';
+    let rodeStair = false;
+    for (let i = 0; i < 900 && sim.s.x < low.x + low.w - 20; i++) {
+      sim.s.balance = 0; sim.s.balanceVel = 0;
+      const mode = sim.s.mode as string, hop = hopAt > 0 && mode === 'grind' && sim.s.grind === low && sim.s.x >= hopAt;
+      sim.step({ ...NO_INPUT, jumpPressed: hop, jumpHeld: hop || mode === 'air' });
+      if (sim.s.grind === stair && (sim.s.mode as string) === 'grind') rodeStair = true;
+    }
+    return { sim, low, high, stair, rodeStair };
+  };
+  const sim0 = { seed: [1, 2, 3, 4, 5, 6, 7, 8].find(s => find(s))! };
+  it('is laid out: two balconies on the same stretch of wall a storey apart, and the stair between them', () => {
+    expect(got.low.x).toBe(got.high.x); expect(got.low.w).toBe(got.high.w);
+    expect([got.low.h, got.high.h, got.stair.h, got.stair.h2]).toEqual([FLOOR2_H, FLOOR3_H, FLOOR2_H, FLOOR3_H]);
+    expect(got.stair.join).toBeFalsy(); expect(got.high.join).toBe(true);
+  });
+  it('staying on the lower balcony rides straight under the stair', () => {
+    const r = start(0);
+    expect(r.rodeStair).toBe(false); expect(r.sim.s.grind).toBe(r.low); expect(r.sim.s.y).toBe(FLOOR2_H);
+  });
+  it('a hop where the stair leaves the balcony lands on its handrail, which carries TANK up onto the third floor', () => {
+    const r = start(got.stair.x - 30);
+    expect(r.rodeStair).toBe(true); expect(r.sim.s.mode).toBe('grind'); expect(r.sim.s.grind).toBe(r.high); expect(r.sim.s.y).toBe(FLOOR3_H);
   });
 });

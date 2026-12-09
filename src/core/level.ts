@@ -19,8 +19,10 @@ export interface Feature {
   /**
    * T-29h, looks only: the building this fire escape hangs on, when several rails share one (a zig-zag fire escape).
    * `x` and `w` are the whole building, `floors` its storeys, `id` picks its brick and its windows.
+   * `stack` (T-29i): the rails are one above another on the same stretch of wall, not side by side — the list is all of them,
+   * and the first one's sprite is the whole building.
    */
-  block?: { x: number; w: number; floors: number; id: number };
+  block?: { x: number; w: number; floors: number; id: number; stack?: Feature[] };
 }
 /** T-24: a stretch where the ground itself climbs or drops, from height y0 to y1. Between slopes the ground is flat at the last y1. */
 export interface Slope { x: number; w: number; y0: number; y1: number }
@@ -149,10 +151,26 @@ const zigzag = (lv: Level, x: number): number => {
   low.block = stair.block = high.block = { x: x - BLOCK_EDGE, w: 516 + 2 * BLOCK_EDGE, floors: 3, id: low.id };
   return 516;
 };
-const apartment = (lv: Level, x: number, tall: boolean): number => {
+/**
+ * T-29i: the other three-storey block — a fire escape as they are really built: a balcony on each floor, one right above
+ * the other, and the stair between them running diagonally across the wall. All three are rails. The stair's handrail
+ * leaves the lower balcony's rail at the same height and climbs to the upper one, but it does not carry you up by itself:
+ * stay on the balcony and you ride under it; hop, and you land on the handrail and grind up to the third floor
+ * (the handrail does carry on into the top balcony). Jump off the handrail on the way and the top balcony is in reach too.
+ * Returns its length.
+ */
+const tower = (lv: Level, x: number): number => {
+  const W = 400, low = lv.add('rail', x, W, FLOOR2_H, undefined, 'fireescape');
+  const high = lv.add('rail', x, W, FLOOR3_H, undefined, 'fireescape');
+  const stair = lv.add('rail', x + 90, 136, FLOOR2_H, FLOOR3_H, 'fireescape');
+  high.join = true;
+  low.block = stair.block = high.block = { x: x - BLOCK_EDGE, w: W + 2 * BLOCK_EDGE, floors: 3, id: low.id, stack: [low, stair, high] };
+  return W;
+};
+const apartment = (lv: Level, x: number, tall: boolean | 'tower'): number => {
   lv.add('ledge', x, 150, 16);
   lv.add('rail', x + 100, 240, AWNING_H, undefined, 'awning');
-  if (tall) return 340 + ALLEY + zigzag(lv, x + 340 + ALLEY) + 70;
+  if (tall) return 340 + ALLEY + (tall === 'tower' ? tower : zigzag)(lv, x + 340 + ALLEY) + 70;
   lv.add('rail', x + 340 + ALLEY, 250, FLOOR2_H, undefined, 'fireescape');
   return 590 + ALLEY + 70;
 };
@@ -164,7 +182,8 @@ const walkUp = (lv: Level, x: number): number => {
 };
 const T29: typeof PATTERNS = [
   { name: 'apartment', weight: 2.5, minD: 0.1, make: (lv, x) => apartment(lv, x, false) },
-  { name: 'apartment-tall', weight: 2, minD: 0.2, make: (lv, x) => apartment(lv, x, true) },
+  { name: 'apartment-tall', weight: 1.2, minD: 0.2, make: (lv, x) => apartment(lv, x, true) },
+  { name: 'apartment-tower', weight: 1.2, minD: 0.2, make: (lv, x) => apartment(lv, x, 'tower') },
   { name: 'walk-up', weight: 1.5, minD: 0.2, make: (lv, x) => walkUp(lv, x) },
 ];
 
@@ -314,7 +333,7 @@ export class Level {
   /** T-29h: the rail that carries straight on from `f` (see `Feature.join`), if there is one. */
   joined(f: Feature): Feature | null {
     const end = f.x + f.w, y = railY(f, end);
-    for (const g of this.features) if (g.join && g.kind === 'rail' && Math.abs(g.x - end) < 0.5 && Math.abs(railY(g, g.x) - y) < 0.5) return g;
+    for (const g of this.features) if (g !== f && g.join && g.kind === 'rail' && g.x - 0.5 <= end && end < g.x + g.w && Math.abs(railY(g, end) - y) < 0.5) return g;
     return null;
   }
   skin(...from: (RailSkin | undefined)[]): RailSkin | undefined { return from[this.nextId % from.length]; }

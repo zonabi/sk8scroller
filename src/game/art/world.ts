@@ -291,7 +291,14 @@ const BLOCK_M = 14;
  */
 function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
   const GF = GROUND_FLOOR, A = (x: number) => Math.round(x * K);
-  const hp = A(f.h), hp2 = A(f.h2 ?? f.h), solo = !f.block;
+  const hp = A(f.h), hp2 = A(f.h2 ?? f.h), solo = !f.block, stack = f.block?.stack;
+  if (stack && stack[0] !== f) {
+    // T-29i: one of the upper rails of a stacked fire escape. The building and all its ironwork are the first rail's sprite;
+    // this one is only the bright bar, laid over it, so that what you can grind is what shines
+    const top = Math.max(hp, hp2), p = new Pix(w, top - Math.min(hp, hp2) + 4);
+    for (let x = 0; x < w; x++) { const b = top - Math.round(hp + (hp2 - hp) * (x / w)); for (let i = 0; i < 4; i++) p.set(x, b + i, STEEL[i]); }
+    return { pix: p, ox: 0, oy: top + 2 };
+  }
   const floors = f.block?.floors ?? Math.max(2, Math.round((Math.max(hp, hp2) - RAIL_UP + CURB) / GF) + 1);
   // the whole building, and the slice of it this sprite is, in art px along the street
   const bx = f.block ? A(f.block.x) : A(f.x) - BLOCK_M, W = f.block ? A(f.block.x + f.block.w) - bx : w + 2 * BLOCK_M;
@@ -339,37 +346,51 @@ function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number }
       q.rect(x - 3, top + WH + 1, 28, 2, trim[1]);
     }
   });
-  // the ironwork, over the brick, in sprite px: x0..x1 is the rail, `bar(x)` the row of its top at x
-  const x0 = A(f.x) - bx - off, x1 = end - off, barAt = (x: number) => BH + CURB - Math.round(hp + (hp2 - hp) * Math.min(1, Math.max(0, (x - x0) / w))) - 1;
-  if (f.h2 === undefined) {
-    const bar = barAt(x0), deck = bar + RAIL_UP;
+  // the ironwork, over the brick, in sprite px. `rowOf(h)` is the row of a rail's top at a height in art px above the street
+  const X = (wx: number) => A(wx) - bx - off, rowOf = (h: number) => BH + CURB - Math.round(h) - 1;
+  const balcony = (q: Pix, a: number, b: number, bar: number, ladder: boolean) => {
+    const deck = bar + RAIL_UP;
+    q.rect(a - 2, deck, b - a + 4, 3, iron[1]); q.rect(a - 2, deck, b - a + 4, 1, iron[2]);
+    for (let x = a; x < b; x += 3) q.set(x, deck + 3, iron[0]);                                       // slats, seen from below
+    for (let x = a + 4; x < b - 2; x += 58) { q.line(x, deck + 3, x + 9, deck + 12, iron[0]); q.line(x + 1, deck + 3, x + 10, deck + 12, iron[1]); }   // brackets back to the wall
+    for (let x = a; x <= b - 1; x += 7) q.rect(Math.min(x, b - 1), bar + 3, 1, deck - bar - 3, iron[1]);
+    q.rect(a, bar + 9, b - a, 1, iron[1]);                                                            // mid rail
+    for (const x of [a, b - 3]) q.rect(x, bar + 2, 3, deck - bar - 1, iron[2]);                       // end posts
+    if (ladder) {   // a ladder, pulled up clear of the street
+      const lx = b - 22, foot = Math.min(BH - 30, deck + 60);
+      q.rect(lx, deck + 2, 1, foot - deck - 2, iron[2]); q.rect(lx + 8, deck + 2, 1, foot - deck - 2, iron[2]);
+      for (let y = deck + 6; y < foot; y += 5) q.rect(lx + 1, y, 7, 1, iron[1]);
+    }
+  };
+  /** A stair from one floor's balcony to the next: a stringer with its treads, balusters up to the handrail. `until`: stop at this row (a stair hauled up short of the street). */
+  const stairway = (q: Pix, a: number, b: number, barAt: (x: number) => number, until = BH) => {
+    for (let x = a; x < b; x++) {
+      const t = barAt(x), d = t + RAIL_UP; if (d + 3 > until) continue;
+      q.rect(x, d, 1, 3, iron[1]); q.set(x, d, iron[2]);                                              // stringer
+      if ((x - a) % 9 === 0) { q.rect(x, d + 3, 7, 1, iron[0]); q.rect(x, d + 1, 6, 2, iron[2]); }    // treads
+      if ((x - a) % 7 === 0) q.rect(x, t + 3, 1, d - t - 3, iron[1]);                                 // balusters
+      q.set(x, t + 9, iron[1]); q.rect(x, t, 1, 2, iron[2]);                                          // mid rail, handrail
+    }
+  };
+  const bright = (a: number, b: number, barAt: (x: number) => number) => p.part(q => { for (let x = a; x < b; x++) { const t = barAt(x); for (let i = 0; i < 4; i++) q.set(x, t + i, STEEL[i]); } });
+  const slope = (g: Feature) => { const a = X(g.x), b = X(g.x + g.w), h0 = A(g.h), h1 = A(g.h2 ?? g.h); return { a, b, at: (x: number) => rowOf(h0 + (h1 - h0) * Math.min(1, Math.max(0, (x - a) / (b - a)))) }; };
+  const x0 = X(f.x), me = slope(f);
+  if (stack) {
+    // T-29i: every floor's balcony, one above the other, and the stairs between them. Back to front: the upper balcony, the stair
+    // up to it, the lower balcony — and under that a second stair, the one down to the street, hauled up out of reach
     p.part(q => {
-      q.rect(x0 - 2, deck, w + 4, 3, iron[1]); q.rect(x0 - 2, deck, w + 4, 1, iron[2]);
-      for (let x = x0; x < x1; x += 3) q.set(x, deck + 3, iron[0]);                                    // slats, seen from below
-      for (let x = x0 + 4; x < x1 - 2; x += 58) { q.line(x, deck + 3, x + 9, deck + 12, iron[0]); q.line(x + 1, deck + 3, x + 10, deck + 12, iron[1]); }   // brackets back to the wall
-      for (let x = x0; x <= x1 - 1; x += 7) q.rect(Math.min(x, x1 - 1), bar + 3, 1, deck - bar - 3, iron[1]);
-      q.rect(x0, bar + 9, w, 1, iron[1]);                                                                // mid rail
-      for (const x of [x0, x1 - 3]) q.rect(x, bar + 2, 3, deck - bar - 1, iron[2]);                      // end posts
-      if (solo) {   // a block on its own: a ladder, pulled up clear of the street
-        const lx = x1 - 22, foot = Math.min(BH - 30, deck + 60);
-        q.rect(lx, deck + 2, 1, foot - deck - 2, iron[2]); q.rect(lx + 8, deck + 2, 1, foot - deck - 2, iron[2]);
-        for (let y = deck + 6; y < foot; y += 5) q.rect(lx + 1, y, 7, 1, iron[1]);
-      }
+      const flats = stack.filter(g => g.h2 === undefined).sort((u, v) => v.h - u.h), stairs = stack.filter(g => g.h2 !== undefined);
+      for (const g of stairs) { const st = slope(g), drop = GROUND_FLOOR; stairway(q, st.a, st.b, x => st.at(x) + drop, BH - 58); }
+      for (const g of flats) { const fl = slope(g); balcony(q, fl.a, fl.b, fl.at(fl.a), false); for (const st of stairs) if (g.h === Math.max(st.h, st.h2!)) { const sl2 = slope(st); stairway(q, sl2.a, sl2.b, sl2.at); } }
     });
+    bright(me.a, me.b, me.at);
+  } else if (f.h2 === undefined) {
+    p.part(q => balcony(q, me.a, me.b, me.at(me.a), solo));
+    bright(me.a, me.b, me.at);
   } else {
-    // the stair between two balconies: a stringer with its treads, balusters up to the handrail, and the handrail is the bar
-    p.part(q => {
-      for (let x = x0; x < x1; x++) {
-        const b = barAt(x), d = b + RAIL_UP;
-        q.rect(x, d, 1, 3, iron[1]); q.set(x, d, iron[2]);                                               // stringer
-        if ((x - x0) % 9 === 0) { q.rect(x, d + 3, 7, 1, iron[0]); q.rect(x, d + 1, 6, 2, iron[2]); }    // treads
-        if ((x - x0) % 7 === 0) q.rect(x, b + 3, 1, d - b - 3, iron[1]);                                 // balusters
-        q.set(x, b + 9, iron[1]);                                                                        // mid rail
-      }
-      for (let x = x0 + 10; x < x1 - 12; x += 52) { const d = barAt(x) + RAIL_UP; q.line(x, d + 3, x + 9, d + 12, iron[0]); }
-    });
+    p.part(q => { stairway(q, me.a, me.b, me.at); for (let x = me.a + 10; x < me.b - 12; x += 52) { const d = me.at(x) + RAIL_UP; q.line(x, d + 3, x + 9, d + 12, iron[0]); } });
+    bright(me.a, me.b, me.at);
   }
-  p.part(q => { for (let x = x0; x < x1; x++) { const b = barAt(x); for (let i = 0; i < 4; i++) q.set(x, b + i, STEEL[i]); } });
   return { pix: p, ox: x0, oy: BH + CURB + 1 };
 }
 

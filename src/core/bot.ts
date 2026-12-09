@@ -43,9 +43,20 @@ export function climberInput(sim: Sim): Input {
   for (const f of sim.level.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
-    const rise = railY(f, Math.max(f.x, s.x)) - s.y;
-    if (rise < 8 || vy * vy < 2 * g * (rise + 5)) continue;            // not above us, or its height is out of a jump's reach
-    const t = (vy + Math.sqrt(vy * vy - 2 * g * rise)) / g, land = s.x + s.speed * t;
+    let rise: number, t: number;
+    if (f.h2 === undefined) {
+      rise = f.h - s.y;
+      if (rise < 8 || vy * vy < 2 * g * (rise + 5)) continue;          // not above us, or its height is out of a jump's reach
+      t = (vy + Math.sqrt(vy * vy - 2 * g * rise)) / g;
+    } else {
+      // T-29i: a rail that climbs (a fire-escape stair). Where the jump comes down on it is where the falling skater and the
+      // rising rail meet: y + vy·t − g·t²/2 = rail(x + speed·t), a quadratic in t; the later root is the landing
+      const k = (f.h2 - f.h) / f.w, up = vy - k * s.speed, c = f.h + k * (s.x - f.x) - s.y + 5, disc = up * up - 2 * g * c;
+      if (up <= 0 || disc < 0) continue;                               // it climbs away faster than a jump follows, or stays out of reach
+      t = (up + Math.sqrt(disc)) / g; rise = railY(f, s.x + s.speed * t) - s.y;
+      if (rise < 8) continue;
+    }
+    const land = s.x + s.speed * t;
     if (land > f.x + 10 && land < f.x + f.w - 40) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
   }
   // riding one level while the next is still coming: stay on, do not hop for the plain bot's reasons
