@@ -591,7 +591,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---- end of run -----------------------------------------------------------
   private snapshot() {
-    return this.rec!.finish({ app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course, ...(this.sim.stage ? { stage: this.sim.stage.id } : {}) }, this.sim);
+    return this.rec!.finish({ app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z} · ${V.portrait ? 'upright' : 'sideways'} ${AW}x${AH} x${V.s.toFixed(2)}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course, ...(this.sim.stage ? { stage: this.sim.stage.id } : {}) }, this.sim);
   }
 
   private finish(): void {

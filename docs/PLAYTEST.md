@@ -77,6 +77,16 @@ How feel changes are made on this project, and the record of each one.
 - *Jumps:* 10 presses did nothing: none within a jump buffer's reach, one 117 ms after rolling off an edge (coyote time is ~100 ms).
 - *Lines:* he hops rail to rail constantly (46 grinds in a 121 s run), most of them under a second.
 
+**S13 (2026-12-08 night and 2026-12-09 morning; read 2026-12-09, not kept as golden runs).** His first phone sessions since 0.10.1, either side of the phone layout. All 17 replay exactly.
+- *Before (0.20.0 / 0.21.0, 5 runs, 6.0 min: 4 on the iPhone at Z2, 1 on the Mac):* 15 bails — 10 obstacle (5 cones, 4 ledges, 1 barrier), 4 balance, 1 unfinished trick. Median run 76 s.
+- *After (0.22.0, 12 runs, 12.6 min: 11 on the iPhone at Z3, 1 on the Mac; STREET 7, STACKS 2, STEPS, STAGE 1, SLOPES):* 34 bails — 17 obstacle (8 cones, 8 ledges, 1 barrier), 11 unfinished tricks, 6 balance. Median run 65 s.
+- *Did the zoom cost him obstacles?* Not on these numbers: on the phone, 8 obstacle bails in 4.2 min before (1.9 a minute), 15 in 11.2 min after (1.3 a minute). 15 of the 17 after were "rolling, no jump".
+- *What went up is unfinished tricks:* 1 in 6.0 min → 11 in 12.6 min, 6 of them the 180 landed 147–263 ms short. He is also doing more: turns 1.8 → 3.6 a minute, air tricks 3 → 5 a minute (13 of 63 unfinished, was 2 of 18). Bigger pads, or the deck, or simply more play; ask him whether the late 180s were meant.
+- *Rails:* 6 falls in 247 grinds (2.4%; S12: 3 in 149), 5 of the 6 with no steering at all.
+- *Cannot be told from these files:* which runs were upright. Only the last (RIO, 60 s, three ledge hits) is known to be, from his screenshot. From the next build a recording's device line says `upright` or `sideways` and the picture's size.
+- *His `?fps` screenshots:* before, sideways, Z2 (Safari's two bars left 283 of 393 pt): 60 fps on the slope, the long stair and both tall blocks. After, upright, Z3: 60–62 fps on the street, on a third-floor balcony and beside a tall block. Boot on the dev server 1452 ms, of which sky 244 · wall 204 · film 211; on the testers' build of 2026-12-04 the whole boot was 810 with wall 36, so those three steps have grown and are worth a look on the testers' build.
+- *His word (2026-12-09):* "Overall the new changes and portrait mode feel good, however I need to spend some more time playtesting."
+
 **Ledges, across S8, S9 and S12 (read 2026-12-08).** Every ledge he met was replayed and sorted by what stood over it. **Shop steps (a ledge under an awning): 44 met, 10 hit. Plain ledges: 20 met, none hit.** In S8 (STACKS, TANK, 0.9.6) it was 8 of 20, and in 7 of the 8 he had not pressed jump for 2–9 s: he was rolling along, not mistiming. So it is the shop's step that does not read as something in the way — it looks like part of the shopfront — and not ledges in general. Two answers are on trial on the STEPS course: T-32a and T-32b below.
 
 **His word on S10 and the batch before it (2026-12-07):** rails "feel good now, balance is right, especially for the starter stages" (P-20 kept). **Ignore S10's cone slams**: "I was crashing on purpose / not paying attention" — there is no cones-at-speed problem to chase. Camera "in general feels pretty good" bar NOVA's jump moving it (T-25a). Slope speed "hardly noticeable" (T-24b). Third-floor fire escape: he will try some more.
