@@ -1,74 +1,32 @@
 # Handoff — where the project stands
 
-Updated 2026-12-08 (evening), version 0.20.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-08 at the end of the session, version 0.20.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
-A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos, bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Four courses on the menu's course sticker:** STREET (endless, now with apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars) and SLOPES (a test course where the ground climbs and drops). The camera climbs with the ground and with a skater who is high up, with parallax. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **60 fps on his Mac and on his iPhone** (measured 2026-12-04 on STREET and STACKS).
+A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Four courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars) and SLOPES (a test course where the ground climbs and drops). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **60 fps on his Mac and on his iPhone as of 0.10.1** (2026-12-04); nothing since has been measured on the phone.
 
-## The session of 2026-12-07 in one list
+## The session of 2026-12-07 → 12-08 in one list
 
-He answered the open questions from the 12-03 → 12-06 batch and six changes came out of it. One commit each; IDs are the commit subjects.
+One long session, six rounds of his notes, versions 0.15.0 → 0.20.0. Everything is on `main`, on the testers' build and pulled to his Mac (`bd4f639` plus this wrap-up commit). One commit per ID; the rows with evidence are in `PLAYTEST.md`, the reasons in `DECISIONS.md`.
 
-| ID | What | His word so far |
+| ID | What | His word |
 |---|---|---|
-| T-24b | Slopes change your speed by about a third (was a quarter) | Asked for it ("hardly noticeable, increase it just a small bit"). Unplayed |
-| T-25a | Camera dead zone scaled to each skater's jump, so NOVA's ordinary jump leaves the picture still | Asked for it. Unplayed |
-| T-29b | Taller doors on shops and apartment blocks; awning canvas hangs 10 px, was 20 | Asked for it; seen as a still (`shots/doors.png`), not in play. **If doors still read small, his stated next step is taller storeys** |
-| T-25b | Skylines and sky reach the bottom of the screen; `CAM_MAX` 96 → 200 | His go-ahead. Nothing visible changes yet |
-| P-21 | Combo multiplier stops at ×8 | His decision (chose 8 from 5 / 8 / 10). Unplayed |
-| P-22 | No points for rolling along: the score is tricks only | His decision. Unplayed |
+| T-24b, T-24c | Slopes: about a third faster downhill; uphill costs nothing for 2 s, then a little (no slope today lasts 2 s) | Both kept: "downhill… feels good now", "uphill feels good like this" |
+| T-25a | Camera dead zone scaled to each skater's jump | Kept: "not seeing it bounce/pop on regular jumps" |
+| T-25b | Skylines and sky reach the bottom of the screen; camera cap 96 → 200 | No word (nothing visible changed) |
+| P-21 | Combo multiplier stops at ×8 | Kept: "combo cap feels really good" |
+| P-22 | No points for rolling: score is tricks only | No word |
+| P-23, P-23a, P-23c, P-24, P-05b | A push shortly before leaving a ramp lifts the jump (kicker or up-slope; 2.5 s window; half of it if you roll off a kicker without jumping); a jump pressed on a kicker is the kicker's launch; 4 s between pushes | All kept: "feels right now", "cooldown is good", "I like the jump boost changes" |
+| T-29b → T-29d | Doors a skater fits through; shops and ground floors 102 tall; awning at 64 with its canvas climbing from the bar | Kept: "I like the taller storeys, high awnings. Size feels right now" |
+| T-29e, T-30 | Buildings stand an alley apart; two alleys painted into the back wall | Spacing: no direct word. Alleys: "seems fine for now" |
+| T-29h | Every storey 102; the long three-storey block: balcony → stair handrail → balcony as one joined rail; camera follow 0.5 → 0.7 | Kept: not what he had asked for, but "quite interesting… the long rail line is fun"; "camera seemed OK too" |
+| T-31 | The block behind the street: an opaque row of low buildings between wall and skylines | Kept: "I like… the middle background layer" |
+| T-29i | The stacked three-storey block from his photo: balconies one above the other, hop onto the stair's handrail to ride up | Played on the dev server: "works good". No detail yet |
 
-Second batch the same evening, after he played 0.15.0 (0.16.0):
+**Still to come from him:** fuller feedback after more play, and a phone test of the taller storeys. **Unread recordings:** four runs from the evening of 2026-12-07 after S11 (`runs/2026-12-08-05-20-47_rio…`, `…05-22-49_rio…`, `…05-54-09_tank…`, `…06-05-05_tank…`, times UTC), made on 0.18.0–0.19.0; his 2026-12-08 play of 0.20.0 left no recording. Read them before the next round of feel changes (they will only replay exactly on the commit they were made on).
 
-| ID | What | His word so far |
-|---|---|---|
-| T-24c | Uphill costs no speed for the first 2 s, then 40% of what downhill gives. No slope in the game lasts 2 s, so today nothing slows you uphill | Asked for it. Unplayed |
-| P-23 | A push still going at take-off: 6% more take-off speed off an up-slope or a kicker | Asked for it ("a tad bit higher"). Unplayed. He said "ramp"; kickers were included on that reading |
-| T-29c | Shops 128 px tall (wall is 96); awning canvas climbs 20 px above its bar; door 58 px | Asked for taller storeys and the awning back. Seen only as a still |
-
-His verdicts on the first batch: **downhill speed good** (T-24b), **camera good** (T-25a kept), **combo cap "really good"** (P-21 kept), doors "better, not quite right" (→ T-29c). No word yet on P-22 or T-25b.
-
-Third batch, after he played 0.16.0 (0.17.0):
-
-| ID | What | His word so far |
-|---|---|---|
-| P-23a | Push bonus counts for 2.5 s before the ramp (was 1.5) | Asked for it. Unplayed |
-| T-29d | Ground floors 102, storeys 60; awning 64, balconies 114 and 174. **Third floor is NOVA-only**; awning from the street NOVA-only | Asked for taller storeys and higher awnings, accepted that lines change. Unplayed — the reach question is his to judge (BACKLOG T-29g is the fix if he wants one) |
-| T-29e | Buildings no longer overlap: rails 44 apart, an alley's width of wall between them | Asked for it. Unplayed |
-| T-30 | Two alleys in the back wall tile | Asked for it. Unplayed |
-
-His verdicts on the second batch: **uphill good** (T-24c kept), **push bonus on kickers good** (P-23 kept).
-
-Fourth batch, after he played 0.17.0 on the dev server (S11, two recorded runs) (0.18.0):
-
-| ID | What | His word so far |
-|---|---|---|
-| P-24 | A jump pressed on a kicker is the kicker's launch (it was a weaker ordinary jump that wasted the ramp — he did that at 13 of 16 kickers) | Asked for it. Unplayed |
-| P-05b | 4 s between pushes (was 2.2) | Asked for it. Unplayed |
-| T-29g | **Mock-up only**: a stair landing between the second and third floors, `docs/concept/fire-escape-landing.png` | Asked for the mock-up to understand it. Waiting on his yes/no |
-
-His verdicts on the third batch: **storey and awning sizes right**, alleys fine for now, push window "much better". He confirmed he cannot reach a third floor (TANK).
-
-Fifth batch, after more play on the dev server (0.19.0):
-
-| ID | What | His word so far |
-|---|---|---|
-| P-23c | Rolling off a kicker with no jump takes half the push bonus | Asked for it ("tone it down just a touch"). Unplayed |
-| T-29h | All storeys 102; three-storey blocks are one building with a zig-zag fire escape: balcony (114) → stair handrail you grind up → balcony (216). Joined rails (`Feature.join`). Camera follow 0.7 | Asked for equal storeys, the zig-zag, and a handrail instead of the landing. Seen as a still only (`npm run block`) |
-| T-31 | An opaque row of low buildings between the wall and the skylines | Asked for a middle layer. Unplayed |
-
-His verdicts on the fourth batch: **pushes, jumps and the 4 s cooldown "feel right now"** (P-24, P-05b, P-23a kept).
-
-2026-12-08, after he played 0.19.0 (0.20.0):
-
-| ID | What | His word so far |
-|---|---|---|
-| T-29i | A second three-storey block, from his photo: balconies stacked at 114 and 216, the stair across the wall between them. Hop onto the stair's handrail to ride up; stay on the lower balcony to ride under it | Asked for it as an exploration next to the long block. Seen as a still only |
-
-His verdicts on the fifth batch: likes the taller storeys, the block behind the street and the jump changes; camera "seemed OK"; **the long block (T-29h) stays** — not what he meant, but "quite interesting… the long rail line is fun". More feedback and a phone test of the tall storeys to come.
-
-Settled on 2026-12-07: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
+Also settled this session: **rails are right** (P-20 kept: "balance is right, especially for the starter stages"); **S10's cone slams were deliberate**, nothing to fix; a flat landing between floors was mocked up and turned down in favour of the fire escape's own stair. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
 ## What the user has approved
 
@@ -118,9 +76,9 @@ Settled on 2026-12-07: **rails are right** (P-20 kept); the camera "in general f
 
 ## Suggested next steps, in order
 
-1. **His fuller feedback** on 0.19.0–0.20.0 and the phone test he said he would do. Ask for a `?fps` look as a three-storey block of each kind appears. Then his pick between the two blocks, or both.
+1. **His fuller feedback** on 0.19.0–0.20.0 and the phone test he said he would do. Read the four unread recordings first (list above). Ask for a `?fps` look as a three-storey block of each kind appears: their art is drawn the frame they scroll in, and the stacked one is a single 590 × 414 px sprite. Then his pick between the two blocks, or both.
 2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
-3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
+3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap 200, follow 0.7). The pieces exist: rails that join (`Feature.join`), stairs you grind up, forks (the stacked block). A fourth storey needs the camera cap raised again.
 4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
 5. **T-26 pickups** once he says which effects he wants (suggested to him: on the harder lines; steadier balance, bigger jump, score multiplier or an extra life in preference to speed).
 6. If apartment lines still pay too much under the ×8 cap: bank the combo on a change of level (DECISIONS, 2026-12-07).
@@ -140,13 +98,13 @@ Settled on 2026-12-07: **rails are right** (P-20 kept); the camera "in general f
 
 - The working copy is on the user's Mac at `~/Documents/projects/zemog-gamez/sk8scroller`. `origin` is `https://github.com/zonabi/sk8scroller.git` (public). Cloud sessions can push to it (Claude GitHub App installed 2026-11-20) but cannot delete branches. **Push after each set of changes** — his standing instruction, repeated in chat 2026-11-21 ("push to github after every change so testers can see the latest"). A new session needs him to say so in the conversation before pushing to `main`; this file alone is not enough. (He said so again on 2026-12-06: "push all things up to main".)
 - **Testers' build:** every push to `main` deploys to https://zonabi.github.io/sk8scroller/ via `.github/workflows/pages.yml` (runs `npm run check` first; a failing check blocks the deploy). `vite.config.ts` uses `base: './'` so the build works from a subfolder — keep asset paths relative. Runs played there are not collected (no dev server); only local/Wi-Fi play lands in `runs/`. `package-lock.json` shows as modified locally; that's from his `npm install`, leave it.
-- `runs/` is git-ignored and holds his raw recordings. S8–S10 (Nov 27 – Dec 5, 20 runs on STREET, STACKS and SLOPES) are still only in `runs/` on his Mac: read and summarised in `PLAYTEST.md`, not kept. Sessions worth keeping are copied into `tests/golden-runs/` (105 runs: S1–S7, street course only) and must keep replaying exactly (`npm run check`).
+- `runs/` is git-ignored and holds his raw recordings. S8–S11 (Nov 27 – Dec 7, 22 runs on STREET, STACKS and SLOPES) are still only in `runs/` on his Mac: read and summarised in `PLAYTEST.md`, not kept. Four later runs there are unread (see the session list above). Sessions worth keeping are copied into `tests/golden-runs/` (105 runs: S1–S7, street course only) and must keep replaying exactly (`npm run check`).
 - **Working from a cloud session:** develop and run everything (`check`, `perf`, `qa`, `shots`) in the cloud clone, push from there, then `git pull --ff-only` on his Mac through the desktop shell. That shell is Linux looking at a macOS `node_modules`, so `npm run …` fails there (esbuild); to read his recordings on the Mac, install `tsx` once in `/tmp` and run `tools/replay.ts` with it. The pull needs his delete permission each session, and the desktop connection can drop — check `git status -sb` on the Mac before saying it is up to date.
 - The dev server picks up changes on reload; no restart needed unless `vite.config.ts` changes.
 
 ## Known gaps
 
-- Phone: nothing since 0.10.1 has been measured on it (STAGE 1, SLOPES, the camera, the tall apartment sprites, the taller skyline textures of T-25b). Ask for a `?fps` screenshot on SLOPES and on a STREET apartment block. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
+- Phone: nothing since 0.10.1 has been measured on it (STAGE 1, SLOPES, the camera, the three-storey blocks whose art is drawn mid-run, the taller skyline textures of T-25b, the extra backdrop layer of T-31). Ask for a `?fps` screenshot on SLOPES and on a STREET apartment block. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
 - Touches in the black bars beside the game on a wide phone do nothing (Phaser only hears the canvas); the pads sit inside the picture.
 - Flips still rotate the side-view sprite (spins have a proper 8-frame turnaround).
 - Trick descriptions in `TRICKS.md` not yet checked by the user.
@@ -155,3 +113,7 @@ Settled on 2026-12-07: **rails are right** (P-20 kept); the camera "in general f
 - The crew pal's cheer is two frames and the sprites' arms cannot reach above the head.
 - Hopping rail to rail never banks a combo; since P-21 its multiplier stops at ×8.
 - Nothing tells the player the multiplier has hit its cap.
+- Nothing tells the player the stacked block's stair can be hopped onto, beyond its handrail being drawn bright.
+- The alleys in the back wall are paint: they repeat with the wall tile and do not line up with the gaps between buildings.
+- Coming down from a third floor you cannot see what is on the street below; the climbing bot lost 1 run in 800 that way.
+- STAGE 1's second star is still 15,000 although distance no longer scores (P-22); the bot's median there is about 10,700.
