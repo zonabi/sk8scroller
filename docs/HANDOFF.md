@@ -6,9 +6,9 @@ Updated 2026-12-08 (third session of the day), version 0.22.0. Read after `CLAUD
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **60 fps on his Mac and on his iPhone as of 0.10.1** (2026-12-04); nothing since has been measured on the phone.
 
-## The session of 2026-12-08 (night): the phone layout, on branch `mobile-layout`
+## The session of 2026-12-08 (night): the phone layout
 
-His notes after a phone session on the dev server. **All of it is on the branch `mobile-layout`, not on `main`** — he called portrait risky, and he had not said to push to `main` in that conversation. Merge when he says so. Nothing has been on a real phone; `npm run phone` and `npm run qa` are all that have seen it.
+His notes after a phone session on the dev server. Built on the branch `mobile-layout` and **merged to `main` on his word ("Yes merge to main", 2026-12-09)**, so it is on the testers' build. Nothing has been on a real phone; `npm run phone` and `npm run qa` are all that have seen it.
 
 - **T-33 the picture fills a wide screen** (no bars beside it on a phone), **T-33a** the world a third bigger on a phone with the skater clear of the left pad, **T-33b** Z from the screen instead of the window (his runs that night recorded Z2 on the iPhone that measured Z3 on 12-04), **P-13c** phone pads 52 → 64 and 0.22 → 0.34.
 - **T-34 portrait, a trial behind `portrait`:** game on top, a deck with the pads below. One commit, so `git revert` takes the code out. Read its DECISIONS entry before changing its zoom: the narrow screen makes it short-sighted.
@@ -91,7 +91,7 @@ Also settled this session: **rails are right** (P-20 kept: "balance is right, es
 
 ## Suggested next steps, in order
 
-0. **His phone test of the `mobile-layout` branch** (questions in BACKLOG, top), his `?fps` screenshots, and his word on merging it to `main`.
+0. **His phone test of the phone layout and portrait** (questions in BACKLOG, top) and his `?fps` screenshots, which he said he would send again.
 1. **His pick between the two trial ledges** (STEPS course, T-32), then build the winner into STREET, STACKS and STAGE 1 behind a switch and retire the other.
 2. **His fuller feedback** on 0.19.0–0.20.0 and the phone test he said he would do. Ask for a `?fps` look as a three-storey block of each kind appears: their art is drawn the frame they scroll in, and the stacked one is a single 590 × 414 px sprite. Then his pick between the two blocks, or both.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap 200, follow 0.7). The pieces exist: rails that join (`Feature.join`), stairs you grind up, forks (the stacked block). A fourth storey needs the camera cap raised again.
@@ -121,7 +121,7 @@ Also settled this session: **rails are right** (P-20 kept: "balance is right, es
 ## Known gaps
 
 - Phone: nothing since 0.10.1 has been measured on it (STAGE 1, SLOPES, the camera, the three-storey blocks whose art is drawn mid-run, the taller skyline textures of T-25b, the extra backdrop layer of T-31). Ask for a `?fps` screenshot on SLOPES and on a STREET apartment block. fps measured 2026-12-04 on his iPhone (60 fps, boot 810 ms on the testers' build; numbers in `CLAUDE.md`). Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
-- On the `mobile-layout` branch the bars beside the game on a wide phone are gone (T-33). On a tablet the bars above and below the picture are still there and still take no touches.
+- The bars beside the game on a wide phone are gone (T-33). On a tablet the bars above and below the picture are still there and still take no touches.
 - Portrait (T-34): tablets are not included; the intro plays letterboxed; the tutorial's prompts upright have not been looked at; a phone at the top of a third-floor jump sideways loses the skater's head for a moment.
 - Flips still rotate the side-view sprite (spins have a proper 8-frame turnaround).
 - Trick descriptions in `TRICKS.md` not yet checked by the user.
