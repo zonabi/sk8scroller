@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-08 (after midnight, same session), version 0.19.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-08 (evening), version 0.20.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -60,7 +60,15 @@ Fifth batch, after more play on the dev server (0.19.0):
 
 His verdicts on the fourth batch: **pushes, jumps and the 4 s cooldown "feel right now"** (P-24, P-05b, P-23a kept).
 
-Settled by him the same day: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
+2026-12-08, after he played 0.19.0 (0.20.0):
+
+| ID | What | His word so far |
+|---|---|---|
+| T-29i | A second three-storey block, from his photo: balconies stacked at 114 and 216, the stair across the wall between them. Hop onto the stair's handrail to ride up; stay on the lower balcony to ride under it | Asked for it as an exploration next to the long block. Seen as a still only |
+
+His verdicts on the fifth batch: likes the taller storeys, the block behind the street and the jump changes; camera "seemed OK"; **the long block (T-29h) stays** — not what he meant, but "quite interesting… the long rail line is fun". More feedback and a phone test of the tall storeys to come.
+
+Settled on 2026-12-07: **rails are right** (P-20 kept); the camera "in general feels pretty good"; **S10's cone slams were deliberate — there is nothing to fix about cones at speed**; he will keep trying for the third-floor fire escape. Earlier in the week (all on `main`): STAGE 1 (T-23, T-23a), SLOPES (T-24, T-24a), the climbing camera (T-25), the glitch sweep and `npm run qa` (T-28), apartment blocks and the climbing bot (T-29, T-29a).
 
 ## What the user has approved
 
@@ -110,7 +118,7 @@ Settled by him the same day: **rails are right** (P-20 kept); the camera "in gen
 
 ## Suggested next steps, in order
 
-1. **His verdict on the fifth batch** (T-29h, T-31, P-23c; questions at the top of BACKLOG's playtest list). Two things to ask for: a `?fps` look on the phone as a three-storey block appears, and whether the camera now moves too much (follow 0.7).
+1. **His fuller feedback** on 0.19.0–0.20.0 and the phone test he said he would do. Ask for a `?fps` look as a three-storey block of each kind appears. Then his pick between the two blocks, or both.
 2. **Ledge hits on STACKS** (S8): he asked what this was and has been reminded — 8 of 9 obstacle bails there were a ledge rolled into with no jump, five of them 11–13 s in. Find the pattern in his `runs/` before proposing anything.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap raised to 200). When lines go past three decks, raise `camFollow` so the skater stays on screen.
 4. **A second stage / the first city.** `CITIES.md` §9 has his answers; still open there: fixed or fresh layouts (built fixed), how many cities at launch, time of day per stage, and whether the three stars are the right three.
