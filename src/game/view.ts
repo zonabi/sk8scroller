@@ -27,7 +27,11 @@ export const Z = (() => {
   // the game lowers this itself if a device can't hold 60fps at full sharpness (see GameScene.finish)
   const cap = Number(localStorage.getItem(Z_KEY)) || 4;
   const dpr = window.devicePixelRatio || 1;
-  const long = Math.max(window.innerWidth, window.innerHeight) * dpr, short = Math.min(window.innerWidth, window.innerHeight) * dpr;
+  // T-33b: on a phone go by the screen, not the window. Sideways in Safari the toolbar takes about 50 of the 393 px of height,
+  // which was enough to drop an iPhone from Z3 to Z2 for the whole session (seen in the recordings of 2026-12-08)
+  const phone = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600;
+  const w = phone ? screen.width : window.innerWidth, h = phone ? screen.height : window.innerHeight;
+  const long = Math.max(w, h) * dpr, short = Math.min(w, h) * dpr;
   return Math.max(2, Math.min(4, cap, Math.floor(Math.min(long / ART_W, short / ART_H) + 0.15)));
 })();
 /** World units (core) → art pixels. Must match K in art/world.ts. */
