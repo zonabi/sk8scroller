@@ -8,7 +8,7 @@ export { IS_TABLET };
  *   Left pad  = the arrow keys: ↑ jump · ← turn round / lean left · → push / lean right · ↓ drop off a rail
  *   Right pad = W A S D:        the four trick directions
  * Everything about where they sit and how they look is a tuning knob (touchLayout, padAlpha, padY, padSize,
- * padInset, and padYTablet / padSizeTablet / padInsetTablet for tablets), so a variation is a slider move on the phone, not a code change.
+ * padInset, and padYTablet / padSizeTablet / padInsetTablet / padAlphaTablet for tablets), so a variation is a slider move on the phone, not a code change.
  *
  * Left-handed players can swap the two (settings); "left" and "right" pad below mean the default arrangement.
  *
@@ -98,7 +98,7 @@ export class PadView {
   private glow: Phaser.GameObjects.Image[] = [];
   private tip: Phaser.GameObjects.Image;
   constructor(scene: Phaser.Scene) {
-    const g = geom(), a = CFG.padAlpha, glow = glowTexture(scene, g);
+    const g = geom(), a = IS_TABLET ? CFG.padAlphaTablet : CFG.padAlpha, glow = glowTexture(scene, g);
     for (let side = 0; side < 2; side++) {
       const cx = (side === 1) !== lefty ? g.rx : g.lx;
       this.base.push(scene.add.image(cx, g.y, padTexture(scene, side, g)).setScale(1 / Z).setAlpha(a).setDepth(96));

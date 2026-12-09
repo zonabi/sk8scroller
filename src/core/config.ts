@@ -69,13 +69,14 @@ const DEF = {
   railEndJump: 1,           // a jump pressed on the frame the rail runs out still jumps
   // P-13 touch controls that mirror the keyboard (read by game/input.ts and game/pads.ts; the sim never looks at these)
   touchLayout: 1,           // 0 = thumb zones and swipes · 1 = two on-screen button pads (left = arrow keys, right = W A S D)
-  padAlpha: 0.22,           // how visible the pads are (0 = invisible, 1 = solid)
+  padAlpha: 0.34,           // how visible the pads are on a phone (0 = invisible, 1 = solid). Was 0.22 before P-13c
   padY: 0.38,               // height of the pads' centre as a fraction of the screen, from the top
-  padSize: 52,              // button diameter, art px (the screen is 640 wide). Was 44 before P-13a
+  padSize: 64,              // button diameter on a phone, art px (the screen is 360 tall). Was 44 before P-13a, 52 before P-13c
   // P-13b tablets: pads in the lower corners, where the hands hold it. Smaller in art px because a tablet shows each art px much bigger.
   padYTablet: 0.72,         // height of the pads' centre on a tablet (was padY's 0.38 before P-13b)
   padSizeTablet: 44,        // button diameter on a tablet, art px (was padSize's 52)
   padInsetTablet: 8,        // gap from the side of the screen on a tablet, art px (was padInset's 26)
+  padAlphaTablet: 0.22,     // how visible the pads are on a tablet (P-13c gave phones their own, stronger value; tablets keep this one)
   padInset: 26,             // gap from the side of the screen to the pad, art px. Was 14 before P-13a
   // T-33 the picture fits the screen (read by game/view.ts; the sim never looks at these)
   viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
@@ -179,12 +180,13 @@ export const KNOBS: Knob[] = [
   { key: 'rushChain', group: 'P-15 Jamming trick buttons on a rail', label: 'Mashing escalates (P-15a)', kind: 'slider', min: 0, max: 2, step: 0.25, hint: 'Each further rushed switch-up in a row adds this many more shoves. 0 = every rushed one costs the same' },
   { key: 'padChordDeg', group: 'P-14 Two trick buttons with one thumb', label: 'Width of the in-between zone (degrees)', kind: 'slider', min: 0, max: 30, step: 1, hint: 'Touch between two trick buttons = both, nearest first; rolling the thumb onto another button presses it too. Wider = easier to hit both, easier to do it by accident. 0 = off' },
   { key: 'touchLayout', group: 'P-13 Touch controls', label: 'Touch layout', kind: 'slider', min: 0, max: 1, step: 1, hint: '0 = thumb zones and swipes (before) · 1 = button pads: left is the arrow keys (jump, turn, push), right is W A S D (tricks)' },
-  { key: 'padAlpha', group: 'P-13 Touch controls', label: 'Pad visibility', kind: 'slider', min: 0.05, max: 0.8, step: 0.01, hint: 'Lower = fainter' },
+  { key: 'padAlpha', group: 'P-13 Touch controls', label: 'Pad visibility', kind: 'slider', min: 0.05, max: 0.8, step: 0.01, hint: 'Lower = fainter. Phones (0.22 before P-13c)' },
   { key: 'padY', group: 'P-13 Touch controls', label: 'Pad height on screen', kind: 'slider', min: 0.2, max: 0.8, step: 0.01, hint: '0.5 = centred, lower numbers = nearer the top' },
-  { key: 'padSize', group: 'P-13 Touch controls', label: 'Button size', kind: 'slider', min: 30, max: 64, step: 1 },
+  { key: 'padSize', group: 'P-13 Touch controls', label: 'Button size', kind: 'slider', min: 30, max: 84, step: 1, hint: 'Phones (52 before P-13c)' },
   { key: 'padYTablet', group: 'P-13b Touch controls on a tablet', label: 'Pad height on screen', kind: 'slider', min: 0.2, max: 0.85, step: 0.01, hint: 'Tablets only. Higher numbers = nearer the bottom. Phones use the P-13 sliders' },
   { key: 'padSizeTablet', group: 'P-13b Touch controls on a tablet', label: 'Button size', kind: 'slider', min: 28, max: 64, step: 1 },
   { key: 'padInsetTablet', group: 'P-13b Touch controls on a tablet', label: 'Gap from the screen edge', kind: 'slider', min: 0, max: 80, step: 2 },
+  { key: 'padAlphaTablet', group: 'P-13b Touch controls on a tablet', label: 'Pad visibility', kind: 'slider', min: 0.05, max: 0.8, step: 0.01 },
   { key: 'padInset', group: 'P-13 Touch controls', label: 'Gap from the screen edge', kind: 'slider', min: 0, max: 80, step: 2 },
   { key: 'fakieEnabled', group: 'P-06 Fakie', label: 'Fakie stance', kind: 'toggle', hint: 'Turn round on the ground; a 180 or 540 leaves you facing the other way' },
   { key: 'fakieBonus', group: 'P-06 Fakie', label: 'Fakie points bonus', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
