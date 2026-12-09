@@ -11,8 +11,9 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 
 - `npm run check` — typecheck + vitest + bot fairness sim. Must pass before you say a task is done.
 - `npm run shots` — builds and writes screenshots to `shots/`. Look at them after any visual change. Fails on browser console errors.
-- `npm run qa` — builds and plays eight scenarios in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
-- `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.**
+- `npm run qa` — builds and plays its scenarios (desktop, phone sideways, phone upright) in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
+- `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.** `VIEW=phone npm run perf` and `VIEW=upright npm run perf` do the same on an iPhone-sized touch screen.
+- `npm run phone` — screenshots on an emulated iPhone, sideways and upright, to `shots/phone-*.png`: menu, a run, a third-floor balcony, the results, and the phone being turned mid-run. Look at them after any change to layout or HUD.
 - `npm run sprites` — dumps every skater pose to `shots/sprites.png`. Look at it after touching `src/game/art/`.
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
 - `npm run board -- intro` — paints the storyboard sheet and shot table for a cutscene into `docs/story/boards/`. `--shot S09` gives eight frames of one shot, `--at 21.4` one full frame. The animatic player is `/cine.html?scene=intro` on the dev server.
@@ -57,7 +58,8 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Scenery, rails, obstacles | `src/game/art/world.ts` |
 | Any text or UI | `graf()` in `src/game/ui.ts` — never raw `scene.add.text` with a system font |
 | Menus over the game (how to play, pause, settings) | HTML sheets: `src/game/panels.ts` + `howto.ts` / `pause.ts`, styled by `.panel` in `index.html`. Only open on the menu or while paused |
-| HUD, layout | `src/game/` scenes — palette is `PAL` in `view.ts`, stay inside it |
+| HUD, layout | `src/game/` scenes — palette is `PAL` in `view.ts`, stay inside it. Positions go in `GameScene.placeHud()` |
+| How the picture fits the screen: wide phones, phone zoom, portrait | `measure()` in `src/game/view.ts` (the only place that decides it); knobs `viewFill` `viewZoom` `playerAt` (T-33) and `portrait*` (T-34) in `config.ts`. The deck under an upright game is drawn in `placeHud()`, its pads placed in `pads.ts` `geom()`; the upright menu is the `tall` branch at the top of `MenuScene.create` |
 | Run recording / analysis | `src/core/replay.ts` (pure), `src/game/recording.ts`, collector in `vite.config.ts`, CLI in `tools/replay.ts` |
 | Story, cutscenes, storyboards | Start at `docs/story/README.md`. Scenes are data in `src/cine/scenes/`; engine, close-up art and lettering in `src/cine/` (pure TypeScript like `core/`: no Phaser, no DOM except `player.ts`). The intro plays in the game through `src/game/IntroScene.ts` (boot → intro → menu; `?nointro` skips it, `?intro` forces it, and `?bot` / `?seed` / `?replay` never show it); `cine.html` is the dev-only animatic player |
 | Sounds | `src/game/audio.ts` — add a recipe to `ONE_SHOTS`, trigger it from `event()`. Synthesised only, no audio files yet |
@@ -137,7 +139,8 @@ Never commit `package-lock.json` churn that the task did not cause.
 
 ## Conventions
 
-- Two resolutions. Pixel art lives on a 640×360 grid (`AW`×`AH`), shown with nearest-neighbour filtering. The canvas is that × `Z` (2–4) so text and UI shapes are sharp, not pixelated. Scenes work in 640×360 units; `setupCamera()` applies the zoom.
+- Two resolutions. Pixel art lives on a 640×360 grid (`ART_W`×`ART_H`), shown with nearest-neighbour filtering. The canvas is the screen's size in art units (`AW`×`AH`) × `Z` (2–4) so text and UI shapes are sharp, not pixelated. Scenes work in art units; `setupCamera()` applies the zoom.
+- **The screen is not always 640×360 (T-33, T-34).** `AW`, `AH` and `PLAYER_X` in `view.ts` are live values set by `layout()` from the window: 640–852 wide sideways, 400 × 620–900 on a phone held upright. Read them at use; lay UI out from `AW / 2`, the edges and `V.safe*` (notch), never from fixed x. The world layer shows `V.ww`×`V.wh` art px from row `V.wt`, `V.s` times bigger: world code stays in the fixed art frame (GROUND 304) and uses `V.ww` for "the right edge"; UI that follows something in the world converts with `ux()` / `uy()`. The layout can change mid-run (`GameScene.relayout`), so anything placed on the HUD goes in `placeHud()`. `npm run phone` takes screenshots at iPhone sizes; `VIEW=phone` / `VIEW=upright` before `npm run perf` measures them.
 - Core world units → art pixels is `K` (4/3). Core uses y-up (height above street); `game/` converts.
 - Art style is 16-bit console (Genesis/SNES): 3-tone hue-shifted ramps, light from upper left, ink outline per body part, ordered dithering for gradients. Use the helpers in `art/pixel.ts`; no flat unshaded rectangles.
 - UI style is street art: graffiti lettering with fat outlines, colour fades, block shadows, slight tilt; stickers and tape for panels.

@@ -2,6 +2,18 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-08 — The screen's shape is decided in one place, and the world keeps its own frame
+T-33, T-34. His asks: no bars beside the picture on a phone, a bigger skater, and a trial of portrait. `view.ts` `measure()` now decides the size of the UI in art units (640–852 wide sideways; 400 wide and as tall as the screen upright) and a window onto the world (`V.ww`×`V.wh` art px from row `V.wt`, shown `V.s` times bigger). World code did not change frame: GROUND is still 304 and the world texture's own camera scrolls to the window, so only "the right edge" (`V.ww`) and the few UI pieces that follow the skater (`ux`/`uy`) had to learn about it. `AW`/`AH`/`PLAYER_X` became live exports instead of constants, which is why nothing may copy them. Would change our mind: if live layout turns out fragile, fix the layout per scene start and reload on rotation instead.
+
+## 2026-12-08 — Zoom snaps to whole canvas pixels, which is why the steps are coarse
+T-33a. The world is drawn small and scaled up with nearest-neighbour filtering; a zoom like 1.2 would make art pixels alternately 3 and 4 canvas pixels wide and the street would shimmer as it scrolls. So `viewZoom` and `portraitZoom` snap to (whole number) / Z: on a ×3 phone that is 1, 1.33, 1.67. "A bit more" therefore became a third more. The cost is what you can see coming: sideways 490 → 427 art px ahead of the skater (about 1.4 s → 1.2 s at top speed), with the wider picture paying for part of the zoom.
+
+## 2026-12-08 — Portrait is 400 units wide and one zoom step up, and it is short-sighted
+T-34. He expected portrait to need more zoom than sideways. The narrow screen argues the other way: at the sideways zoom a 360-wide portrait shows 270 art px of street, about 0.6 s of warning at top speed. Making the upright picture 400 units wide (lettering 10% smaller than sideways) lets the same zoom step show 300 art px: the skater is 78 pt tall on his iPhone (sideways after T-33a: 87, before: 65) with about 0.7 s of warning at top speed and 1.25 s at the start. `portraitZoom` 1 gives 400 art px and a 58 pt skater. What portrait is good at is height: three storeys fit without the camera climbing far. Everything is behind `portrait` (off = the "turn your phone" notice, as before); `git revert` of the T-34 commit removes the code. Would change our mind: his thumbs. If it plays well but he cannot see far enough, the lever is `portraitZoom`, then a slower start in portrait (a rule change, so a P- ticket).
+
+## 2026-12-08 — On a phone Z comes from the screen, not the window
+T-33b. Tonight's phone recordings say Z2 where 2026-12-04 measured Z3 on the same iPhone. Z was picked from `innerHeight`, and sideways in Safari the toolbar leaves about 340 of 393 px: 2.83 + 0.15 rounds down to 2. Now a phone uses `screen.width/height`. The other possible cause, the automatic step-down after a slow run (`Z_KEY`), still applies and still wins; his `?fps` screenshots would tell the two apart and did not reach this session.
+
 ## 2026-12-08 — Two trial ledges live on their own test course, as data, not behind a switch
 T-32. He asked to feel two answers to the shop step side by side. Both are a field on the ledge (`Feature.step`), and only the STEPS course lays ledges with it, in a fixed order so he meets each equally often (shop, shop, rail, bare, bare, cone). No course that has recordings changes, so `--verify` needs no switch yet. When he picks one it goes into the real patterns behind a `config.ts` switch like any feel change, and the loser and probably the course are deleted. The raised version covers the whole depth of the pavement on purpose: any pavement left in front of it says "go round".
 
