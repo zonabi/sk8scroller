@@ -18,6 +18,9 @@ const SCENARIOS = [
   ['stacks, bot', '?bot&seed=7&course=stacks', 25],
   ['stacks, no input', '?seed=3&course=stacks', 14],
   ['slopes, bot', '?bot&seed=7&course=slopes', 30],
+  // T-32: the two trial ledges — hit the raised one, roll past the set-back one, grind both
+  ['steps, bot', '?bot&seed=7&course=steps', 25],
+  ['steps, no input', '?seed=7&course=steps', 20],
   // the climbing bot goes up every apartment block: tall sprites, three decks, the camera climbing and coming back
   ['street, climbing bot', '?bot=climb&seed=7', 40],
   ['stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 40],

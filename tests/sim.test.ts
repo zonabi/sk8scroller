@@ -999,3 +999,38 @@ describe('a stacked fire escape (T-29i)', () => {
     expect(r.rodeStair).toBe(true); expect(r.sim.s.mode).toBe('grind'); expect(r.sim.s.grind).toBe(r.high); expect(r.sim.s.y).toBe(FLOOR3_H);
   });
 });
+
+describe('T-32: trial ledges', () => {
+  it('a ledge still stops you at its face, raised look or not', () => {
+    for (const step of [undefined, 'raised'] as const) {
+      const sim = mk();
+      sim.level.add('ledge', 100, 200, 16).step = step;
+      run(sim, 60);
+      expect(sim.s.lives).toBe(CFG.lives - 1);
+    }
+  });
+  it('T-32b: a set-back ledge is rolled straight past, and still grinds when landed on', () => {
+    const past = mk();
+    past.level.add('ledge', 100, 200, 16).step = 'setback';
+    run(past, 180);
+    expect(past.s.x).toBeGreaterThan(300);
+    expect(past.s.lives).toBe(CFG.lives);
+    expect(past.s.mode).toBe('ground');
+    const on = mk();
+    const f = on.level.add('ledge', 100, 300, 16); f.step = 'setback';
+    while (on.s.x < 90) on.step(press({}));
+    on.step(press({ jumpPressed: true }));
+    let ground = false;
+    for (let i = 0; i < 120 && on.s.mode !== 'grind'; i++) { on.step(press({})); if (on.s.mode === 'ground') ground = true; }
+    expect(ground).toBe(false);
+    expect(on.s.grind).toBe(f);
+  });
+  it('STEPS lays both kinds turn about, with and without a shop; no other course lays either', () => {
+    const lv = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course: 'steps' }).level;
+    lv.ensure(9000);
+    const ledges = lv.features.filter(f => f.kind === 'ledge'), shop = (f: typeof ledges[number]) => lv.features.some(g => g.skin === 'awning' && g.x < f.x + f.w && g.x + g.w > f.x);
+    expect(ledges.slice(0, 8).map(f => f.step)).toEqual(['raised', 'setback', 'raised', 'setback', 'raised', 'setback', 'raised', 'setback']);
+    expect(ledges.slice(0, 4).map(shop)).toEqual([true, true, false, false]);
+    for (const course of ['street', 'stacks', 'stage', 'slopes'] as const) { const o = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course }).level; o.ensure(9000); expect(o.features.some(f => f.step)).toBe(false); }
+  });
+});

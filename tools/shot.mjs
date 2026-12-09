@@ -57,6 +57,22 @@ for (const [name, want] of [['slopes-up', s => s[1] > 0], ['slopes-high', s => s
   await wait(name === 'slopes-high' ? 900 : 350);
   await page.screenshot({ path: `${out}/${name}.png` });
 }
+// T-32: the two trial ledges on the STEPS test course — coming up to the raised one, rolling past the set-back one, grinding each
+await page.goto('http://localhost:4179/?seed=7&course=steps');
+await wait(1200);
+await page.keyboard.press('Space');
+const ledgeAt = () => page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); if (!g.sim) return null; const s = g.sim.s, f = g.sim.level.features.find(f => f.kind === 'ledge' && f.x + f.w > s.x); return f ? [f.step, f.x - s.x, s.mode === 'grind' && s.grind === f && s.grindTime > 0.3] : null; });
+for (const [name, want] of [['steps-raised', l => l[0] === 'raised' && l[1] < 130], ['steps-setback', l => l[0] === 'setback' && l[1] < -40]]) {
+  for (let i = 0; i < 1500; i++) { const l = await ledgeAt(); if (l && want(l)) break; await wait(25); }
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
+await page.goto('http://localhost:4179/?bot&seed=7&course=steps');
+await wait(1200);
+await page.keyboard.press('Space');
+for (const [name, step] of [['steps-raised-grind', 'raised'], ['steps-setback-grind', 'setback']]) {
+  for (let i = 0; i < 1500; i++) { const l = await ledgeAt(); if (l && l[0] === step && l[2]) break; await wait(25); }
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
 // T-23: a finite stage — the start, a checkpoint with its crew pal, the finish gate, the results
 await page.goto('http://localhost:4179/?bot&seed=7&course=stage');
 await wait(1200);

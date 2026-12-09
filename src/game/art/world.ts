@@ -422,6 +422,32 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
     });
     return { pix: p, ox: 2, oy: H };
   }
+  if (f.kind === 'ledge' && f.step === 'raised') {
+    // T-32a: the pavement itself, stepped up. The same rows as the street tile (`street()`: wall line, 12 of slabs, kerb, ink)
+    // lifted by the ledge's height, and the kerb's face carried on down to the road — so nothing outlines it, nothing
+    // shadows it, and there is no pavement left in front of it to roll along. The kerb's lip is the coping you grind.
+    const h = Math.round(f.h * K), p = new Pix(w, h + 21), r = new Rng(f.id), x0 = Math.round(f.x * K);
+    p.each((x, y) => {
+      if (y === 0) return 0xd8d8e8;
+      if (y < 13) return (x0 + x) % 40 === 0 ? 0x6e6e84 : r.next() < 0.05 ? 0x8a8aa0 : 0x9c9cb0;
+      if (y < 16) return STEEL[y - 13];
+      if (y < h + 20) return 0x62627a;
+      return INK;
+    });
+    return { pix: p, ox: 0, oy: h + CURB + 1 };
+  }
+  if (f.kind === 'ledge' && f.step === 'setback') {
+    // T-32b: a low ledge standing back against the wall — its foot is the wall's foot, and it is dimmed like the wall —
+    // with the whole pavement clear in front of it. Its coping is where any ledge's coping is, and stays bright.
+    const h = Math.round(f.h * K), H = h - CURB - 1, p = new Pix(w + 2, H + 2), c = ramp(mix(0x9a9ab0, 0x1e1238, 0.28)), r = new Rng(f.id);
+    p.part(q => {
+      q.rect(1, 1, w, H, c[1]);
+      q.each((x, y, col) => col === -1 ? -1 : y > H - 2 ? c[0] : r.next() < 0.08 ? c[0] : r.next() < 0.05 ? c[2] : col);
+      for (let x = 1; x <= w; x++) { q.set(x, 1, STEEL[0]); q.set(x, 2, STEEL[1]); q.set(x, 3, STEEL[2]); q.set(x, 4, STEEL[3]); }   // coping
+      for (let x = 49; x < w; x += 48) q.rect(x, 5, 1, H - 4, c[0]);
+    });
+    return { pix: p, ox: 1, oy: h + 1 };
+  }
   if (f.kind === 'ledge') {
     const h = Math.round(f.h * K), p = new Pix(w + 2, h + 2), c = ramp(0x9a9ab0), r = new Rng(f.id);
     p.part(q => {

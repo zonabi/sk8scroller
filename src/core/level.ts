@@ -23,7 +23,15 @@ export interface Feature {
    * and the first one's sprite is the whole building.
    */
   block?: { x: number; w: number; floors: number; id: number; stack?: Feature[] };
+  /**
+   * T-32, ledges only: two trial versions of a ledge (only the STEPS test course lays them; an ordinary ledge has neither).
+   * 'raised' (T-32a) is looks only: the pavement itself stepping up, kerb and all — it skates exactly like any ledge, face included.
+   * 'setback' (T-32b) changes a rule: the ledge stands back against the wall and you roll straight past in front of it.
+   * It has no face to hit; land on it from above and it grinds like any other.
+   */
+  step?: LedgeStep;
 }
+export type LedgeStep = 'raised' | 'setback';
 /** T-24: a stretch where the ground itself climbs or drops, from height y0 to y1. Between slopes the ground is flat at the last y1. */
 export interface Slope { x: number; w: number; y0: number; y1: number }
 /**
@@ -49,13 +57,14 @@ export const topY = (f: Feature): number => (f.base ?? 0) + f.h;
  * Which course a level is. 'street' and 'stacks' are endless generated runs with different pattern pools; 'tutorial' starts empty
  * and is laid out lesson by lesson (core/tutorial.ts); 'stage' is finite, with a finish line and checkpoints (core/stage.ts).
  */
-export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes';
+export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes' | 'steps';
 /** Courses a player can pick on the menu. */
 export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
   { id: 'street', name: 'STREET', blurb: 'rails, ledges, apartment blocks' },
   { id: 'stacks', name: 'STACKS', blurb: 'rails above rails' },
   { id: 'stage', name: 'STAGE 1', blurb: 'finish line · 2 checkpoints' },
   { id: 'slopes', name: 'SLOPES', blurb: 'test course · hills' },
+  { id: 'steps', name: 'STEPS', blurb: 'test course · two ledges' },
 ];
 
 /** Length of the practice rail: about 10 seconds of grinding at early-run speed. */
@@ -239,6 +248,31 @@ const STACK_PATTERNS: typeof PATTERNS = [
   { name: 'barrier', weight: 1, minD: 0.1, make: (lv, x) => { lv.add('barrier', x, 12, 22); return 12; } },
 ];
 
+/**
+ * T-32: STEPS, a test course for the ledge people roll into. In his recordings every one of the 10 ledges hit without a
+ * jump was the front step of a shop (10 of 44 met; plain ledges: 0 of 20), so the course is shops with a step, the two
+ * trial ledges turn about — raised pavement (T-32a), then the one you roll past (T-32b) — and each once more with no shop,
+ * with a rail and a cone between to keep it moving. A fixed order, not the dice: he is comparing the two, so he should
+ * meet them equally often. Sizes are those of STACKS' ledge-under-rail and STREET's ledge.
+ */
+const shopStep = (step: LedgeStep): Pattern => (lv, x) => {
+  const w = lv.rng.int(260, 340);
+  lv.add('ledge', x, w, 16).step = step;
+  lv.add('rail', x + 80, w + 40, AWNING_H, undefined, 'awning');
+  return w + 120 + 60;
+};
+const bareStep = (step: LedgeStep): Pattern => (lv, x) => {
+  const w = lv.rng.int(130, 220);
+  lv.add('ledge', x, w, 16).step = step;
+  return w + 60;
+};
+const STEPS_ORDER: Pattern[] = [
+  shopStep('raised'), shopStep('setback'),
+  (lv, x) => { const w = lv.rng.int(180, 300); lv.add('rail', x, w, lv.rng.int(22, 28)); return w + 60; },
+  bareStep('raised'), bareStep('setback'),
+  (lv, x) => { lv.add('cone', x, 8, 10); return 8; },
+];
+
 export class Level {
   features: Feature[] = [];
   /** T-24: where the ground climbs and drops, in order. Empty on every course but 'slopes'. */
@@ -248,6 +282,8 @@ export class Level {
   /** Ground height where the next pattern will be laid. */
   private elev = 0;
   private sinceSlope = 0;
+  /** T-32: how many patterns the STEPS course has laid (it goes round a fixed order). */
+  private stepsLaid = 0;
   readonly rng: Rng;
   private genX = 500; // empty runway at the start
   private nextId = 1;
@@ -308,6 +344,12 @@ export class Level {
         this.terrain.push({ x: sx, w: SLOPE_RUN, y0: this.elev, y1: to });
         this.elev = to; this.sinceSlope = 0;
         this.genX = sx + SLOPE_RUN + (to ? 110 : 220);   // more room at the bottom of a drop: you arrive faster
+        continue;
+      }
+      if (this.course === 'steps') {
+        const len = STEPS_ORDER[this.stepsLaid++ % STEPS_ORDER.length](this, this.genX, 0);
+        this.genX += len + this.rng.range(230, 330);
+        this.features.sort((a, b) => a.x - b.x);
         continue;
       }
       this.sinceSlope++;

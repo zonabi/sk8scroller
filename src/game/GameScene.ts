@@ -109,7 +109,7 @@ export class GameScene extends Phaser.Scene {
     const wantTutorial = !!data?.tutorial && !this.bot && !playback;
     this.tut = null;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
-    const asked = q.get('course'), picked = asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' ? asked : save.course;
+    const asked = q.get('course'), picked = asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' || asked === 'steps' ? asked : save.course;
     this.sim = new Sim({ seed, skater: this.skater, playerLevel: levelForXp(save.xp), longRail: q.has('rail'), course: wantTutorial ? 'tutorial' : picked });
     // every human run is recorded (see core/replay.ts); ?replay=<file> plays one back instead
     this.rec = this.bot || playback || wantTutorial ? null : new Recorder();

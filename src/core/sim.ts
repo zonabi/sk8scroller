@@ -375,8 +375,8 @@ export class Sim {
       for (const f of this.level.near(s.x)) {
         if (isObstacle(f)) {
           if (s.x + CFG.halfW > f.x && s.x - CFG.halfW < f.x + f.w && s.y < topY(f)) { this.bail('obstacle', ev); break; }
-        } else if (f.kind === 'ledge' && s.grind !== f) {
-          // only the front face hurts: crossing it below the top
+        } else if (f.kind === 'ledge' && s.grind !== f && f.step !== 'setback') {
+          // only the front face hurts: crossing it below the top (T-32b: a ledge set back against the wall has no face in your way)
           if (prevX < f.x && s.x >= f.x && s.y < topY(f) - 3) { this.bail('obstacle', ev); break; }
         }
       }

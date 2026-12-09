@@ -1,6 +1,6 @@
 import { legacyLevelForXp, xpForLevel } from '../core/progression';
 
-export interface Save { /** 2 = XP on the P-11 curve */ v: number; xp: number; best: number; skaterId: string; tilt: boolean; mute: boolean; /** the how-to-play card has been shown once */ seenHow: boolean; /** P-13: swap the touch pads (tricks left, movement right) */ lefty: boolean; /** which course SKATE starts */ course: 'street' | 'stacks' | 'stage' | 'slopes'; /** T-23: best result per stage id */ stages: Record<string, { stars: number; best: number }> }
+export interface Save { /** 2 = XP on the P-11 curve */ v: number; xp: number; best: number; skaterId: string; tilt: boolean; mute: boolean; /** the how-to-play card has been shown once */ seenHow: boolean; /** P-13: swap the touch pads (tricks left, movement right) */ lefty: boolean; /** which course SKATE starts */ course: 'street' | 'stacks' | 'stage' | 'slopes' | 'steps'; /** T-23: best result per stage id */ stages: Record<string, { stars: number; best: number }> }
 const KEY = 'sk8scroller.save.v1';
 const DEFAULT: Save = { v: 2, xp: 0, best: 0, skaterId: 'rio', tilt: false, mute: false, seenHow: false, lefty: false, course: 'street', stages: {} };
 
