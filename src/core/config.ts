@@ -80,8 +80,8 @@ const DEF = {
   padInset: 26,             // gap from the side of the screen to the pad, art px. Was 14 before P-13a
   // T-33 the picture fits the screen (read by game/view.ts; the sim never looks at these)
   viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
-  viewZoom: 1,              // phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
-  playerAt: 0.234,          // phones only: where the skater sits, as a fraction of the screen's width from the left. 0.234 = as before (150 of 640)
+  viewZoom: 1.33,           // T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
+  playerAt: 0.27,           // T-33a, phones only: where the skater sits, as a fraction of the screen's width from the left: just clear of the left pad. 0.234 = as before (150 of 640)
   // P-14 one thumb across two trick buttons presses both
   padChordDeg: 15,          // a touch within this many degrees of the line between two trick buttons presses both; also lets a rolling thumb press the next button. 0 = off
   // P-15 jamming trick buttons on a rail costs balance

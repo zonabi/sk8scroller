@@ -38,10 +38,11 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
   for (let i = 0; i < 3600; i++) { if (await page.evaluate(() => { const s = window.__sk8.scene.getScene('game').sim?.s; return !!s && s.mode === 'grind' && s.grind.skin === 'fireescape' && s.grind.h > 140 && s.grindTime > 0.45; })) break; await wait(25); }
   await shot('balcony');
   console.log(name, await page.evaluate(() => document.getElementById('fps')?.textContent || ''), '· audit:', JSON.stringify(await page.evaluate(() => window.__sk8.scene.getScene('game').audit())));
-  // a run that ends: the results screen
-  await start('&bot&course=street&t=lives:1');
+  // the results screen
+  await start('&bot&course=street');
   await skate();
-  for (let i = 0; i < 2400; i++) { if (await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.mode === 'over')) break; await wait(50); }
+  await wait(1500);
+  await page.evaluate(() => window.__sk8.scene.getScene('game').finish());
   await wait(900); await shot('over');
   await page.close();
 }

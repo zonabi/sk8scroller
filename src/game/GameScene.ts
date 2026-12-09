@@ -456,7 +456,10 @@ export class GameScene extends Phaser.Scene {
     // world is drawn `cy` px lower; the skylines drop by less (backdrop.ts), which is the parallax.
     // T-25a: the dead zone is measured against this skater's own jump (height goes with air²), so a big-air skater's ordinary jump never moves it
     const air = this.sim.skater.air, basePx = this.sim.level.baseY(s.x) * K, above = s.y * K - basePx - CFG.camDeadzone * air * air;
-    const want = Phaser.Math.Clamp(basePx * CFG.camGround + (above > 0 ? above * CFG.camFollow : 0), 0, CAM_MAX);
+    // T-33a: on a zoomed-in screen there is less room above the street, so the camera also climbs as far as it takes to keep
+    // the skater's head and the balance meter in the picture (at zoom 1 the line above always asks for more than this does)
+    const fit = s.y * K + 60 - (V.gy - 42) / V.s;
+    const want = Phaser.Math.Clamp(Math.max(basePx * CFG.camGround + (above > 0 ? above * CFG.camFollow : 0), fit), 0, CAM_MAX);
     this.camY += (want - this.camY) * Math.min(1, CFG.camSpeed * this.dtDraw);
     const cy = this.cy = Math.round(this.camY), GROUND_Y = GROUND + cy;
     this.bg.scroll(camW * K, cy);
