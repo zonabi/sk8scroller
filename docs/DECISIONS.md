@@ -2,6 +2,9 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-08 — Two trial ledges live on their own test course, as data, not behind a switch
+T-32. He asked to feel two answers to the shop step side by side. Both are a field on the ledge (`Feature.step`), and only the STEPS course lays ledges with it, in a fixed order so he meets each equally often (shop, shop, rail, bare, bare, cone). No course that has recordings changes, so `--verify` needs no switch yet. When he picks one it goes into the real patterns behind a `config.ts` switch like any feel change, and the loser and probably the course are deleted. The raised version covers the whole depth of the pavement on purpose: any pavement left in front of it says "go round".
+
 ## 2026-12-08 — The stacked fire escape's stair is a rail you choose, not one you are put on
 T-29i. In his photo the stair's handrail is the only thing between two balconies a storey apart, and he named it as the way to "jump up to the next level". Three ways to use it were possible: scenery only (then the top balcony is unreachable), joined to the lower balcony like the long block (then nobody could ride the lower balcony to its end), or a rail you hop onto. The third keeps both lines and makes the building a fork: low road or high road. The stair starts at the lower rail's own height, so the hop is small and the window is wide (about 140 px before the stair to 40 after its foot at running speed). Its top is joined into the upper balcony (`join` on the balcony; `Level.joined` now accepts a rail that is already running where the other ends, not only one that starts there). Art: the first rail's sprite is the whole building with all its ironwork; the stair and the upper balcony are bar-only sprites laid over it, so the bright metal is exactly what can be ground. That one sprite is about 590 × 414 px, drawn the frame it scrolls in — the same phone question as T-29h, a little bigger.
 

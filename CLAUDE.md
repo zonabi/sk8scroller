@@ -19,7 +19,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run doors` — a shop and an apartment block's ground floor with a skater standing at each door, to `shots/doors.png`. Look at it after changing a building's ground floor: doors are sized against the skater (60 art px standing).
 - `npm run block` — the two three-storey blocks (the long one and the stacked one), each after a shop and an alley, skaters on the line, to `shots/block.png`. Look at it after touching `fireEscape()`.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
-- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
+- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`, `steps`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
 
 ## Architecture — the one rule
 
@@ -45,6 +45,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Add a skater | `src/core/skaters.ts` |
 | Tutorial lessons | `src/core/tutorial.ts` (what each lesson lays out and what passes it) + `src/game/tutorialText.ts` (the prompt for pads / keys / zones) |
 | Stages (finish line, checkpoints, stars) | `src/core/stage.ts` — a stage is data (`STAGES`); the rules are in `core/sim.ts` (`step` → `checkpoint` / `respawn` / `finish`), the layout in `Level.layOutStage`, the flags, gate and crew pals in `GameScene.buildStage`. `npm run sim` checks the bot finishes every stage without a restart |
+| The trial ledges (T-32) and their test course | `Feature.step` in `src/core/level.ts`: `'raised'` is looks only (art in `featureSprite`), `'setback'` has no face to hit (the one rule, in `core/sim.ts` collisions). Only the STEPS course lays them (`STEPS_ORDER`, a fixed order). When he picks one, move it to the real patterns behind a switch and retire the other |
 | Slopes (ground that climbs and drops) | `Level.terrain` / `baseY` / `slopeAt` and `Feature.base` in `src/core/level.ts`; the speed and jump terms in `core/sim.ts` (`slopeSpeed`, `slopeJump`); the sheared street art in `art/world.ts` (`streetSlope`) drawn by `GameScene.drawTerrain`. A sprite the frame did not place must be hidden or parked: the world layer leaves hidden objects out (`World.flush`), but it cannot know a sprite is stale |
 | The backdrop's layers | `backdrop.ts`: sky (still) · far and mid skylines · the block behind the street (`city-near`, `backstreet()` in `art/world.ts`, opaque on purpose) · wall · street. Each follows its own share of the scroll and of the camera's climb, and each must reach the bottom of the screen at any camera height |
 | Camera height and parallax | `GameScene.draw` works out `cy` (art px the camera has climbed) and draws the world that much lower; `World.scroll(artX, cy)` in `backdrop.ts` moves the street, wall and skylines by their own share. Anything new in the world layer must add `this.cy` to its y. Knobs: `cam*` in `config.ts` |
