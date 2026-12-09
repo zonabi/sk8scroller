@@ -82,6 +82,12 @@ const DEF = {
   viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
   viewZoom: 1.33,           // T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
   playerAt: 0.27,           // T-33a, phones only: where the skater sits, as a fraction of the screen's width from the left: just clear of the left pad. 0.234 = as before (150 of 640)
+  // T-34 portrait on a phone: the game in the top of the screen, the pads on a deck below it, like a handheld
+  portrait: 1,              // 1 = a phone held upright plays that way. 0 = it asks you to turn the phone, as before
+  portraitDeck: 0.33,       // how much of the screen's height the deck with the pads takes
+  portraitZoom: 1.33,       // how much bigger the world is drawn upright (snaps to whole pixels like viewZoom). The screen is narrow: 1.33 shows 300 art px of street (sideways: 585), 1 shows 400 with a smaller skater
+  playerAtPortrait: 0.17,   // where the skater sits upright, as a fraction of the screen's width from the left
+  padSizePortrait: 66,      // button diameter on the deck, art px (the screen is 400 wide)
   // P-14 one thumb across two trick buttons presses both
   padChordDeg: 15,          // a touch within this many degrees of the line between two trick buttons presses both; also lets a rolling thumb press the next button. 0 = off
   // P-15 jamming trick buttons on a rail costs balance
@@ -135,7 +141,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
-  viewFill: 0, viewZoom: 1, playerAt: 0.234,
+  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -149,6 +155,11 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'portrait', group: 'T-34 Portrait (trial)', label: 'Play with the phone upright', kind: 'toggle', hint: 'On = held upright, the game is in the top of the screen and the pads are on a deck below. Off = upright asks you to turn the phone' },
+  { key: 'portraitDeck', group: 'T-34 Portrait (trial)', label: 'Height of the deck with the pads', kind: 'slider', min: 0.25, max: 0.45, step: 0.01, hint: 'Share of the screen. 0.33 = a third' },
+  { key: 'portraitZoom', group: 'T-34 Portrait (trial)', label: 'Zoom upright', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'Snaps to whole pixels: 1, 1.33, 1.67 on most phones. At 1.33 you see about 0.7 s ahead at top speed (sideways: 1.2 s); at 1 about 1 s, with a smaller skater' },
+  { key: 'playerAtPortrait', group: 'T-34 Portrait (trial)', label: 'Where the skater sits upright', kind: 'slider', min: 0.1, max: 0.4, step: 0.005 },
+  { key: 'padSizePortrait', group: 'T-34 Portrait (trial)', label: 'Button size on the deck', kind: 'slider', min: 40, max: 78, step: 1 },
   { key: 'viewFill', group: 'T-33 Picture fits the screen', label: 'Fill a wide screen', kind: 'toggle', hint: 'On = no black bars at the sides on a phone held sideways (the picture shows more street). Off = always 16:9' },
   { key: 'viewZoom', group: 'T-33 Picture fits the screen', label: 'Zoom on a phone', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'How much bigger the skater and the street are drawn. Snaps to whole pixels, so on most phones the steps are 1, 1.33 and 1.67. Bigger = you see less of what is coming' },
   { key: 'playerAt', group: 'T-33 Picture fits the screen', label: 'Where the skater sits on a phone', kind: 'slider', min: 0.15, max: 0.45, step: 0.005, hint: 'Fraction of the screen from the left edge. Further right = clear of the left pad, but less warning of what is coming' },

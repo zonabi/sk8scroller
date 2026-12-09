@@ -37,6 +37,7 @@ type Drawable = Phaser.GameObjects.GameObject & { depth: number };
 export class World {
   private rt!: Phaser.GameObjects.RenderTexture;
   private sky: Phaser.GameObjects.Image;
+  private under: Phaser.GameObjects.Rectangle;
   private items: Drawable[] = [];
   private dirty = false;
   private shown: Drawable[] = [];
@@ -48,6 +49,8 @@ export class World {
 
   constructor(private scene: Phaser.Scene) {
     makeTextures(scene);
+    // T-34: a view taller than the sky picture shows what is behind it: the sky's own horizon colour, so a gap between far roofs is still sky
+    this.under = this.add(scene.add.rectangle(0, 0, MAX_W, ART_H * 2, 0xffd98a).setOrigin(0).setDepth(-6));
     this.sky = this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
     this.fit();
     this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
@@ -67,6 +70,7 @@ export class World {
     this.rt.camera.setScroll(0, V.wt);
     // the sky is one still picture, 640 wide: on a wider view it is scaled up to reach across
     this.sky.setScale(Math.max(1, V.ww / ART_W)).setY(Math.min(0, V.wt));
+    this.under.setY(V.wt).setVisible(V.wh > ART_H);
   }
   /** Move an object from the scene into the world layer. Draw order follows its depth. */
   add<T extends Drawable>(o: T): T {

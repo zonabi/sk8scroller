@@ -52,6 +52,8 @@ export class GameScene extends Phaser.Scene {
   private bg!: World;
   private fx!: Phaser.GameObjects.Graphics;
   private gfx!: Phaser.GameObjects.Graphics;
+  /** T-34: the deck under the game on a phone held upright. */
+  private deck!: Phaser.GameObjects.Graphics;
   private player!: Phaser.GameObjects.Image;
   private shadow!: Phaser.GameObjects.Image;
   private feats = new Map<number, FeatSprite>();
@@ -134,6 +136,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(SPRITE.ox / SPRITE.frame, (SPRITE.gy + 1 - BODY) / SPRITE.frame).setDepth(20));
     this.fx = this.bg.add(this.add.graphics().setDepth(30));   // pixel sparks: part of the world
     this.gfx = this.add.graphics().setDepth(50);                // balance meter: sharp UI
+    this.deck = this.add.graphics().setDepth(95);
 
     // where each of these sits is set in placeHud(), so the layout can change with the window (T-33)
     this.scoreLabel = graf(this, 0, 0, 'score', { size: 9, fill: PAL.white, angle: -4 });
@@ -455,7 +458,7 @@ export class GameScene extends Phaser.Scene {
     // T-25: the camera climbs with the ground, and part of the way with you once you are well above it. Everything in the
     // world is drawn `cy` px lower; the skylines drop by less (backdrop.ts), which is the parallax.
     // T-25a: the dead zone is measured against this skater's own jump (height goes with air²), so a big-air skater's ordinary jump never moves it
-    const air = this.sim.skater.air, basePx = this.sim.level.baseY(s.x) * K, above = s.y * K - basePx - CFG.camDeadzone * air * air;
+    const air = this.sim.skater.air, basePx = this.sim.level.baseY(s.x) * K, above = s.y * K - basePx - CFG.camDeadzone * air * air - Math.max(0, V.gy / V.s - GROUND);   // T-34: a taller view has more room above the street before it needs to follow
     // T-33a: on a zoomed-in screen there is less room above the street, so the camera also climbs as far as it takes to keep
     // the skater's head and the balance meter in the picture (at zoom 1 the line above always asks for more than this does)
     const fit = s.y * K + 60 - (V.gy - 42) / V.s;
@@ -536,7 +539,13 @@ export class GameScene extends Phaser.Scene {
   // ---- layout (T-33) ---------------------------------------------------------
   /** Put the HUD where this screen wants it. Called at the start and whenever the layout changes. */
   private placeHud(): void {
-    const l = V.safeL, r = AW - V.safeR, t = V.safeT;
+    const l = V.safeL, r = AW - V.safeR, t = V.safeT, d = this.deck;
+    d.clear();
+    if (V.portrait) {
+      d.fillStyle(PAL.ink, 1).fillRect(0, V.gh, AW, V.deck);
+      d.fillStyle(PAL.night, 1).fillRoundedRect(6, V.gh + 9, AW - 12, V.deck - 15 - V.safeB, 16);
+      d.fillStyle(PAL.magenta, 1).fillRect(0, V.gh, AW, 2).fillStyle(PAL.cyan, 1).fillRect(0, V.gh + 2, AW, 1);
+    }
     this.scoreLabel.x = 12 + l; this.scoreLabel.y = 5 + t;
     this.scoreText.setPosition(12 + l, 34 + t);
     this.fakieTag.x = 14 + l; this.fakieTag.y = 52 + t;
@@ -594,7 +603,7 @@ export class GameScene extends Phaser.Scene {
       const rec = this.snapshot();
       void saveRun(rec).then(file => {
         if (!this.scene.isActive()) return;
-        const note = graf(this, AW / 2, AH - 14, file ? `run recorded${rec.marks.length ? ` · ${rec.marks.length} flag${rec.marks.length > 1 ? 's' : ''}` : ''}` : 'tap to save this run to a file', { size: 8, fill: PAL.steel, ephemeral: true }).setOrigin(0.5);
+        const note = graf(this, AW / 2, V.gh - 14, file ? `run recorded${rec.marks.length ? ` · ${rec.marks.length} flag${rec.marks.length > 1 ? 's' : ''}` : ''}` : 'tap to save this run to a file', { size: 8, fill: PAL.steel, ephemeral: true }).setOrigin(0.5);
         if (!file) note.button(downloadLastRun);
       });
     }
@@ -608,23 +617,25 @@ export class GameScene extends Phaser.Scene {
     if (!this.bot && this.runMs > 8000 && this.slowMs / this.runMs > 0.3 && Z > 2) localStorage.setItem(Z_KEY, String(Z - 1));
 
     const st = this.sim.stage, cleared = !!st && this.sim.s.finished;
+    // T-34: upright, the results sit in the middle of the game picture and the buttons go down on the deck, under the thumbs
+    const oy = V.portrait ? Math.max(0, Math.round((V.gh - 290) / 2)) : 0, fit = (g: Graf): Graf => { this.fitWidth(g); return g; };
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.72).setOrigin(0).setDepth(90);
     const levelUp = (y: number): void => {
       if (after <= before) return;
       const names: string[] = [];
       for (let l = before + 1; l <= after; l++) names.push(...unlocksAt(l).map(t => t.name));
-      graf(this, AW / 2, y, `LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), { font: 'piece', size: 20, fill: [PAL.green, PAL.cyan], angle: 2, ephemeral: true }).setOrigin(0.5);
+      fit(graf(this, AW / 2, y + oy, `LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), { font: 'piece', size: 20, fill: [PAL.green, PAL.cyan], angle: 2, ephemeral: true }).setOrigin(0.5));
     };
-    const score = (y: number, scale: number) => num(this, AW / 2, y, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0.5, '0123456789').setText(`${total}`).setScale(scale);
+    const score = (y: number, scale: number) => num(this, AW / 2, y, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0.5, '0123456789').setText(`${total}`).setScale(scale).setY(y + oy);
     if (cleared) {
       // a stage: what you earned, as three stars
       const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t };
       const stars = stageStars(st, r), labels = STAR_LABELS(st), count = stars.filter(Boolean).length;
       if (real) { const old = save.stages[st.id]; save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, count), best: Math.max(old?.best ?? 0, total) }; writeSave(save); }
-      graf(this, AW / 2, 44, 'STAGE CLEAR', { font: 'piece', size: 46, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5);
+      fit(graf(this, AW / 2, 44 + oy, 'STAGE CLEAR', { font: 'piece', size: 46, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5));
       const g = this.add.graphics().setDepth(95);
       stars.forEach((on, i) => {
-        const cx = AW / 2 + (i - 1) * 92, cy = 104, pts: number[] = [];
+        const cx = AW / 2 + (i - 1) * 92, cy = 104 + oy, pts: number[] = [];
         for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rad = k % 2 ? 7.5 : 18; pts.push(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
         g.fillStyle(PAL.ink, 1).fillCircle(cx + 2, cy + 3, 21);
         g.fillStyle(on ? PAL.yellow : PAL.plum, 1).lineStyle(2.5, on ? PAL.orange : PAL.ink, 1);
@@ -633,17 +644,18 @@ export class GameScene extends Phaser.Scene {
       });
       score(164, 1.15);
       const secs = Math.round(r.seconds);
-      graf(this, AW / 2, 200, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5);
+      fit(graf(this, AW / 2, 200 + oy, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5));
       levelUp(226);
     } else {
-      graf(this, AW / 2, 62, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5);
+      fit(graf(this, AW / 2, 62 + oy, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5));
       score(128, 1.45);
-      graf(this, AW / 2, 176, `best combo ${this.sim.s.bestCombo}   ·   ${this.sim.distance} m   ·   +${gained} xp`, { size: 12, ephemeral: true }).setOrigin(0.5);
+      fit(graf(this, AW / 2, 176 + oy, `best combo ${this.sim.s.bestCombo}   ·   ${this.sim.distance} m   ·   +${gained} xp`, { size: 12, ephemeral: true }).setOrigin(0.5));
       levelUp(208);
     }
     this.time.delayedCall(500, () => {
-      graf(this, AW / 2 - 90, 266, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
-      graf(this, AW / 2 + 110, 268, 'menu', { font: 'piece', size: 26, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
+      const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 266;
+      graf(this, AW / 2 - 90, by, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
+      graf(this, AW / 2 + 110, by + 2, 'menu', { font: 'piece', size: 26, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
       this.input.keyboard?.once('keydown-SPACE', () => this.scene.restart({ tutorial: false }));
     });
   }

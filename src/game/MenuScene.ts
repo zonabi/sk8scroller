@@ -32,10 +32,19 @@ export class MenuScene extends Phaser.Scene {
     bootMark('world');
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.45).setOrigin(0);
 
+    // T-34: upright, the same pieces are stacked down the screen: title, skaters two by two, SKATE, course, how to play.
+    // `sp` spreads them over whatever height there is beyond the shortest upright screen.
+    const tall = V.portrait, cx = AW / 2, sp = tall ? AH - V.safeT - V.safeB - 660 : 0, top = V.safeT;
+    const titleY = tall ? top + 118 + sp * 0.08 : 44, cardK = tall ? 0.9 : 1;
+    const cardAt = (i: number): [number, number] => tall ? [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (132 + sp * 0.1)] : [cx - 222 + i * 148, 170];
+    const skateY = tall ? top + 478 + sp * 0.45 : 268, courseX = tall ? cx : cx + 196, courseY = tall ? top + 556 + sp * 0.6 : 268, howY = tall ? top + 612 + sp * 0.72 : 322;
+
     // the piece
-    drips(this, AW / 2 - 150, 70, 300, PAL.pink, 4);
-    graf(this, AW / 2, 44, 'SK8SCROLLER', { font: 'piece', size: 54, fill: [PAL.yellow, PAL.pink], block: PAL.cyan, angle: -3, outlineWidth: 9 }).setOrigin(0.5);
-    graf(this, AW / 2 + 120, 80, 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
+    const title = graf(this, cx, titleY, 'SK8SCROLLER', { font: 'piece', size: 54, fill: [PAL.yellow, PAL.pink], block: PAL.cyan, angle: -3, outlineWidth: 9 }).setOrigin(0.5);
+    const tk = Math.min(1, (AW - 12) / title.textWidth);
+    title.setScale(tk);
+    drips(this, cx - 150 * tk, titleY + 26 * tk, 300 * tk, PAL.pink, 4);
+    graf(this, cx + (tall ? 96 : 120), titleY + (tall ? 30 : 36), 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
 
     const lvl = levelForXp(this.save.xp);
     const next = lvl < MAX_LEVEL ? `${this.save.xp}/${xpForLevel(lvl + 1)} xp` : 'max';
@@ -50,12 +59,12 @@ export class MenuScene extends Phaser.Scene {
       this.save.skaterId = id; writeSave(this.save);
       cards.forEach((c, i) => {
         const on = SKATERS[i].id === id;
-        this.tweens.add({ targets: c, scale: on ? 1.12 : 0.94, angle: on ? 0 : [-4, 3, -2, 4][i], y: on ? 162 : 170, duration: 140, ease: 'Back.easeOut' });
+        this.tweens.add({ targets: c, scale: (on ? 1.12 : 0.94) * cardK, angle: on ? 0 : [-4, 3, -2, 4][i], y: cardAt(i)[1] - (on ? 8 : 0), duration: 140, ease: 'Back.easeOut' });
         c.setDepth(on ? 60 : 50);
       });
     };
     SKATERS.forEach((sk, i) => {
-      const c = this.add.container(AW / 2 - 222 + i * 148, 170), w = 122, h = 132;
+      const c = this.add.container(...cardAt(i)), w = 122, h = 132;
       const g = this.add.graphics();
       g.fillStyle(PAL.ink, 0.5).fillRoundedRect(-w / 2 + 3, -h / 2 + 4, w, h, 7);
       g.fillStyle(PAL.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
@@ -82,7 +91,7 @@ export class MenuScene extends Phaser.Scene {
     });
     select(this.save.skaterId);
 
-    const play = graf(this, AW / 2, 268, 'SKATE!', { font: 'spray', size: 40, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -2 }).setOrigin(0.5);
+    const play = graf(this, cx, skateY, 'SKATE!', { font: 'spray', size: 40, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -2 }).setOrigin(0.5);
     this.tweens.add({ targets: play, scale: 1.07, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
     const go = (tutorial = false) => { sfx.play('go'); this.scene.start('game', { tutorial }); };
     // the controls card: opened from the menu, and once by itself before the very first run
@@ -104,25 +113,25 @@ export class MenuScene extends Phaser.Scene {
     const courseLabel = (c: Save['course']) => { const d = COURSES.find(x => x.id === c)!; return `${d.name}\n${c === 'stage' ? `finish line · ${this.save.stages[STAGES[0].id]?.stars ?? 0} of 3 stars` : d.blurb}`; };
     const courseStyle = { size: 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
     for (const c of COURSES) warm(this, courseLabel(c.id as Save['course']), courseStyle);
-    const cx = AW / 2 + 196, cy = 268;
-    const sticker = this.add.graphics().setDepth(99).setPosition(cx, cy).setAngle(2);
+    const cy = courseY;
+    const sticker = this.add.graphics().setDepth(99).setPosition(courseX, cy).setAngle(2);
     sticker.fillStyle(PAL.ink, 0.35).fillRoundedRect(-74, -16, 152, 38, 5);
     sticker.fillStyle(PAL.cyan, 1).fillRoundedRect(-76, -19, 152, 38, 5);
     sticker.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-76, -19, 152, 38, 5);
-    graf(this, cx, cy - 27, 'course — tap to change', { size: 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
-    const course = graf(this, cx, cy, courseLabel(this.save.course), courseStyle).setOrigin(0.5);
+    graf(this, courseX, cy - 27, 'course — tap to change', { size: 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
+    const course = graf(this, courseX, cy, courseLabel(this.save.course), courseStyle).setOrigin(0.5);
     const flip = () => { this.save.course = COURSES[(COURSES.findIndex(c => c.id === this.save.course) + 1) % COURSES.length].id as Save['course']; writeSave(this.save); course.setText(courseLabel(this.save.course)); sfx.play('tap'); };
     sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', flip);
     this.input.keyboard?.on('keydown-C', flip);
 
     // how to play, on a strip of tape
-    const tip = graf(this, AW / 2, 322, 'HOW TO PLAY', { font: 'marker', size: 15, fill: PAL.ink, outlineWidth: 0, angle: -1.5 }).setOrigin(0.5);
-    const tapeG = this.add.graphics().setDepth(99).setPosition(AW / 2, 322).setAngle(-1.5);
+    const tip = graf(this, cx, howY, 'HOW TO PLAY', { font: 'marker', size: 15, fill: PAL.ink, outlineWidth: 0, angle: -1.5 }).setOrigin(0.5);
+    const tapeG = this.add.graphics().setDepth(99).setPosition(cx, howY).setAngle(-1.5);
     tapeG.fillStyle(PAL.ink, 0.35).fillRect(-tip.textWidth / 2 - 7, -11, tip.textWidth + 18, 26);
     tapeG.fillStyle(0xf6e7a1, 0.95).fillRect(-tip.textWidth / 2 - 9, -13, tip.textWidth + 18, 26);
     tapeG.setInteractive(new Phaser.Geom.Rectangle(-tip.textWidth / 2 - 14, -18, tip.textWidth + 28, 36), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => how(false));
     tip.button(() => how(false));
-    graf(this, AW / 2, 348, 'controls, tips and the tutorial · on a keyboard: H · C changes course · M mutes', { size: 7, fill: PAL.white, outlineWidth: 2 }).setOrigin(0.5);
+    if (!tall) graf(this, cx, 348, 'controls, tips and the tutorial · on a keyboard: H · C changes course · M mutes', { size: 7, fill: PAL.white, outlineWidth: 2 }).setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-M', () => { this.save.mute = !this.save.mute; writeSave(this.save); sfx.setMuted(this.save.mute); sfx.play('tap'); });
 

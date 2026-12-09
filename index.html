@@ -136,7 +136,8 @@
   body.can-pause:not(.in-game) #pause { margin-left: -22px; }
   #how .foot { margin: 8px 0 0; color: #9aa3b8; font-size: 12px; } #how .foot b { color: #f6e7a1; }
   #fps { position: fixed; left: 4px; bottom: 4px; color: #3dff8f; font: 12px monospace; z-index: 6; pointer-events: none; }
-  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  @media (orientation: portrait) and (pointer: coarse) { body.no-portrait #rotate { display: flex; } }
+  @media (orientation: portrait) { #how .pads, #how .zones { flex-direction: column; align-items: center; } #how .pad, #how .zones > div { width: 100%; box-sizing: border-box; } }
 </style>
 </head>
 <body>

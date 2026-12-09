@@ -38,12 +38,32 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
   for (let i = 0; i < 3600; i++) { if (await page.evaluate(() => { const s = window.__sk8.scene.getScene('game').sim?.s; return !!s && s.mode === 'grind' && s.grind.skin === 'fireescape' && s.grind.h > 140 && s.grindTime > 0.45; })) break; await wait(25); }
   await shot('balcony');
   console.log(name, await page.evaluate(() => document.getElementById('fps')?.textContent || ''), '· audit:', JSON.stringify(await page.evaluate(() => window.__sk8.scene.getScene('game').audit())));
+  // turn the phone mid-run: the run pauses itself and is laid out for the new shape; turn it back and it carries on
+  if (name === 'land') {
+    await start('&course=street');
+    await skate();
+    await wait(1500);
+    const at = () => page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return [Math.round(g.sim.s.x), g.sim.s.mode, !!document.querySelector('.panel')]; });
+    const before = await at();
+    await page.setViewport({ width: 390, height: 750, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    await wait(1200);
+    const turned = await at();
+    await page.screenshot({ path: `${out}/phone-turned-paused.png` });
+    await page.evaluate(() => [...document.querySelectorAll('.panel button')].find(b => /resume|back|skate/i.test(b.textContent))?.click());
+    await wait(700);
+    await page.screenshot({ path: `${out}/phone-turned-resumed.png` });
+    const after = await at();
+    console.log('turned mid-run: x, mode, sheet open — before', JSON.stringify(before), 'turned', JSON.stringify(turned), 'resumed', JSON.stringify(after), '· audit:', JSON.stringify(await page.evaluate(() => window.__sk8.scene.getScene('game').audit())));
+    await page.setViewport({ width, height, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    await wait(1200);
+    await page.screenshot({ path: `${out}/phone-turned-back.png` });
+  }
   // the results screen
   await start('&bot&course=street');
   await skate();
   await wait(1500);
   await page.evaluate(() => window.__sk8.scene.getScene('game').finish());
-  await wait(900); await shot('over');
+  await wait(1600); await shot('over');
   await page.close();
 }
 await browser.close(); await server.close();

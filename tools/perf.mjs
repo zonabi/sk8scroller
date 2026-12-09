@@ -8,7 +8,9 @@ const chrome = process.env.CHROME ?? ['/usr/bin/google-chrome', '/Applications/G
 const server = await preview({ preview: { port: 4178 } });
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage();
-await page.setViewport({ width: 1440, height: 810, deviceScaleFactor: 2 });
+// VIEW=phone or VIEW=upright measures an iPhone-sized touch screen instead (T-33, T-34)
+const PHONE = { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+await page.setViewport(process.env.VIEW === 'phone' ? PHONE : process.env.VIEW === 'upright' ? { ...PHONE, width: 390, height: 750 } : { width: 1440, height: 810, deviceScaleFactor: 2 });
 const cdp = await page.createCDPSession();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const top = (profile, n = 12) => {
@@ -24,7 +26,7 @@ const t0 = Date.now();
 await page.goto('http://localhost:4178/?bot&fps&seed=7' + (process.argv[2] ?? ''));
 await page.waitForFunction(() => window.__sk8?.scene?.isActive('menu'), { timeout: 120000 });
 await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-console.log(`LOAD to first menu frame: ${Date.now() - t0} ms   (zoom Z=${await page.evaluate(() => window.__sk8.config.width / 640)})`);
+console.log(`LOAD to first menu frame: ${Date.now() - t0} ms   (zoom Z=${await page.evaluate(() => window.__sk8.scale.height / window.__sk8.scene.getScene('menu').cameras.main.worldView.height)})`);
 console.log(top((await cdp.send('Profiler.stop')).profile));
 
 const boot = await page.evaluate(() => ({ ...window.__sk8perf }));

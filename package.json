@@ -1,7 +1,7 @@
 {
   "name": "sk8scroller",
   "private": true,
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -19,6 +19,7 @@
     "replay": "tsx tools/replay.ts",
     "check": "npm run typecheck && npm run test && npm run sim && npm run replay -- --verify",
     "shots": "npm run build && node tools/shot.mjs",
+    "phone": "npm run build && node tools/phone.mjs",
     "perf": "npm run build && node tools/perf.mjs",
     "qa": "npm run build && node tools/qa.mjs"
   },

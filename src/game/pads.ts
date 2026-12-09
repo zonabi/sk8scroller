@@ -30,6 +30,14 @@ export const padsLefty = (): boolean => lefty;
 const G = { size: 0, d: 0, reach: 0, lx: 0, rx: 0, y: 0 };
 /** Pad geometry in art units, read from the live tuning. */
 function geom(): typeof G {
+  if (V.portrait) {
+    // T-34: on the deck under the game, one pad in each half
+    const size = CFG.padSizePortrait, d = size * 0.76, half = d + size / 2;
+    G.size = size; G.d = d; G.reach = half + size * 0.3;
+    G.lx = Math.max(half + 4, AW * 0.25); G.rx = AW - G.lx;
+    G.y = V.gh + (V.deck - V.safeB) / 2 + 2;
+    return G;
+  }
   const size = IS_TABLET ? CFG.padSizeTablet : CFG.padSize, inset = IS_TABLET ? CFG.padInsetTablet : CFG.padInset, d = size * 0.76, half = d + size / 2;
   G.size = size; G.d = d;
   G.reach = half + size * 0.3;                       // a thumb that lands a little outside a button still counts
@@ -98,7 +106,7 @@ export class PadView {
   private glow: Phaser.GameObjects.Image[] = [];
   private tip: Phaser.GameObjects.Image;
   constructor(scene: Phaser.Scene) {
-    const g = geom(), a = IS_TABLET ? CFG.padAlphaTablet : CFG.padAlpha, glow = glowTexture(scene, g);
+    const g = geom(), a = V.portrait ? 0.9 : IS_TABLET ? CFG.padAlphaTablet : CFG.padAlpha, glow = glowTexture(scene, g);
     for (let side = 0; side < 2; side++) {
       const cx = (side === 1) !== lefty ? g.rx : g.lx;
       this.base.push(scene.add.image(cx, g.y, padTexture(scene, side, g)).setScale(1 / Z).setAlpha(a).setDepth(96));

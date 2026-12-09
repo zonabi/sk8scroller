@@ -11,7 +11,8 @@ const PORT = 4181, base = `http://localhost:${PORT}/`;
 const server = await preview({ preview: { port: PORT } });
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-/** name, url query, seconds to watch, optional driver run once the game scene is up */
+const PHONE = { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, UPRIGHT = { ...PHONE, width: 390, height: 750 };
+/** name, url query, seconds to watch, optional driver run once the game scene is up, optional viewport (default: a 1280×720 desktop) */
 const SCENARIOS = [
   ['street, bot', '?bot&seed=7', 25],
   ['street, no input (slams, game over)', '?seed=7', 14],
@@ -37,12 +38,25 @@ const SCENARIOS = [
     for (let i = 0; i < 200; i++) { if (await page.evaluate(() => window.__sk8.scene.getScene('game').sim.s.continues > 0)) return; await wait(40); }
     throw new Error('the skater was never sent back to the checkpoint');
   }],
+  // T-33 / T-34: a phone's picture is wider, zoomed and (upright) taller, so "on screen" is a different window onto the world
+  ['phone sideways: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, PHONE],
+  ['phone sideways: slopes, bot', '?bot&seed=7&course=slopes', 25, null, PHONE],
+  ['phone upright: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, UPRIGHT],
+  ['phone upright: stage, no input (sent back to the start)', '?seed=7&course=stage', 25, null, UPRIGHT],
+  // turning the phone mid-run lays the picture out again; nothing may be left where the old layout had it
+  ['phone turned upright and back mid-run', '?bot&seed=7', 20, async page => {
+    await wait(4000); await page.setViewport(UPRIGHT);
+    await wait(5000); await page.setViewport(PHONE);
+    await wait(4000);
+    const v = await page.evaluate(() => { const g = window.__sk8; return [g.scale.width / g.canvas.getBoundingClientRect().width, innerWidth > innerHeight]; });
+    if (!v[1] || Math.abs(v[0] - 2340 / 844) > 0.05) throw new Error(`after turning back the canvas is not laid out for a sideways phone (${v})`);
+  }, PHONE],
 ];
 
 let failed = 0;
-for (const [name, query, secs, drive] of SCENARIOS) {
+for (const [name, query, secs, drive, view] of SCENARIOS) {
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 720 });
+  await page.setViewport(view ?? { width: 1280, height: 720 });
   const errors = [], found = new Map();
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

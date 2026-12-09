@@ -17,6 +17,11 @@ export const ART_H = 360;
  */
 export let AW = ART_W;
 export let AH = ART_H;
+/**
+ * T-34: an upright picture is 400 art units across — a little more than the 360 a sideways one is tall, so that one zoom
+ * step up (4 canvas px per art px on a ×3 phone) still shows 300 art px of street — and between these heights.
+ */
+export const PORTRAIT_W = 400, PORTRAIT_MIN = 620, PORTRAIT_MAX = 900;
 /** The widest the picture goes, art units (a 2.37:1 screen). Past that the sides are letterboxed again. */
 export const MAX_W = 852;
 export const Z_KEY = 'sk8scroller.zcap';
@@ -66,6 +71,8 @@ export const V = {
   ww: ART_W, wh: ART_H, wt: 0,
   /** Height of the game picture, UI units (all of AH, except in portrait where the controls sit below it). */
   gh: ART_H,
+  /** T-34: a phone held upright — the game picture on top, a deck `deck` art units tall with the pads below it. */
+  portrait: false, deck: 0,
   /** Where the skating line (GROUND) falls on screen, UI y. */
   gy: 304,
   /** Screen edges to keep lettering and buttons clear of (notch, rounded corners, home bar), UI units. */
@@ -86,9 +93,18 @@ const M = { ...V, aw: ART_W, ah: ART_H, px: 150 };
 /** Work the layout out for the window as it is now, without applying it. */
 function measure(): typeof M {
   const el = document.getElementById('game'), w = el?.clientWidth || window.innerWidth, h = el?.clientHeight || window.innerHeight || 1;
-  M.ah = ART_H; M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, MAX_W) : ART_W;
-  M.gh = M.ah; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1; M.gy = GROUND;
-  M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
+  M.portrait = !!CFG.portrait && IS_PHONE && h > w;
+  if (M.portrait) {
+    // T-34: as tall as the screen; the game gets what the deck leaves
+    M.aw = PORTRAIT_W; M.ah = clampN(even((PORTRAIT_W * h) / w), PORTRAIT_MIN, PORTRAIT_MAX);
+    M.deck = Math.round(M.ah * CFG.portraitDeck); M.gh = M.ah - M.deck;
+    M.s = snap(CFG.portraitZoom); M.gy = M.gh - 44;
+    M.px = Math.round((M.aw / M.s) * CFG.playerAtPortrait);
+  } else {
+    M.ah = ART_H; M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, MAX_W) : ART_W;
+    M.deck = 0; M.gh = M.ah; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1; M.gy = GROUND;
+    M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
+  }
   M.ww = Math.ceil(M.aw / M.s); M.wh = Math.ceil(M.gh / M.s); M.wt = GROUND - Math.round(M.gy / M.s);
   // the notch and rounded corners: CSS knows them (env(safe-area-inset-*)); turn them into art units, less any letterbox bar that already covers them
   if (!probe) {
@@ -99,7 +115,7 @@ function measure(): typeof M {
   const cs = getComputedStyle(probe), css = Math.min(w / M.aw, h / M.ah), barX = (w - M.aw * css) / 2, barY = (h - M.ah * css) / 2;
   const inset = (v: string, bar: number): number => Math.max(0, Math.round(((parseFloat(v) || 0) - bar) / css));
   M.safeL = inset(cs.paddingLeft, barX); M.safeR = inset(cs.paddingRight, barX); M.safeT = inset(cs.paddingTop, barY); M.safeB = inset(cs.paddingBottom, barY);
-  M.key = `${M.aw}x${M.ah}/${M.gh}@${M.s}:${M.px}:${M.safeL},${M.safeR},${M.safeT},${M.safeB}`;
+  M.key = `${M.portrait ? 'p' : 'l'}${M.aw}x${M.ah}/${M.gh}@${M.s}:${M.px}:${M.safeL},${M.safeR},${M.safeT},${M.safeB}`;
   return M;
 }
 /** Has the window (or a layout knob) changed since `layout()` last ran? Cheap enough to ask a few times a second. */
@@ -107,8 +123,11 @@ export const viewStale = (): boolean => measure().key !== V.key;
 /** Lay the picture out for the window as it is now. Returns true if anything changed. */
 export function layout(): boolean {
   const m = measure();
+  // upright without T-34: the page asks for the phone to be turned (index.html, #rotate)
+  document.body.classList.toggle('no-portrait', !(CFG.portrait && IS_PHONE));
   if (m.key === V.key) return false;
   AW = m.aw; AH = m.ah; PLAYER_X = m.px;
+  V.portrait = m.portrait; V.deck = m.deck;
   V.s = m.s; V.ww = m.ww; V.wh = m.wh; V.wt = m.wt; V.gh = m.gh; V.gy = m.gy;
   V.safeL = m.safeL; V.safeR = m.safeR; V.safeT = m.safeT; V.safeB = m.safeB; V.key = m.key;
   return true;

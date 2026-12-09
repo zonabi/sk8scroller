@@ -5,6 +5,8 @@
  * iPhone Safari has no full-screen API for web pages. There the button explains the only route:
  * Share → Add to Home Screen, which launches the game chrome-less via the web manifest.
  */
+import { V } from './view';
+
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
 
@@ -30,7 +32,7 @@ export function initFullscreen(): void {
       if (active()) { await (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.()); return; }
       await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen?.());
       // Android can also be held in landscape while full screen; elsewhere this just rejects
-      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});
+      if (!V.portrait) await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});
     } catch { /* user declined or the browser refused: nothing to do */ }
   });
 }
