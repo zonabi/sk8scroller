@@ -97,6 +97,15 @@ How feel changes are made on this project, and the record of each one.
 - *Jump presses that did nothing:* 34 in 26.9 min, 3 within reach of a jump buffer. P-19 stays parked.
 - *His word (2026-12-09 night):* iPad upright "is what I imagined, it feels buttery, fast paced, cool good retro 16-bit graphics and its fun. The character is big and zoomed in"; the X/A/B/Y pad "on real devices feels great"; sideways on the phone "character is still too small"; menu text too small on the phone either way up; points sounds "too high pitched and super mario style"; STAGE 1 "too simple… should have some buildings".
 
+**S15 (2026-12-10 evening, Mac keyboard, 0.25.0; read the same night, not kept as golden runs).** His first play of the six stages: one run each, all exact. TANK on Austin 1–3, RIO on New York 1–3. 8.2 min, 59 fps.
+- *Every stage finished first try with no restart and the second star met* (105–232% of it), so all three stars on all six at the first attempt. 6 bails in 8.2 min (0.7 a minute; S14 was about 2): 3 unfinished tricks, 2 balance, 1 obstacle. He never ended a stage under 3 lives.
+- *Scores:* Austin 24,312 · 19,280 · 34,809; New York 25,139 · 53,731 · 53,796 (mean 35,178). Against the bots' medians (plain / climbing): atx1 8,960 / 16,912 · atx2 14,619 / 21,263 · atx3 27,850 / 31,335 · stage1 14,568 / 26,118 · nyc2 28,725 / 39,896 · nyc3 39,326 / 44,471. He beats the climbing bot on five of six.
+- *A score is its biggest combos:* the top three banked combos are 61–84% of each score, the single biggest 31–44%. New York 3: one 32-trick combo, 22,323. Combos banked per stage 6–12; of 8 tricks or more: 9 of 54.
+- *Points a second:* Austin 370 · 235 · 339, New York 397 · 677 · 536. Different skaters per city, so not a clean comparison, but New York has the tall lines (third-floor grinds: 6 in New York, 0 in Austin).
+- *Pick-ups:* 28 of 36. Missed: 4 of the 5 on a third floor, 2 over an awning, 1 on a second floor, the life on Austin 1. Both lives on New York 3's and Austin 1's hardest spots went uncollected.
+- *Time:* grinding 13–28%, in the air 33–45%, on the street 31–54% (Austin more street).
+- One sample per stage: enough to say the stars are too low, not enough to set them.
+
 **His first word on the trial ledges (T-32, 2026-12-09), not a verdict:** "This needs some more play testing and ideation. The set-back ledge looks and feels good, it's obvious you can skate past it. The blocking ledge looks a bit weird visually (but it is also obvious you need to jump it). I think maybe making it look like some planters or something could help."
 
 **Ledges, across S8, S9 and S12 (read 2026-12-08).** Every ledge he met was replayed and sorted by what stood over it. **Shop steps (a ledge under an awning): 44 met, 10 hit. Plain ledges: 20 met, none hit.** In S8 (STACKS, TANK, 0.9.6) it was 8 of 20, and in 7 of the 8 he had not pressed jump for 2–9 s: he was rolling along, not mistiming. So it is the shop's step that does not read as something in the way — it looks like part of the shopfront — and not ledges in general. Two answers are on trial on the STEPS course: T-32a and T-32b below.
