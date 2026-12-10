@@ -130,6 +130,11 @@ const DEF = {
   comboMultCap: 8,          // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
   // P-22 no points for just rolling along
   distancePoints: 0,        // 1 = the score also counts 1 point per 10 px rolled, as before. The distance itself is still measured and shown
+  // T-34b a tablet held upright: the pads' buttons a little further apart, and the pads a little further in from the sides (their height is unchanged)
+  padSpreadTabletUp: 0.88,  // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
+  padInTabletUp: 16,        // extra gap from the side of the screen, art px (0 before)
+  // P-13e the trick pad's buttons each get a colour, faintly
+  padColors: 1,             // 1 = X cyan · A pink · B yellow · Y green (ring, letter and the glow when pressed). 0 = all yellow, as before
   respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
 };
 export type CfgKey = keyof typeof DEF;
@@ -141,7 +146,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
-  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0,
+  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -155,6 +160,9 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'padColors', group: 'P-13e Coloured trick buttons', label: 'A colour per trick button', kind: 'toggle', hint: 'X cyan · A pink · B yellow · Y green. Off = all yellow' },
+  { key: 'padSpreadTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'How far apart the buttons are', kind: 'slider', min: 0.7, max: 1.1, step: 0.02, hint: 'Centre of the pad to each button, as a share of the button size. 0.76 = before' },
+  { key: 'padInTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'Extra gap from the sides', kind: 'slider', min: 0, max: 60, step: 2, hint: 'Art px. 0 = before' },
   { key: 'portrait', group: 'T-34 Portrait (trial)', label: 'Play with the phone upright', kind: 'toggle', hint: 'On = held upright, the game is in the top of the screen and the pads are on a deck below. Off = upright asks you to turn the phone' },
   { key: 'portraitDeck', group: 'T-34 Portrait (trial)', label: 'Height of the deck with the pads', kind: 'slider', min: 0.25, max: 0.45, step: 0.01, hint: 'Share of the screen. 0.33 = a third' },
   { key: 'portraitZoom', group: 'T-34 Portrait (trial)', label: 'Zoom upright', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'Snaps to whole pixels: 1, 1.33, 1.67 on most phones. At 1.33 you see about 0.7 s ahead at top speed (sideways: 1.2 s); at 1 about 1 s, with a smaller skater' },

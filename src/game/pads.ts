@@ -34,12 +34,13 @@ const G = { size: 0, d: 0, reach: 0, lx: 0, rx: 0, y: 0 };
 function geom(): typeof G {
   if (V.portrait) {
     // T-34: on the deck under the game, one pad in each half
-    const size = IS_TABLET ? CFG.padSizeTablet : CFG.padSizePortrait, d = size * 0.76, half = d + size / 2;
+    // T-34b: on a tablet the buttons stand a little further apart and the pads a little further in; where the pads' centres sit up the screen is as it was
+    const size = IS_TABLET ? CFG.padSizeTablet : CFG.padSizePortrait, d = size * (IS_TABLET ? CFG.padSpreadTabletUp : 0.76), half = d + size / 2;
     G.size = size; G.d = d; G.reach = half + size * 0.3;
     if (IS_TABLET) {
       // T-34a: a tablet is held by its lower corners upright too: tablet-size pads, tucked into the deck's bottom corners
-      G.lx = Math.max(CFG.padInsetTablet, V.safeL + 6) + half + 8; G.rx = AW - G.lx;
-      G.y = AH - V.safeB - CFG.padInsetTablet - half - 10;
+      G.lx = Math.max(CFG.padInsetTablet, V.safeL + 6) + half + 8 + CFG.padInTabletUp; G.rx = AW - G.lx;
+      G.y = AH - V.safeB - CFG.padInsetTablet - (size * 0.76 + size / 2) - 10;
       return G;
     }
     G.lx = Math.max(half + 4, AW * 0.25); G.rx = AW - G.lx;
@@ -78,9 +79,13 @@ export function padChord(x: number, y: number): number {
   return side * 4 + (Math.abs(dx) > Math.abs(dy) ? (dy > 0 ? PAD_DOWN : PAD_UP) : dx > 0 ? PAD_RIGHT : PAD_LEFT);
 }
 
+/** P-13e: a colour for each trick button, in direction order (X up · A right · B down · Y left). */
+const TRICK_COLORS = [PAL.cyan, PAL.pink, PAL.yellow, PAL.green] as const;
+const rgba = (n: number, a: number): string => `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 /** One pad drawn once to a canvas at full canvas resolution (cached per size), like the lettering. */
 function padTexture(scene: Phaser.Scene, side: number, g: typeof G): string {
-  const key = `pad-${side}-${g.size}`;   // one texture per pad and size
+  const tint = side === 1 && !!CFG.padColors;
+  const key = `pad-${side}-${g.size}-${Math.round(g.d * 10)}-${tint ? 'c' : 'y'}`;   // one texture per pad, size, spread and colouring
   if (scene.textures.exists(key)) return key;
   const half = g.d + g.size / 2 + 2, c = document.createElement('canvas');
   c.width = c.height = Math.ceil(half * 2 * Z);
@@ -89,11 +94,13 @@ function padTexture(scene: Phaser.Scene, side: number, g: typeof G): string {
   for (let dir = 0; dir < 4; dir++) {
     const bx = OX[dir] * g.d, by = OY[dir] * g.d;
     x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2);
+    const col = tint ? TRICK_COLORS[dir] : side ? PAL.yellow : PAL.white;
     x.fillStyle = 'rgba(26,16,38,0.5)'; x.fill();
-    x.lineWidth = 1.5; x.strokeStyle = hex(side ? PAL.yellow : PAL.white); x.stroke();
+    if (tint) { x.fillStyle = rgba(col, 0.16); x.fill(); }   // a wash of its colour over the dark disc: enough to tell the four apart, not enough to shout
+    x.lineWidth = tint ? 2 : 1.5; x.strokeStyle = hex(col); x.stroke();
     if (side) {
       // P-13d: the trick pad is lettered like a console pad's face buttons (X top, A right, B bottom, Y left), not arrowed like the other one
-      x.fillStyle = hex(PAL.yellow); x.font = `900 ${(g.size * 0.44).toFixed(1)}px ${FONT.plain}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = hex(col); x.font = `900 ${(g.size * 0.44).toFixed(1)}px ${FONT.plain}`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(TRICK_LETTERS[dir], bx, by + g.size * 0.03);
       continue;
     }
@@ -124,7 +131,11 @@ export class PadView {
     for (let side = 0; side < 2; side++) {
       const cx = (side === 1) !== lefty ? g.rx : g.lx;
       this.base.push(scene.add.image(cx, g.y, padTexture(scene, side, g)).setScale(1 / Z).setAlpha(a).setDepth(96));
-      for (let dir = 0; dir < 4; dir++) this.glow.push(scene.add.image(cx + OX[dir] * g.d, g.y + OY[dir] * g.d, glow).setScale(1 / Z).setAlpha(Math.min(0.85, a * 1.5 + 0.1)).setDepth(96).setVisible(false));
+      for (let dir = 0; dir < 4; dir++) {
+        const gl = scene.add.image(cx + OX[dir] * g.d, g.y + OY[dir] * g.d, glow).setScale(1 / Z).setAlpha(Math.min(0.85, a * 1.5 + 0.1)).setDepth(96).setVisible(false);
+        if (side === 1 && CFG.padColors) gl.setTint(TRICK_COLORS[dir]);
+        this.glow.push(gl);
+      }
     }
     // tutorial hint: one green ring that pulses on the button to press
     this.tip = scene.add.image(0, 0, glow).setScale(1 / Z).setTint(PAL.green).setAlpha(0.55).setDepth(96).setVisible(false);
