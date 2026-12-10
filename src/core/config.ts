@@ -141,6 +141,18 @@ const DEF = {
   padColors: 1,             // 1 = X cyan · A pink · B yellow · Y green (ring, letter and the glow when pressed). 0 = all yellow, as before
   // A-01 the sounds for points
   soundSet: 1,              // 1 = landed tricks, switch-ups and banked combos are lower and grittier (a thump and bass stabs). 0 = the first set (high chimes), as before
+  // T-26 pick-ups on stages: steadier balance, a bigger jump, an extra life. They last until the stage ends (a checkpoint restart keeps them)
+  pickups: 1,               // 1 = stages lay pick-ups on their harder lines. 0 = none are laid, as before
+  pickupBalance: 0.8,       // each balance pick-up makes the lean run away this much slower (× per pick-up, never below half)
+  pickupAir: 0.05,          // each air pick-up adds this share to every take-off, jumps and kicker launches alike (three count at most)
+  pickupReach: 14,          // how near the skater's body a pick-up is collected, world px
+  pickupLives: 5,           // the most lives an extra-life pick-up can take you to (a checkpoint still only refills to the starting number)
+  // T-27a something to grind at street level under the tall buildings
+  groundLines: 1,           // 1 = a low rail along the foot of every apartment block's fire-escape wall. 0 = the street there is empty, as before
+  // T-24d hills with bends (only on stages that ask for hills: Austin)
+  stageHills: 1,            // 1 = those stages' ground climbs and drops in bent, lopsided hills. 0 = the same stages laid flat
+  // T-32c planters: shop front steps dressed as planters (looks only on STREET, STACKS and STAGE 1; the newer stages also lay rows of tubs)
+  planters: 1,              // 1 = about half the shop steps are planters. 0 = every step is the plain one, as before
   respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
 };
 export type CfgKey = keyof typeof DEF;
@@ -151,6 +163,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
+  pickups: 0, groundLines: 0, stageHills: 0, planters: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
@@ -166,6 +179,14 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'pickups', group: 'T-26 Pick-ups', label: 'Pick-ups on stages', kind: 'toggle', hint: 'Balance, air and an extra life, on the harder lines. They last until the stage ends. Off = none. Applies to the next run' },
+  { key: 'pickupBalance', group: 'T-26 Pick-ups', label: 'Balance pick-up: how much slower the lean runs away', kind: 'slider', min: 0.5, max: 1, step: 0.05, hint: '× per pick-up collected, never below half. 1 = no effect' },
+  { key: 'pickupAir', group: 'T-26 Pick-ups', label: 'Air pick-up: extra take-off', kind: 'slider', min: 0, max: 0.12, step: 0.01, hint: 'Share added to every jump and kicker launch, per pick-up (three count at most). 0.05 = about a tenth higher each' },
+  { key: 'pickupReach', group: 'T-26 Pick-ups', label: 'How near counts as collected', kind: 'slider', min: 6, max: 24, step: 1, hint: 'World px from the skater\'s body' },
+  { key: 'pickupLives', group: 'T-26 Pick-ups', label: 'Most lives an extra life can take you to', kind: 'slider', min: 3, max: 6, step: 1 },
+  { key: 'groundLines', group: 'T-27 Lines', label: 'A low rail under the tall buildings', kind: 'toggle', hint: 'On = something to grind at street level along an apartment block. Off = the street there is empty (before). Applies to the next run' },
+  { key: 'stageHills', group: 'T-24 Slopes', label: 'Hills with bends on the Austin stages', kind: 'toggle', hint: 'Off = the same stages laid flat. Applies to the next run' },
+  { key: 'planters', group: 'T-32 Ledges', label: 'Planters at the shops', kind: 'toggle', hint: 'About half the shop steps become planters: box, brick, bench, and on the newer stages rows of tubs. Off = plain steps (before)' },
   { key: 'dropClear', group: 'T-37 Clear street under a big drop', label: 'Seconds of clear street after a high rail', kind: 'slider', min: 0, max: 1.5, step: 0.1, hint: 'After a rail 60 or more up, nothing you can hit is laid where you could land, plus this long to see it coming. 0 = off (before). Changes where things stand, so it applies to the next run' },
   { key: 'stageBlocks', group: 'T-23 Stages', label: 'Buildings on STAGE 1', kind: 'toggle', hint: 'On = shops and apartment blocks among the rails and cones. Off = the stage as it was first laid out' },
   { key: 'soundSet', group: 'A-01 Sounds for points', label: 'New sounds for tricks and combos', kind: 'toggle', hint: 'On = lower and grittier. Off = the first set (high chimes)' },

@@ -61,4 +61,24 @@ for (const stage of STAGES) for (const skater of SKATERS) {
   console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} finished ${finished}/${runs}  no restarts ${clean}/${runs}  median time ${med(secs).toFixed(0)} s  median score ${med(score)}  (2nd star at ${stage.scoreTarget})`);
   if (finished < runs || clean < runs * 0.95) fail = true;
 }
-if (fail) { console.error('FAIL: bot median distance below threshold, a stage the bot cannot finish cleanly, or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }
+// T-18 / T-26: the climbing bot on every stage — it must finish clean too, and between the two bots every pick-up must be collected by somebody
+for (const stage of STAGES) {
+  const got = new Set<number>();
+  let total = 0;
+  for (const skater of SKATERS) {
+    const picked: number[] = [];
+    let finished = 0, clean = 0;
+    for (let seed = 1; seed <= runs; seed++) {
+      const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
+      total = sim.level.pickups.length;
+      for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(climberInput(sim))) if (e.type === 'pickup') got.add(e.id);
+      if (sim.s.finished) { finished++; picked.push(sim.s.picked); if (!sim.s.continues) clean++; }
+      if (seed <= 5) { const plain = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id }); for (let i = 0; i < 180 * 60 && !plain.s.finished; i++) for (const e of plain.step(botInput(plain))) if (e.type === 'pickup') got.add(e.id); }
+    }
+    picked.sort((a, b) => a - b);
+    console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} climbing: finished ${finished}/${runs}  no restarts ${clean}/${runs}  pick-ups ${picked[0] ?? 0}–${picked[picked.length - 1] ?? 0} of ${total}`);
+    if (finished < runs || clean < runs * 0.95) fail = true;
+  }
+  if (got.size < total) { console.log(`${stage.id.padEnd(6)} pick-ups nobody collected: ${total - got.size} of ${total}`); fail = true; }
+}
+if (fail) { console.error('FAIL: bot median distance below threshold, a stage a bot cannot finish cleanly, a pick-up no bot collects, or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }

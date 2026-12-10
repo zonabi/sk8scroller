@@ -1,5 +1,5 @@
 import { CFG } from './config';
-import { Level, isGrindable, isObstacle, railY, topY, type Course, type Feature, type PickupKind } from './level';
+import { BODY_H, Level, isGrindable, isObstacle, railY, topY, type Course, type Feature, type PickupKind } from './level';
 import { Rng } from './rng';
 import { stageById, type StageDef } from './stage';
 import type { SkaterDef } from './skaters';
@@ -84,6 +84,8 @@ export interface SimState {
   bails: number;
   /** Stages (T-23): last checkpoint passed (-1 = none yet), the banked score at that moment, times sent back, and whether the line is crossed. */
   checkpoint: number; checkpointScore: number; continues: number; finished: boolean;
+  /** T-26: how many pick-ups have been collected this stage, of `level.pickups.length`. */
+  picked: number;
 }
 
 export interface SimOptions {
@@ -143,7 +145,7 @@ export class Sim {
       combo: [], comboTimer: 0, score: 0, bestCombo: 0,
       boosts: { balance: 0, air: 0 },
       lives: CFG.lives, invuln: 0, bailTimer: 0,
-      bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false,
+      bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false, picked: 0,
     };
     this.level.ensure(1500);
   }
@@ -156,16 +158,42 @@ export class Sim {
     return (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, this.s.x * CFG.speedRamp)) * this.skater.speed;
   }
 
+  /** T-26: what a take-off is multiplied by for the air pick-ups collected (three count at most). Exactly 1 with none. */
+  get airBoost(): number { return 1 + CFG.pickupAir * Math.min(3, this.s.boosts.air); }
+  /** The speed a jump leaves at right now, pick-ups included (the climbing bot plans with it). */
+  get jumpSpeed(): number { return CFG.jumpV * this.skater.air * this.airBoost; }
+  /** T-26: what the lean's runaway is multiplied by for the balance pick-ups collected (never below half). Exactly 1 with none. */
+  get steady(): number { return Math.max(0.5, CFG.pickupBalance ** this.s.boosts.balance); }
+
+  /**
+   * T-26: collect any pick-up the skater's body touches. What is collected stays collected for the rest of the stage, and so
+   * does what it gave: being sent back to a checkpoint keeps both (the lives are refilled there anyway). Only starting the
+   * stage again starts them again.
+   */
+  private collect(ev: SimEvent[]): void {
+    const s = this.s, reach = CFG.pickupReach;
+    for (const p of this.level.pickups) {
+      if (p.taken) continue;
+      if (p.x > s.x + CFG.halfW + reach) break;   // in order of x: the rest are further still
+      if (p.x < s.x - CFG.halfW - reach || p.y < s.y - reach || p.y > s.y + BODY_H + reach) continue;
+      p.taken = true; s.picked++;
+      if (p.kind === 'life') s.lives = Math.min(Math.max(CFG.pickupLives, s.lives), s.lives + 1);
+      else s.boosts[p.kind]++;
+      ev.push({ type: 'pickup', kind: p.kind, id: p.id });
+    }
+  }
+
   step(input: Input): SimEvent[] {
     const st = this.stage;
     if (!st) return this.advance(input);
     // past the finish line the skater just rolls on: nothing more can be scored or lost
     const s = this.s, ev = this.advance(s.finished ? NO_INPUT : input);
     if (s.finished || s.mode === 'over') return ev;
+    if (s.mode !== 'bail' && this.level.pickups.length) this.collect(ev);
     const next = st.checkpoints[s.checkpoint + 1];
     if (next !== undefined && s.x >= next) {
       s.checkpoint++; s.checkpointScore = s.score;
-      s.lives = Math.min(CFG.lives, s.lives + CFG.checkpointLives);
+      s.lives = Math.max(s.lives, Math.min(CFG.lives, s.lives + CFG.checkpointLives));   // an extra-life pick-up (T-26) can have put you above the starting number: keep it
       ev.push({ type: 'checkpoint', index: s.checkpoint });
     }
     if (s.x >= st.length) {
@@ -181,7 +209,7 @@ export class Sim {
     const s = this.s, st = this.stage!;
     // T-23a: a little before the checkpoint and almost standing, so you see where you are and roll through it again
     s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] - CFG.respawnBack : 0;
-    s.y = 0; s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed * CFG.respawnSpeed; s.pushCd = 0;
+    s.y = this.level.groundY(s.x); s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed * CFG.respawnSpeed; s.pushCd = 0;
     s.lives = CFG.lives; s.score = s.checkpointScore; s.invuln = CFG.invulnTime; s.continues++;
     ev.push({ type: 'respawn', index: s.checkpoint });
   }
@@ -237,12 +265,12 @@ export class Sim {
         if (k && (lip || (input.jumpPressed && CFG.kickerJump > 0))) {
           // P-23c: rolling off the lip without pressing anything takes only part of the push bonus — the full one is for a jump you timed
           const lift = input.jumpPressed ? boost : 1 + (boost - 1) * CFG.pushJumpLip;
-          s.y = lip ? topY(k) : this.level.groundY(s.x); s.vy = CFG.kickerV * this.skater.air * lift; s.mode = 'air';
+          s.y = lip ? topY(k) : this.level.groundY(s.x); s.vy = CFG.kickerV * this.skater.air * lift * this.airBoost; s.mode = 'air';
           ev.push({ type: 'launch' });
         } else {
           s.y = this.level.groundY(s.x);
           // T-24: a jump leaves along the slope — higher off an up-slope, flatter off a down-slope
-          if (input.jumpPressed) { s.vy = (CFG.jumpV * this.skater.air + s.speed * slope * CFG.slopeJump) * (slope > 0 ? boost : 1); s.mode = 'air'; ev.push({ type: 'jump' }); }
+          if (input.jumpPressed) { s.vy = (CFG.jumpV * this.skater.air * this.airBoost + s.speed * slope * CFG.slopeJump) * (slope > 0 ? boost : 1); s.mode = 'air'; ev.push({ type: 'jump' }); }
         }
         // P-07: a swipe made a moment before leaving the ground was meant for the air
         if (s.mode === 'air' && s.groundSwipe) {
@@ -263,7 +291,7 @@ export class Sim {
         s.x += s.speed * dt;
         // P-04: the rail ran out a moment ago — a jump press still counts
         if (s.coyote > 0) {
-          if (input.jumpPressed) { s.vy = CFG.jumpV * this.skater.air; s.coyote = 0; ev.push({ type: 'jump' }); }
+          if (input.jumpPressed) { s.vy = CFG.jumpV * this.skater.air * this.airBoost; s.coyote = 0; ev.push({ type: 'jump' }); }
           else s.coyote -= dt;
         }
         if (!input.jumpHeld && s.vy > 0) s.vy -= CFG.jumpCutGravity * dt;
@@ -329,15 +357,16 @@ export class Sim {
         if (s.x > f.x + f.w) {
           s.mode = 'air'; s.vy = CFG.railEndPop; s.grind = null; s.coyote = CFG.coyoteMs / 1000;
           // P-12: a jump pressed on this very frame used to be lost
-          if (input.jumpPressed && CFG.railEndJump) { s.vy = CFG.jumpV * this.skater.air; s.coyote = 0; ev.push({ type: 'jump' }); }
+          if (input.jumpPressed && CFG.railEndJump) { s.vy = CFG.jumpV * this.skater.air * this.airBoost; s.coyote = 0; ev.push({ type: 'jump' }); }
           break;
         }
         s.y = railY(f, s.x);
         // P-01: only part of a stance's difficulty speeds up the lean (EASIEST is the baseline stance)
         const hard = CFG.stanceHardness === 1 ? tr.difficulty : EASIEST + (tr.difficulty - EASIEST) * CFG.stanceHardness;
-        const k0 = (CFG.balanceInstability * hard * (1 + s.fatigue * CFG.balanceTimeRamp)) / this.skater.balance;
+        // T-26: balance pick-ups slow the runaway and the wobble; your own steering is as strong as ever
+        const steady = this.steady, k0 = ((CFG.balanceInstability * hard * (1 + s.fatigue * CFG.balanceTimeRamp)) / this.skater.balance) * steady;
         const k = s.grindFakie ? k0 * (1 + CFG.fakieBalance) : k0;   // P-06: fakie is a little less stable
-        const noise = (this.rng.next() * 2 - 1) * CFG.balanceNoise * tr.difficulty;
+        const noise = (this.rng.next() * 2 - 1) * CFG.balanceNoise * tr.difficulty * steady;
         // P-01: steering scales with the stance so hard stances stay saveable; a fresh stance is calm for a moment
         const control = Math.max(CFG.balanceControl, (CFG.balanceControlScale * CFG.balanceInstability * hard) / this.skater.balance);
         const settle = CFG.balanceSettleMs > 0 ? Math.min(1, (s.stanceTime * 1000) / CFG.balanceSettleMs) : 1;
@@ -364,7 +393,7 @@ export class Sim {
           }
         }
         if (input.jumpPressed) {
-          s.mode = 'air'; s.vy = CFG.jumpV * this.skater.air; s.grind = null;
+          s.mode = 'air'; s.vy = CFG.jumpV * this.skater.air * this.airBoost; s.grind = null;
           ev.push({ type: 'jump' });
         } else if (input.drop && CFG.railDrop) {
           // P-17: step off downward. You fall to whatever is below (another rail or ledge, else the street); the combo carries on.

@@ -1,6 +1,6 @@
 import type { Input, Sim } from './sim';
 import { CFG } from './config';
-import { isGrindable, railY } from './level';
+import { BODY_H, isGrindable, railY } from './level';
 
 /**
  * A simple autoplayer. It is the fairness check for level generation and tuning:
@@ -39,7 +39,7 @@ export function climberInput(sim: Sim): Input {
   const input = botInput(sim), s = sim.s;
   if (s.mode !== 'grind' && s.mode !== 'ground') return input;
   if (s.mode === 'ground' && sim.level.kickerAt(s.x)) return input;
-  const vy = CFG.jumpV * sim.skater.air, g = CFG.gravity;
+  const vy = sim.jumpSpeed, g = CFG.gravity;
   for (const f of sim.level.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
@@ -59,6 +59,14 @@ export function climberInput(sim: Sim): Input {
     }
     const land = s.x + s.speed * t;
     if (land > f.x + 10 && land < f.x + f.w - 40) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
+  }
+  // T-26: a pick-up hanging over a gap is out of reach of a skater who just rides off the rail's end: jump so the top of the
+  // jump passes through it. (The ones over high rails are collected by riding the line; the one over a kicker by its launch.)
+  if (!input.jumpPressed) for (const p of sim.level.pickups) {
+    if (p.taken || p.on !== 'gap' || p.x < s.x) continue;
+    if (p.x > s.x + 300) break;
+    const t = (p.x - s.x) / s.speed, y = s.y + vy * t - (g * t * t) / 2, reach = CFG.pickupReach - 5;
+    if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && p.y > y - reach && p.y < y + BODY_H + reach) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
   }
   // riding one level while the next is still coming: stay on, do not hop for the plain bot's reasons
   return input;

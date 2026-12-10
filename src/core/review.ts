@@ -1,0 +1,410 @@
+/**
+ * Stage review (his ask, 2026-12-10: look "for anomalies like buildings merging into each other, strange overlaps with walls",
+ * and for "good valid rail lines, with some stretch goals"). Everything here reads a laid-out `Level` and plays it with the bots:
+ * no browser, no art. `tools/review.ts` prints it; the tests call the checks directly.
+ *
+ * Three severities: ERROR is a broken layout (the tool exits 1), WARN is something a person should look at, INFO is a number.
+ * Every finding carries the world x to go and look at (`?course=stage&stage=<id>` and skate there, or `&bot`).
+ */
+import { CFG } from './config';
+import { botInput, climberInput } from './bot';
+import { ALLEY, BLOCK_EDGE, DROP_FROM, HILL_GRID, HILL_MAX, HILL_TOP, Level, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
+import { Sim, type Input } from './sim';
+import { SKATERS, type SkaterDef } from './skaters';
+import type { StageDef } from './stage';
+
+export type Severity = 'ERROR' | 'WARN' | 'INFO';
+export interface Finding { level: Severity; check: string; x?: number; text: string }
+/** What is being reviewed: a stage, or a stretch of an endless course (then `def` is null and there are no checkpoints). */
+export interface Subject { name: string; def: StageDef | null; level: Level; length: number; checkpoints: readonly number[]; course: Course; seed: number }
+
+export const stageSubject = (def: StageDef): Subject => {
+  const level = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: def.id }).level;
+  return { name: def.id, def, level, length: def.length, checkpoints: def.checkpoints, course: 'stage', seed: 1 };
+};
+export const courseSubject = (course: Course, seed: number, length = 20000): Subject => {
+  const level = new Level(seed, { course });
+  level.ensure(length + 1500);
+  level.features = level.features.filter(f => f.x + f.w < length);
+  return { name: `${course} #${seed}`, def: null, level, length, checkpoints: [], course, seed };
+};
+
+const R = Math.round;
+const span = (f: Feature) => `${f.kind}${f.skin ? `(${f.skin})` : ''} #${f.id} at ${R(f.x)}–${R(f.x + f.w)}`;
+/** Something with a face you can run into. */
+export const hittable = (f: Feature): boolean => isObstacle(f) || (f.kind === 'ledge' && f.step !== 'setback');
+/** How high a grindable is above the ground it stands on, at its lower end. */
+const lowEnd = (f: Feature): number => Math.min(f.h, f.h2 ?? f.h);
+export type Deck = 'street' | 'awning' | '2nd' | '3rd';
+/** Which level a grindable is on: street (under 36), awning height (shop awnings, fences, stacked rails), second floor, third floor. */
+export const deckOf = (f: Feature): Deck => { const h = Math.max(f.h, f.h2 ?? f.h); return lowEnd(f) < 36 && h < 60 ? 'street' : h < 100 ? 'awning' : h < 180 ? '2nd' : '3rd'; };
+
+// ---- layout anomalies -------------------------------------------------------------------------------------------
+
+export interface Building { x0: number; x1: number; what: string; id: number }
+/**
+ * What each building covers on the wall, world px. Mirrors the art (READ ONLY there: `shopfront()` in src/game/art/world.ts draws a
+ * shop exactly as wide as its awning rail, `w + 4` art px with 2 either side; `fireEscape()` draws a block over `Feature.block`,
+ * or over the balcony plus BLOCK_EDGE (10.5 world px = 14 art px) either side when the rail has a building to itself).
+ */
+export function buildings(fs: readonly Feature[]): Building[] {
+  const out: Building[] = [], seen = new Set<number>();
+  for (const f of fs) {
+    if (f.skin === 'awning') out.push({ x0: f.x, x1: f.x + f.w, what: 'shop', id: f.id });
+    else if (f.skin === 'fireescape' && f.block) { if (!seen.has(f.block.id)) { seen.add(f.block.id); out.push({ x0: f.block.x, x1: f.block.x + f.block.w, what: `${f.block.floors}-storey block`, id: f.block.id }); } }
+    else if (f.skin === 'fireescape') out.push({ x0: f.x - BLOCK_EDGE, x1: f.x + f.w + BLOCK_EDGE, what: 'block', id: f.id });
+  }
+  return out.sort((a, b) => a.x0 - b.x0);
+}
+/** The least wall that must show between two buildings: an alley between rails, less the block's own edge. */
+export const MIN_ALLEY = ALLEY - BLOCK_EDGE - 0.5;
+
+/** T-37's own arithmetic (`Level.clearLanding`): how far past the end of a rail this high nothing with a face may stand. */
+export const landingReach = (h: number): number => {
+  const v = (CFG.baseSpeed + CFG.maxSpeedBonus) * 1.1;
+  return v * (CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity) + CFG.dropClear);
+};
+
+export function layoutFindings(sub: Subject): Finding[] {
+  const out: Finding[] = [], lv = sub.level, fs = lv.features.slice().sort((a, b) => a.x - b.x);
+  const err = (check: string, x: number, text: string) => out.push({ level: 'ERROR', check, x: R(x), text });
+  // buildings merging, or closer than an alley
+  const b = buildings(fs);
+  for (let i = 1; i < b.length; i++) {
+    const gap = b[i].x0 - b[i - 1].x1;
+    if (gap < 0) err('buildings', b[i].x0, `${b[i - 1].what} #${b[i - 1].id} (to ${R(b[i - 1].x1)}) and ${b[i].what} #${b[i].id} (from ${R(b[i].x0)}) overlap by ${R(-gap)}`);
+    else if (gap < MIN_ALLEY) err('buildings', b[i].x0, `${b[i - 1].what} #${b[i - 1].id} and ${b[i].what} #${b[i].id} are ${R(gap)} apart: less than an alley (${R(MIN_ALLEY)})`);
+  }
+  // rails of one block must be inside it
+  for (const f of fs) if (f.block && !f.block.stack && (f.x < f.block.x - 0.01 || f.x + f.w > f.block.x + f.block.w + 0.01)) err('buildings', f.x, `${span(f)} sticks out of its block (${R(f.block.x)}–${R(f.block.x + f.block.w)})`);
+  // checkpoints and the finish
+  for (const f of fs) {
+    for (const c of sub.checkpoints) if (f.x + f.w >= c - 250 && f.x <= c + 100) err('checkpoint', f.x, `${span(f)} stands in the clear street round the checkpoint at ${c} (${c - 250}–${c + 100})`);
+    if (sub.def && f.x + f.w >= sub.length - 300) err('finish', f.x, `${span(f)} stands in the last 300 before the finish line at ${sub.length}`);
+  }
+  // T-37: nothing with a face where a high rail lets you down
+  if (CFG.dropClear > 0) for (const r of fs) {
+    const h = r.h2 ?? r.h, end = r.x + r.w;
+    if (r.kind !== 'rail' || h < DROP_FROM) continue;
+    if (fs.some(g => g !== r && isGrindable(g) && g.x < end + 80 && g.x + g.w > end + 1)) continue;   // the line carries on: not where you are let down
+    const to = end + landingReach(h);
+    for (const o of fs) if (hittable(o) && o.x >= end && o.x < to - 1) err('landing', o.x, `${span(o)} is ${R(o.x - end)} past the end of ${span(r)} (${R(h)} up): inside its landing, which reaches ${R(to - end)}`);
+  }
+  // obstacles in each other, or inside a ledge or a kicker
+  const solid = fs.filter(f => f.kind !== 'rail');
+  for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length && solid[j].x < solid[i].x + solid[i].w; j++) {
+    const a = solid[i], c = solid[j];
+    err('overlap', c.x, `${span(c)} stands inside ${span(a)}`);
+  }
+  // the ground: the hills' contract, and nothing standing on a slope or across a change of height
+  let y = 0, px = -Infinity;
+  for (const s of lv.terrain) {
+    const grid = sub.def ? HILL_GRID : 1;
+    if (s.x % grid || s.w % grid) err('terrain', s.x, `slope at ${s.x} (run ${s.w}) is off the ${grid} px grid`);
+    if (!Number.isInteger(s.y0) || !Number.isInteger(s.y1)) err('terrain', s.x, `slope at ${s.x} has a height that is not a whole number (${s.y0} → ${s.y1})`);
+    if (Math.abs(s.y1 - s.y0) / s.w > HILL_MAX + 1e-9) err('terrain', s.x, `slope at ${s.x} is steeper than ${HILL_MAX} (${((s.y1 - s.y0) / s.w).toFixed(2)})`);
+    if (s.y0 !== y) err('terrain', s.x, `slope at ${s.x} starts at height ${s.y0} but the ground before it is at ${y}`);
+    if (s.x < px) err('terrain', s.x, `slope at ${s.x} overlaps the one before it`);
+    if (Math.min(s.y0, s.y1) < 0 || Math.max(s.y0, s.y1) > HILL_TOP) err('terrain', s.x, `slope at ${s.x} takes the ground outside 0–${HILL_TOP} (${s.y0} → ${s.y1})`);
+    for (const c of sub.checkpoints) if (s.x + s.w > c - 250 && s.x < c + 100) err('terrain', s.x, `slope at ${s.x}–${s.x + s.w} crosses the clear street round the checkpoint at ${c}`);
+    if (sub.def && s.x + s.w > sub.length - 300) err('terrain', s.x, `slope at ${s.x}–${s.x + s.w} is in the last 300 before the finish`);
+    y = s.y1; px = s.x + s.w;
+  }
+  if (sub.def && y !== 0) err('terrain', sub.length, `the ground is ${y} up at the finish line`);
+  for (const f of fs) {
+    const base = f.base ?? 0;
+    for (const s of lv.terrain) if (s.x < f.x + f.w && s.x + s.w > f.x) { err('terrain', f.x, `${span(f)} stands on the slope at ${s.x}–${s.x + s.w}`); break; }
+    if (Math.abs(lv.baseY(f.x) - base) > 0.01 || Math.abs(lv.baseY(f.x + f.w) - base) > 0.01) err('terrain', f.x, `${span(f)} has its foot at ${base} but the ground there is at ${R(lv.baseY(f.x))}–${R(lv.baseY(f.x + f.w))}`);
+    if (base > 0 && (f.skin === 'awning' || f.skin === 'fireescape')) err('terrain', f.x, `${span(f)} is a building on raised ground (${base} up): the art has none`);
+  }
+  // rails that visually cross: overlapping in x and within 10 px of each other somewhere, without being a join or one fire escape
+  const rails = fs.filter(f => f.kind === 'rail');
+  for (let i = 0; i < rails.length; i++) for (let j = i + 1; j < rails.length && rails[j].x < rails[i].x + rails[i].w; j++) {
+    const a = rails[i], c = rails[j], x0 = Math.max(a.x, c.x), x1 = Math.min(a.x + a.w, c.x + c.w);
+    if (x1 - x0 < 1 || (a.block && a.block === c.block) || lv.joined(a) === c || lv.joined(c) === a) continue;
+    const d0 = railY(a, x0) - railY(c, x0), d1 = railY(a, x1) - railY(c, x1);
+    if (d0 * d1 <= 0 || Math.min(Math.abs(d0), Math.abs(d1)) < 10) err('rails', x0, `${span(a)} and ${span(c)} cross or run within 10 px of each other`);
+  }
+  // pick-ups: clear of everything solid, above the ground, clear of the checkpoints
+  for (const p of lv.pickups) {
+    if (p.y < lv.baseY(p.x) + 20) err('pickup', p.x, `pick-up #${p.id} (${p.kind}) at ${p.x},${p.y} is in or under the ground`);
+    for (const f of fs) {
+      if (p.x < f.x - CFG.pickupReach || p.x > f.x + f.w + CFG.pickupReach) continue;
+      if (f.kind !== 'rail' && p.y < topY(f) + CFG.pickupReach) err('pickup', p.x, `pick-up #${p.id} (${p.kind}) at ${p.x},${p.y} is inside ${span(f)}`);
+      if (f.kind === 'rail' && Math.abs(railY(f, p.x) - p.y) < CFG.pickupReach) err('pickup', p.x, `pick-up #${p.id} (${p.kind}) at ${p.x},${p.y} sits on ${span(f)}`);
+    }
+  }
+  return out;
+}
+
+// ---- rail lines ---------------------------------------------------------------------------------------------------
+
+/** How a skater can get onto a grindable. `special` is what the way there needs beyond a plain jump: a kicker, a push, a stair. */
+export interface Entry { how: string; special: string[]; /** how many jumps from the street it takes to be standing on it */ steps: number }
+export interface Reach { f: Feature; deck: Deck; by: Record<string, Entry | null> }
+
+const speedAt = (x: number, sk: SkaterDef): number => (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, x * CFG.speedRamp)) * sk.speed;
+/** The sim's own flight and its own catch (`advance`, case 'air'): leave x0,y0 at vy and speed v — do you come down onto `b`? */
+function lands(x0: number, y0: number, vy: number, v: number, b: Feature): boolean {
+  const dt = CFG.dt, lo = b.x + 2, hi = b.x + b.w - Math.min(40, b.w / 2);
+  let x = x0, y = y0, prev = y0;
+  for (let i = 0; i < 150; i++) {
+    x += v * dt; vy -= CFG.gravity * dt; prev = y; y += vy * dt;
+    if (x > hi) return false;
+    if (vy <= 0 && x >= lo) { const ry = railY(b, x); if (prev >= ry - 3 && y <= ry) return true; if (y < ry - 3) return false; }
+    if (y < -5) return false;
+  }
+  return false;
+}
+/**
+ * For every grindable and every skater: can it be got onto, and how. The same physics the climbing bot plans with, tried from
+ * every place a jump could start: the street, a kicker's lip, and any grindable already reached (a jump off it, the pop off its
+ * end, a drop from it, or rolling straight on where one rail joins the next). A push is tried last: it only adds speed, and a
+ * little height off a kicker (P-23).
+ */
+export function reach(lv: Level, skaters: readonly SkaterDef[] = SKATERS): Reach[] {
+  const fs = lv.features.slice().sort((a, b) => a.x - b.x), gr = fs.filter(isGrindable), kickers = fs.filter(f => f.kind === 'kicker');
+  const out: Reach[] = gr.map(f => ({ f, deck: deckOf(f), by: {} }));
+  const idx = new Map(gr.map((f, i) => [f, i]));
+  for (const sk of skaters) {
+    const jv = CFG.jumpV * sk.air, got: (Entry | null)[] = gr.map(() => null);
+    const better = (i: number, e: Entry) => { const cur = got[i]; if (!cur || e.special.length < cur.special.length || (e.special.length === cur.special.length && e.steps < cur.steps)) { got[i] = e; return true; } return false; };
+    const fromStreet = (b: Feature, push: number): boolean => {
+      for (let x0 = b.x - 460; x0 < b.x + b.w; x0 += 8) {
+        if (x0 < 0 || lv.kickerAt(x0)) continue;
+        const v = speedAt(x0, sk) * push, slope = lv.slopeAt(x0);
+        if (lands(x0, lv.baseY(x0), jv + v * slope * CFG.slopeJump, v, b)) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < gr.length; i++) {
+      const b = gr[i];
+      if (fromStreet(b, 1)) better(i, { how: 'street', special: [], steps: 1 });
+      else if (fromStreet(b, 1 + CFG.pushBoost)) better(i, { how: 'street, pushing', special: ['push'], steps: 1 });
+      for (const k of kickers) {
+        if (k.x + k.w < b.x - 600 || k.x > b.x + b.w) continue;
+        const x0 = k.x + k.w, v = speedAt(x0, sk);
+        if (lands(x0, topY(k), CFG.kickerV * sk.air, v, b)) better(i, { how: `kicker #${k.id}`, special: ['kicker'], steps: 1 });
+        else if (lands(x0, topY(k), CFG.kickerV * sk.air * (1 + CFG.pushJump), v * (1 + CFG.pushBoost), b)) better(i, { how: `kicker #${k.id}, pushing`, special: ['kicker', 'push'], steps: 1 });
+      }
+    }
+    for (let pass = 0, changed = true; changed && pass < 8; pass++) {
+      changed = false;
+      for (let i = 0; i < gr.length; i++) {
+        const a = gr[i], ea = got[i];
+        if (!ea) continue;
+        const on = lv.joined(a);
+        if (on && isGrindable(on)) {
+          const stair = a.h2 !== undefined || on.h2 !== undefined;   // a balcony onto its stair, or the stair onto the floor above
+          if (better(idx.get(on)!, { how: `rides on from #${a.id}`, special: stair ? Array.from(new Set([...ea.special, 'stair'])) : ea.special, steps: ea.steps })) changed = true;
+        }
+        for (let j = 0; j < gr.length; j++) {
+          const b = gr[j];
+          if (b === a || b.x > a.x + a.w + 460 || b.x + b.w < a.x) continue;
+          if (got[j] && (got[j]!.special.length < ea.special.length || (got[j]!.special.length === ea.special.length && got[j]!.steps <= ea.steps))) continue;
+          // stepping down or rolling off the end costs no jump; a jump is one more
+          let free = false, jump = false;
+          for (let x0 = a.x; x0 <= a.x + a.w && !free; x0 += 8) { const v = speedAt(x0, sk); free = railY(b, x0) < railY(a, x0) - 4 && lands(x0, railY(a, x0), 0, v, b); jump = jump || lands(x0, railY(a, x0), jv, v, b); }
+          const end = a.x + a.w;
+          if (!free) free = lands(end, railY(a, end), CFG.railEndPop, speedAt(end, sk), b);
+          if ((free || jump) && better(j, { how: `from #${a.id}`, special: ea.special, steps: ea.steps + (free ? 0 : 1) })) changed = true;
+        }
+      }
+    }
+    for (let i = 0; i < gr.length; i++) out[i].by[sk.name] = got[i];
+  }
+  return out;
+}
+/**
+ * The stage's stretch goals: a high grindable that not everyone can make, or that takes (for all the skaters, or all but one)
+ * a kicker, a push or a stair to get onto, or three jumps in a row from the street (stoop, awning, second floor).
+ */
+export const STRETCH_STEPS = 3;
+export const isStretch = (r: Reach): boolean => {
+  if (r.deck === 'street') return false;
+  const e = Object.values(r.by).filter((v): v is Entry => !!v);
+  // "for nearly everyone": NOVA jumps a storey nobody else does, and one skater's short cut does not make a line easy
+  return e.length > 0 && (e.length < Object.keys(r.by).length || e.filter(v => v.special.length > 0 || v.steps >= STRETCH_STEPS).length >= e.length - 1);
+};
+
+export interface Line { x0: number; x1: number; pieces: Feature[]; top: Deck; entry: Record<string, string> }
+/**
+ * The lines: chains of grindables where each next one can be got onto from the one before (by any skater), followed upward
+ * where there is a choice. A line starts at a grindable that nothing earlier leads onto.
+ */
+export function lines(lv: Level, rs: Reach[] = reach(lv)): Line[] {
+  const rank: Record<Deck, number> = { street: 0, awning: 1, '2nd': 2, '3rd': 3 };
+  const next = new Map<Feature, Feature[]>(), led = new Set<Feature>();
+  const by = new Map(rs.map(r => [r.f.id, r]));
+  for (const r of rs) for (const e of Object.values(r.by)) {
+    const m = e && /#(\d+)/.exec(e.how);
+    if (!m || e!.how.startsWith('kicker')) continue;
+    const a = by.get(Number(m[1]))?.f;
+    if (!a || r.f.x + r.f.w <= a.x + a.w) continue;
+    if (!next.has(a)) next.set(a, []);
+    if (!next.get(a)!.includes(r.f)) next.get(a)!.push(r.f);
+    led.add(r.f);
+  }
+  const out: Line[] = [];
+  for (const r of rs) {
+    if (led.has(r.f)) continue;
+    const pieces = [r.f];
+    for (let cur = r.f; ;) {
+      const opts = next.get(cur);
+      if (!opts?.length) break;
+      const nx: Feature = opts.slice().sort((a, b) => (lv.joined(cur) === b ? -1 : 0) - (lv.joined(cur) === a ? -1 : 0) || rank[deckOf(b)] - rank[deckOf(a)] || a.x - b.x)[0];
+      if (pieces.includes(nx)) break;
+      pieces.push(nx); cur = nx;
+    }
+    const top = pieces.map(deckOf).sort((a, b) => rank[b] - rank[a])[0], entry: Record<string, string> = {};
+    for (const [name, e] of Object.entries(r.by)) entry[name] = e ? e.how : 'no way on';
+    out.push({ x0: pieces[0].x, x1: Math.max(...pieces.map(p => p.x + p.w)), pieces, top, entry });
+  }
+  return out;
+}
+
+/** Stretches of the course longer than `min` with nothing in `fs` over them, between `from` and `to`. */
+function bare(fs: readonly Feature[], from: number, to: number, min: number): [number, number][] {
+  const out: [number, number][] = [];
+  let at = from;
+  for (const f of fs.slice().sort((a, b) => a.x - b.x)) { if (f.x - at > min) out.push([at, f.x]); at = Math.max(at, f.x + f.w); }
+  if (to - at > min) out.push([at, to]);
+  return out;
+}
+export const BARE_STREET = 900, BARE_ALL = 1400;
+export function lineFindings(sub: Subject, rs: Reach[] = reach(sub.level)): Finding[] {
+  const out: Finding[] = [], lv = sub.level, gr = lv.features.filter(isGrindable), from = 500, to = sub.length - (sub.def ? 420 : 0);
+  const b = buildings(lv.features);
+  // the clear street round a checkpoint is bare by rule: it does not count against a stretch
+  // nor does a hill: the slope is the thing to skate there, and nothing may stand on it
+  const cps = sub.checkpoints.map(c => ({ x: c - 250, w: 390 }) as Feature).concat(lv.terrain.map(s => ({ x: s.x, w: s.w }) as Feature));
+  for (const [a, z] of bare(gr.filter(f => deckOf(f) === 'street').concat(cps), from, to, BARE_STREET)) {
+    const under = b.filter(k => k.x1 > a && k.x0 < z).map(k => `${k.what} at ${R(k.x0)}`);
+    out.push({ level: 'WARN', check: 'street line', x: R(a), text: `${R(z - a)} px with nothing to grind at street level (${R(a)}–${R(z)})${under.length ? `, past ${under.join(', ')}` : ''}` });
+  }
+  for (const [a, z] of bare(gr.concat(cps), from, to, BARE_ALL)) out.push({ level: 'WARN', check: 'no line', x: R(a), text: `${R(z - a)} px with nothing to grind at all (${R(a)}–${R(z)})` });
+  for (const r of rs) {
+    const who = Object.entries(r.by).filter(([, e]) => e).map(([n]) => n);
+    if (!who.length) out.push({ level: 'ERROR', check: 'reach', x: R(r.f.x), text: `no skater can get onto ${span(r.f)} (${r.deck}, ${R(lowEnd(r.f))} up)` });
+  }
+  const stretch = rs.filter(isStretch);
+  if (sub.def && stretch.length < 2) out.push({ level: 'WARN', check: 'stretch goals', text: `only ${stretch.length} stretch line${stretch.length === 1 ? '' : 's'} (a high line not everyone can make, or that takes a kicker, a push, a stair or three jumps in a row): a stage should have at least 2` });
+  return out;
+}
+
+// ---- pacing -------------------------------------------------------------------------------------------------------
+
+export interface Pacing { perK: [number, number, number]; hazards: [number, number, number]; load: number; minWarn: number; minWarnX: number; medWarn: number }
+/** Things with a face, grouped: ones within 45 px of each other are taken in one jump, and a cone under a rail is the rail's business. */
+export function hazardGroups(lv: Level): { x0: number; x1: number }[] {
+  const fs = lv.features.slice().sort((a, b) => a.x - b.x), out: { x0: number; x1: number }[] = [];
+  for (const f of fs) {
+    if (!hittable(f)) continue;
+    if (isObstacle(f) && fs.some(r => r.kind === 'rail' && lowEnd(r) < 60 && r.x <= f.x - 30 && r.x + r.w >= f.x + f.w)) continue;
+    const last = out[out.length - 1];
+    if (last && f.x - last.x1 <= 45) last.x1 = Math.max(last.x1, f.x + f.w); else out.push({ x0: f.x, x1: f.x + f.w });
+  }
+  return out;
+}
+export const MIN_WARNING = 0.45;
+export function pacing(sub: Subject): { p: Pacing; findings: Finding[] } {
+  const lv = sub.level, fs = lv.features, L = sub.length, third = (x: number) => Math.min(2, Math.floor((x / L) * 3));
+  const perK: [number, number, number] = [0, 0, 0], hz: [number, number, number] = [0, 0, 0], findings: Finding[] = [];
+  for (const f of fs) perK[third(f.x)] += 3000 / L;
+  const groups = hazardGroups(lv);
+  for (const g of groups) hz[third(g.x0)] += 3000 / L;
+  // warning: from the end of one group to the face of the next, at the fastest anyone rolls there
+  const fast = Math.max(...SKATERS.map(s => s.speed)), gaps: number[] = [];
+  let minWarn = Infinity, minWarnX = 0;
+  for (let i = 1; i < groups.length; i++) {
+    const t = (groups[i].x0 - groups[i - 1].x1) / speedAt(groups[i].x0, { speed: fast } as SkaterDef);
+    gaps.push(t);
+    if (t < minWarn) { minWarn = t; minWarnX = groups[i].x0; }
+    if (t < MIN_WARNING) findings.push({ level: 'WARN', check: 'warning', x: R(groups[i].x0), text: `${t.toFixed(2)} s between the thing ending at ${R(groups[i - 1].x1)} and the one at ${R(groups[i].x0)} at top speed (under ${MIN_WARNING} s)` });
+  }
+  gaps.sort((a, b) => a - b);
+  const decks = fs.filter(f => isGrindable(f) && deckOf(f) !== 'street').length, all = fs.filter(hittable).length;
+  // load: things to clear (whole groups, plus half for each further thing in or under one) and high lines to read, per 10 seconds of skating
+  const secs = L / speedAt(L / 2, SKATERS[0]), load = ((groups.length + 0.5 * (all - groups.length) + 0.5 * decks) / secs) * 10;
+  if (sub.def && hz[2] + 1e-9 < hz[0]) findings.push({ level: 'INFO', check: 'difficulty', text: `fewer things to clear in the last third (${hz[2].toFixed(1)} per 1000 px) than the first (${hz[0].toFixed(1)})` });
+  return { p: { perK, hazards: hz, load, minWarn: gaps.length ? minWarn : Infinity, minWarnX, medWarn: gaps.length ? gaps[gaps.length >> 1] : Infinity }, findings };
+}
+
+// ---- bot play -----------------------------------------------------------------------------------------------------
+
+export interface BotRun { bot: 'plain' | 'climber'; skater: string; seed: number; finished: boolean; restarts: number; seconds: number; score: number; bails: { x: number; reason: string }[]; picked: number[] }
+export function botRun(sub: Subject, bot: 'plain' | 'climber', skater: SkaterDef, seed: number, maxSeconds = 300): BotRun {
+  const sim = sub.def ? new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: sub.def.id }) : new Sim({ seed: sub.seed, skater, playerLevel: 1, course: sub.course });
+  const play: (s: Sim) => Input = bot === 'plain' ? botInput : climberInput, bails: BotRun['bails'] = [], picked: number[] = [];
+  for (let i = 0; i < maxSeconds * 60 && !sim.s.finished && sim.s.mode !== 'over' && (sub.def || sim.s.x < sub.length); i++) {
+    for (const e of sim.step(play(sim))) { if (e.type === 'bail') bails.push({ x: R(sim.s.x), reason: e.reason }); else if (e.type === 'pickup') picked.push(e.id); }
+  }
+  return { bot, skater: skater.name, seed, finished: sub.def ? sim.s.finished : sim.s.mode !== 'over', restarts: sim.s.continues, seconds: sim.s.t, score: sim.totalScore, bails, picked };
+}
+export interface Play { runs: BotRun[]; findings: Finding[]; medScore: number; medSeconds: number; collected: Record<number, string[]> }
+export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Play {
+  const runs: BotRun[] = [], findings: Finding[] = [];
+  for (const bot of ['plain', 'climber'] as const) for (const sk of SKATERS) for (const seed of seeds) runs.push(botRun(sub, bot, sk, seed));
+  for (const bot of ['plain', 'climber'] as const) {
+    const mine = runs.filter(r => r.bot === bot), unfinished = mine.filter(r => !r.finished), sent = mine.filter(r => r.restarts > 0);
+    if (unfinished.length) findings.push({ level: 'ERROR', check: 'bot', text: `the ${bot} bot did not ${sub.def ? 'finish' : 'survive'} ${unfinished.length} of ${mine.length} runs (${unfinished.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
+    if (sent.length) findings.push({ level: bot === 'plain' ? 'ERROR' : 'WARN', check: 'bot', text: `the ${bot} bot was sent back to a checkpoint in ${sent.length} of ${mine.length} runs (${sent.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
+    // hotspots: bails within 150 px of each other
+    const all = mine.flatMap(r => r.bails.map(b => ({ ...b, who: r.skater }))).sort((a, b) => a.x - b.x);
+    for (let i = 0; i < all.length;) {
+      let j = i; while (j + 1 < all.length && all[j + 1].x - all[i].x <= 150) j++;
+      const n = j - i + 1, why = Array.from(new Set(all.slice(i, j + 1).map(b => b.reason))).join('/'), who = Array.from(new Set(all.slice(i, j + 1).map(b => b.who))).join(' ');
+      if (n >= 2) findings.push({ level: 'WARN', check: 'hotspot', x: all[i].x, text: `the ${bot} bot slammed ${n} times at ${all[i].x}–${all[j].x} (${why}; ${who}) in ${mine.length} runs` });
+      else findings.push({ level: 'INFO', check: 'bail', x: all[i].x, text: `the ${bot} bot slammed once at ${all[i].x} (${why}; ${who})` });
+      i = j + 1;
+    }
+  }
+  // pick-ups: each must be collected by somebody
+  const collected: Record<number, string[]> = {};
+  for (const p of sub.level.pickups) collected[p.id] = [];
+  for (const r of runs) for (const id of r.picked) { const tag = `${r.skater}${r.bot === 'climber' ? '↑' : ''}`; if (!collected[id].includes(tag)) collected[id].push(tag); }
+  for (const p of sub.level.pickups) if (!collected[p.id].length) findings.push({ level: 'ERROR', check: 'pickup', x: p.x, text: `no bot on any skater collected pick-up #${p.id} (${p.kind}, ${p.on}) at ${p.x},${p.y}` });
+  const plain = runs.filter(r => r.bot === 'plain' && r.finished), med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
+  return { runs, findings, medScore: med(plain.map(r => r.score)), medSeconds: med(plain.map(r => r.seconds)), collected };
+}
+
+// ---- the whole review ---------------------------------------------------------------------------------------------
+
+export interface Review {
+  sub: Subject; findings: Finding[]; reach: Reach[]; lines: Line[]; pacing: Pacing; play: Play | null;
+  counts: { features: number; buildings: number; hills: number; slopes: number; pickups: number; stretch: number; pickupsOnStretch: number };
+}
+/** How many hills the ground has: runs of slope from level street back to level street. */
+export function hills(lv: Level): { x0: number; x1: number; up: number; down: number; top: number }[] {
+  const out: { x0: number; x1: number; up: number; down: number; top: number }[] = [];
+  let cur: (typeof out)[number] | null = null;
+  for (const s of lv.terrain) {
+    if (!cur) cur = { x0: s.x, x1: s.x, up: 0, down: 0, top: 0 };
+    if (s.y1 > s.y0) cur.up += s.w; else cur.down += s.w;
+    cur.top = Math.max(cur.top, s.y0, s.y1); cur.x1 = s.x + s.w;
+    if (s.y1 === 0) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+export function review(sub: Subject, opts: { play?: boolean; seeds?: readonly number[] } = {}): Review {
+  const lv = sub.level, rs = reach(lv), ls = lines(lv, rs), pc = pacing(sub), play = opts.play === false ? null : botPlay(sub, opts.seeds);
+  const findings = [...layoutFindings(sub), ...lineFindings(sub, rs), ...pc.findings, ...(play?.findings ?? [])];
+  for (const h of hills(lv)) if (sub.def && h.up === h.down) findings.push({ level: 'WARN', check: 'terrain', x: h.x0, text: `the hill at ${h.x0}–${h.x1} is symmetrical (${h.up} up, ${h.down} down): one side should run longer` });
+  const stretch = rs.filter(isStretch);
+  // a pick-up is on a stretch line when the rail it hangs over is one
+  const onStretch = lv.pickups.filter(p => stretch.some(r => p.x >= r.f.x && p.x <= r.f.x + r.f.w && Math.abs(p.y - railY(r.f, p.x)) < 60)).length;
+  const rank: Record<Severity, number> = { ERROR: 0, WARN: 1, INFO: 2 };
+  findings.sort((a, b) => rank[a.level] - rank[b.level] || (a.x ?? 0) - (b.x ?? 0));
+  return { sub, findings, reach: rs, lines: ls, pacing: pc.p, play, counts: { features: lv.features.length, buildings: buildings(lv.features).length, hills: hills(lv).length, slopes: lv.terrain.length, pickups: lv.pickups.length, stretch: stretch.length, pickupsOnStretch: onStretch } };
+}
+/** Across a city's stages, in order: each should ask more than the one before. */
+export function risingFindings(rs: readonly Review[]): Finding[] {
+  const out: Finding[] = [];
+  for (let i = 1; i < rs.length; i++) {
+    const a = rs[i - 1], b = rs[i];
+    if (!a.sub.def || !b.sub.def || a.sub.def.city !== b.sub.def.city) continue;
+    if (b.pacing.load <= a.pacing.load) out.push({ level: 'WARN', check: 'difficulty', text: `${b.sub.name} asks no more than ${a.sub.name}: load ${b.pacing.load.toFixed(1)} against ${a.pacing.load.toFixed(1)} (things to clear and high lines per 10 s)` });
+  }
+  return out;
+}
