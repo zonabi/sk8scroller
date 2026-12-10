@@ -1,3 +1,4 @@
+import { CFG } from '../core/config';
 import type { Mode, SimEvent } from '../core/sim';
 
 /**
@@ -42,6 +43,13 @@ const hiss = (c: Ctx, out: AudioNode, t: number, type: BiquadFilterType, f0: num
   n.connect(f); f.connect(env(c, out, t, peak, dur)); n.start(t, (t * 7.3) % 1.5); n.stop(t + dur + 0.02);
 };
 
+/** A bass-synth stab: a sawtooth closed down by a low-pass that shuts further as it dies. Darker than the bare square and triangle tones. */
+const stab = (c: Ctx, out: AudioNode, t: number, f: number, dur: number, peak: number, cut = 1100) => {
+  const o = c.createOscillator(), lp = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+  lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(cut, t); lp.frequency.exponentialRampToValueAtTime(cut * 0.35, t + dur);
+  o.connect(lp); lp.connect(env(c, out, t, peak, dur)); o.start(t); o.stop(t + dur + 0.02);
+};
+
 /** Every one-shot sound. `v` is an optional intensity (e.g. combo size). */
 export const ONE_SHOTS = {
   jump: (c, o, t) => { hiss(c, o, t, 'highpass', 1800, 4000, 0.7, 0.07, 0.22); tone(c, o, t, 'triangle', 190, 430, 0.09, 0.28); },
@@ -59,6 +67,16 @@ export const ONE_SHOTS = {
   bank: (c, o, t, v) => {                             // combo banked: rising stabs, more notes for bigger combos
     const notes = [523, 659, 784, 1047, 1319, 1568], n = Math.min(notes.length, 2 + Math.floor(v));
     for (let i = 0; i < n; i++) { tone(c, o, t + i * 0.055, 'square', notes[i], notes[i], 0.11, 0.11); tone(c, o, t + i * 0.055, 'triangle', notes[i] / 2, notes[i] / 2, 0.11, 0.16); }
+  },
+  // A-01 (his note: combos and points "sound too high pitched and super mario style"): the same three moments an octave or two
+  // down and rougher — wheels and a drum machine instead of coins. The first set is kept above (CFG.soundSet 0).
+  switchUp2: (c, o, t) => { hiss(c, o, t, 'bandpass', 1500, 2400, 3, 0.07, 0.8); tone(c, o, t, 'triangle', 420, 560, 0.06, 0.2); },
+  trickDone2: (c, o, t) => { hiss(c, o, t, 'bandpass', 1300, 700, 2, 0.05, 0.55); tone(c, o, t, 'sine', 196, 147, 0.09, 0.45); stab(c, o, t + 0.01, 294, 0.09, 0.14, 900); },
+  bank2: (c, o, t, v) => {                            // combo banked: a kick, then bass stabs climbing a minor scale, more of them for bigger combos; a clap on the big ones
+    const notes = [98, 116.5, 147, 174.6, 196, 233], n = Math.min(notes.length, 1 + Math.floor(v));
+    tone(c, o, t, 'sine', 150, 46, 0.2, 0.75);
+    for (let i = 0; i < n; i++) stab(c, o, t + 0.03 + i * 0.065, notes[i], 0.14, 0.3, 700 + i * 160);
+    if (n >= 4) hiss(c, o, t + 0.03 + n * 0.065, 'bandpass', 1700, 1300, 1.4, 0.12, 0.5);
   },
   bail: (c, o, t) => { hiss(c, o, t, 'lowpass', 2600, 180, 0.8, 0.38, 0.75); tone(c, o, t, 'sawtooth', 210, 48, 0.3, 0.3); tone(c, o, t + 0.09, 'sine', 110, 40, 0.2, 0.5); },
   over: (c, o, t) => { [392, 330, 262, 196].forEach((f, i) => tone(c, o, t + i * 0.13, 'triangle', f, f * 0.97, 0.22, 0.24)); },
@@ -126,10 +144,10 @@ class Sfx {
       case 'push': this.play('push'); break;
       case 'turn': this.play('turn'); break;
       case 'grindStart': this.play('grindStart'); break;
-      case 'switchUp': this.play('switchUp'); break;
+      case 'switchUp': this.play(CFG.soundSet ? 'switchUp2' : 'switchUp'); break;
       case 'airTrickStart': this.play('airTrick'); break;
-      case 'airTrickDone': this.play('trickDone'); break;
-      case 'bank': this.play('bank', e.count); break;
+      case 'airTrickDone': this.play(CFG.soundSet ? 'trickDone2' : 'trickDone'); break;
+      case 'bank': this.play(CFG.soundSet ? 'bank2' : 'bank', e.count); break;
       case 'bail': this.play('bail'); break;
       case 'over': this.play('over'); break;
       case 'checkpoint': this.play('checkpoint'); break;

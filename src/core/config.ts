@@ -135,6 +135,8 @@ const DEF = {
   padInTabletUp: 16,        // extra gap from the side of the screen, art px (0 before)
   // P-13e the trick pad's buttons each get a colour, faintly
   padColors: 1,             // 1 = X cyan · A pink · B yellow · Y green (ring, letter and the glow when pressed). 0 = all yellow, as before
+  // A-01 the sounds for points
+  soundSet: 1,              // 1 = landed tricks, switch-ups and banked combos are lower and grittier (a thump and bass stabs). 0 = the first set (high chimes), as before
   respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
 };
 export type CfgKey = keyof typeof DEF;
@@ -146,7 +148,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
-  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0,
+  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -160,6 +162,7 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'soundSet', group: 'A-01 Sounds for points', label: 'New sounds for tricks and combos', kind: 'toggle', hint: 'On = lower and grittier. Off = the first set (high chimes)' },
   { key: 'padColors', group: 'P-13e Coloured trick buttons', label: 'A colour per trick button', kind: 'toggle', hint: 'X cyan · A pink · B yellow · Y green. Off = all yellow' },
   { key: 'padSpreadTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'How far apart the buttons are', kind: 'slider', min: 0.7, max: 1.1, step: 0.02, hint: 'Centre of the pad to each button, as a share of the button size. 0.76 = before' },
   { key: 'padInTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'Extra gap from the sides', kind: 'slider', min: 0, max: 60, step: 2, hint: 'Art px. 0 = before' },
