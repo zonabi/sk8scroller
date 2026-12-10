@@ -113,7 +113,8 @@ function measure(): typeof M {
   } else {
     M.ah = ART_H; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1;
     M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, M.s > 1 ? MAX_W : WIDE_W) : ART_W;
-    M.deck = 0; M.gh = M.ah; M.gy = GROUND;
+    // T-33d: zoomed in this far the picture is only about 216 art px tall, so the street sits a little lower on the screen to leave more sky for jumps
+    M.deck = 0; M.gh = M.ah; M.gy = M.s > 1.5 ? GROUND + 16 : GROUND;
     M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
   }
   M.ww = Math.ceil(M.aw / M.s); M.wh = Math.ceil(M.gh / M.s); M.wt = GROUND - Math.round(M.gy / M.s);

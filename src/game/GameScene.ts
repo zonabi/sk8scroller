@@ -474,7 +474,8 @@ export class GameScene extends Phaser.Scene {
     const air = this.sim.skater.air, basePx = this.sim.level.baseY(s.x) * K, above = s.y * K - basePx - CFG.camDeadzone * air * air - Math.max(0, V.gy / V.s - GROUND);   // T-34: a taller view has more room above the street before it needs to follow
     // T-33a: on a zoomed-in screen there is less room above the street, so the camera also climbs as far as it takes to keep
     // the skater's head and the balance meter in the picture (at zoom 1 the line above always asks for more than this does)
-    const fit = s.y * K + 60 - (V.gy - 42) / V.s;
+    // T-33d: at ×1.67 the picture is short enough that this is what holds the skater on a balcony; 12 px more sky over the head there
+    const fit = s.y * K + (V.s > 1.5 ? 72 : 60) - (V.gy - 42) / V.s;
     const want = Phaser.Math.Clamp(Math.max(basePx * CFG.camGround + (above > 0 ? above * CFG.camFollow : 0), fit), 0, CAM_MAX);
     this.camY += (want - this.camY) * Math.min(1, CFG.camSpeed * this.dtDraw);
     const cy = this.cy = Math.round(this.camY), GROUND_Y = GROUND + cy;

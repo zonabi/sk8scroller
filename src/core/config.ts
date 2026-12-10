@@ -80,7 +80,7 @@ const DEF = {
   padInset: 26,             // gap from the side of the screen to the pad, art px. Was 14 before P-13a
   // T-33 the picture fits the screen (read by game/view.ts; the sim never looks at these)
   viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
-  viewZoom: 1.33,           // T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
+  viewZoom: 1.67,           // T-33d (was 1.33: "character is still too small — zoom in more"). T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
   playerAt: 0.27,           // T-33a, phones only: where the skater sits, as a fraction of the screen's width from the left: just clear of the left pad. 0.234 = as before (150 of 640)
   // T-34 portrait on a phone: the game in the top of the screen, the pads on a deck below it, like a handheld
   portrait: 1,              // 1 = a phone held upright plays that way. 0 = it asks you to turn the phone, as before
@@ -161,7 +161,7 @@ export const KNOBS: Knob[] = [
   { key: 'playerAtPortrait', group: 'T-34 Portrait (trial)', label: 'Where the skater sits upright', kind: 'slider', min: 0.1, max: 0.4, step: 0.005 },
   { key: 'padSizePortrait', group: 'T-34 Portrait (trial)', label: 'Button size on the deck', kind: 'slider', min: 40, max: 78, step: 1 },
   { key: 'viewFill', group: 'T-33 Picture fits the screen', label: 'Fill a wide screen', kind: 'toggle', hint: 'On = no black bars at the sides on a phone held sideways (the picture shows more street). Off = always 16:9' },
-  { key: 'viewZoom', group: 'T-33 Picture fits the screen', label: 'Zoom on a phone', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'How much bigger the skater and the street are drawn. Snaps to whole pixels, so on most phones the steps are 1, 1.33 and 1.67. Bigger = you see less of what is coming' },
+  { key: 'viewZoom', group: 'T-33 Picture fits the screen', label: 'Zoom on a phone', kind: 'slider', min: 1, max: 2, step: 0.01, hint: 'How much bigger the skater and the street are drawn (1.33 before T-33d). Snaps to whole pixels, so on most phones the steps are 1, 1.33, 1.67 and 2. Bigger = you see less of what is coming' },
   { key: 'playerAt', group: 'T-33 Picture fits the screen', label: 'Where the skater sits on a phone', kind: 'slider', min: 0.15, max: 0.45, step: 0.005, hint: 'Fraction of the screen from the left edge. Further right = clear of the left pad, but less warning of what is coming' },
   { key: 'apartments', group: 'T-29 Apartment blocks', label: 'Apartment blocks with fire escapes', kind: 'toggle', hint: 'On STREET and STACKS. Off = the courses as they were before' },
   { key: 'camFollow', group: 'T-25 Camera', label: 'Camera follows you up', kind: 'slider', min: 0, max: 1, step: 0.05, hint: 'How much of your height the camera climbs once you are well above the ground. 0 = the camera never follows a jump or a high rail' },
