@@ -15,6 +15,7 @@
     "doors": "tsx tools/doors.ts",
     "block": "tsx tools/block.ts",
     "cities": "tsx tools/cities.ts",
+    "mockups": "tsx tools/mockups.ts",
     "board": "tsx tools/board.ts",
     "replay": "tsx tools/replay.ts",
     "check": "npm run typecheck && npm run test && npm run sim && npm run replay -- --verify",
