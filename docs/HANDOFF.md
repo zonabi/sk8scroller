@@ -8,7 +8,7 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 
 ## 2026-12-10: his batch after the iPad and phone sessions, 0.24.0
 
-Twelve notes; rows and evidence in `PLAYTEST.md` (S14 and the table), reasons in `DECISIONS.md`. **None of it has been on a device, and the sounds have not been heard by anyone.** `PUSH_STATE`
+Twelve notes; rows and evidence in `PLAYTEST.md` (S14 and the table), reasons in `DECISIONS.md`. **None of it has been on a device, and the sounds have not been heard by anyone.** It is on the branch `feedback-2026-12-10` (pushed), **not on `main`, not on the testers' build and not on his Mac** until he says to merge.
 
 - **His verdicts:** iPad upright is the game he imagined ("buttery, fast paced… the character is big and zoomed in"); the lettered trick pad "feels great" on real devices.
 - **S14 read** (13 runs, iPhone both ways and iPad upright): 58–59 fps on the iPhone everywhere, sideways at Z3 and the squat Safari window included; 123 fps on the iPad.
