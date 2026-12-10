@@ -1,10 +1,22 @@
 # Handoff — where the project stands
 
-Updated 2026-12-09 (end of session), version 0.23.1. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-10, version 0.24.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **It plays on a phone held either way and on a tablet** (0.22.0–0.23.1): the picture fills the screen sideways, a phone or tablet held upright gets the game on top and a deck with the pads below, and the layout follows the window mid-run. **60 fps on his Mac, and on his iPhone at Z3 upright** (2026-12-09, tall blocks included); sideways on the new layout is unmeasured, and every recording now carries its own performance numbers.
+
+## 2026-12-10: his batch after the iPad and phone sessions, 0.24.0
+
+Twelve notes; rows and evidence in `PLAYTEST.md` (S14 and the table), reasons in `DECISIONS.md`. **None of it has been on a device, and the sounds have not been heard by anyone.** `PUSH_STATE`
+
+- **His verdicts:** iPad upright is the game he imagined ("buttery, fast paced… the character is big and zoomed in"); the lettered trick pad "feels great" on real devices.
+- **S14 read** (13 runs, iPhone both ways and iPad upright): 58–59 fps on the iPhone everywhere, sideways at Z3 and the squat Safari window included; 123 fps on the iPad.
+- **Built, each behind a switch unless looks-only:** T-33d sideways zoom 1.33 → 1.67 · T-38 bigger menu on phones · T-34b iPad upright pads spread and moved in · P-13e a colour per trick button · A-01 lower, grittier sounds for points · T-37 nothing to hit where a high rail lets you down · T-23b STAGE 1 with shops and blocks.
+- **Mock-ups sent, waiting on his pick:** slopes with bends (T-24d) and planter ledges (T-32c), `npm run mockups`.
+- **Asked, waiting on answers:** full stages, a second city, pick-ups (T-26). He has said go in principle; the four questions are in BACKLOG's first section.
+- Commits group IDs that share a file: T-34b with P-13e (`pads.ts`), T-37 with T-23b (`level.ts`). Each still has its own switch.
+- Working in parallel this session: a second agent painted the mock-ups in the same clone while the code was changed, kept to `tools/` and `docs/concept/`. Worktree-isolated agents were not available in his app's auto mode.
 
 ## 2026-12-09: his answers, 0.23.0 and 0.23.1
 
@@ -131,6 +143,11 @@ Also settled this session: **rails are right** (P-20 kept: "balance is right, es
 - The dev server picks up changes on reload; no restart needed unless `vite.config.ts` changes.
 
 ## Known gaps
+
+- A-01's sounds were written from frequencies and loudness only. A phone speaker rolls off under about 200 Hz, so the kick and the lowest stabs may be nearly silent there; the stabs' harmonics should carry. Needs his ear.
+- The hop onto a stair's handrail can miss at DEX's top speed (found by the climbing bot when T-37 moved a walk-up; the bot no longer hops where it need not). Not checked for the stacked block, where the hop is the way up.
+- T-37 does not cover a drop taken in the middle of a pattern, and nothing yet shows the street while you are on a third floor.
+- Sideways on a phone at ×1.67 our code was already 2.9 ms a frame at ×1.33 in the squat window (budget 3); watch the next recordings' `our code` number.
 
 - Phone performance: measured on his iPhone 2026-12-09 — 60 fps at Z2 sideways on 0.20.0 (slope, long stair, both tall blocks) and 60–62 fps at Z3 upright on 0.22.0. Unmeasured: sideways at Z3, the squat Safari window, any tablet. The recordings carry it now (T-35). Boot on the dev server 1452 ms with sky, wall and film at about 660 ms between them: T-36, parked. Safari showed its speaker icon during runs, so audio is starting; he has not said how it sounds. Still unreported: tilt axis, full-screen on Android/iPad.
 - The bars beside the game on a wide phone are gone (T-33). On a tablet the bars above and below the picture are still there and still take no touches.

@@ -2,6 +2,28 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-10 — T-37: a landing is kept clear by moving the next pattern, not by changing what is in it
+His note was cones right after a jump off a building. The fix moves the whole next pattern along until its first cone, barrier
+or ledge is beyond where a skater can come down from the last high rail (worked out from the jump, at full speed, plus
+`dropClear` seconds). It runs after the pattern is laid and never touches the dice, so with the switch at 0 every layout is
+byte-for-byte what it was and old recordings replay. Rails and kickers may still stand in the landing: landing on a rail is the
+fun part. Not covered: dropping off a rail in the middle of a pattern that has cones under it (rail-over-cones is meant that way),
+and seeing the street from a third floor at all — a camera question, still open.
+
+## 2026-12-10 — T-23b: STAGE 1's buildings come from the generator with a seed chosen for the spread
+Not hand-authored yet (that is T-27 Lines). `blockSeed` was picked by searching seeds for: a shop in every third of the stage, the
+first one 10 s in, a three-storey block only after the first checkpoint, cones and a kicker still present, and both bots finishing
+clean with every skater. The old layout is still there under `stageBlocks` 0, so runs recorded on it replay.
+
+## 2026-12-10 — T-33d: sideways on a phone goes to ×1.67 and the street drops 16 px
+The zoom only moves in steps that put whole canvas pixels on an art pixel (1.33, 1.67, 2 at Z3). At 1.67 the picture is 216 art px
+tall; the skater's head stays in it because the camera already climbs to fit (T-33a's `fit`), and lowering the street on screen
+buys 10 art px of sky before it has to. Upright was left at 1.33: he called that one right.
+
+## 2026-12-10 — The climbing bot no longer hops for a rail its own rail runs onto
+T-37 moved a walk-up and the bot, at DEX's top speed, hopped from a balcony for the stair that balcony joins, and missed it.
+The hop was never needed. Only `climberInput` changed; the fairness bot is untouched.
+
 ## 2026-12-08 — The screen's shape is decided in one place, and the world keeps its own frame
 T-33, T-34. His asks: no bars beside the picture on a phone, a bigger skater, and a trial of portrait. `view.ts` `measure()` now decides the size of the UI in art units (640–852 wide sideways; 400 wide and as tall as the screen upright) and a window onto the world (`V.ww`×`V.wh` art px from row `V.wt`, shown `V.s` times bigger). World code did not change frame: GROUND is still 304 and the world texture's own camera scrolls to the window, so only "the right edge" (`V.ww`) and the few UI pieces that follow the skater (`ux`/`uy`) had to learn about it. `AW`/`AH`/`PLAYER_X` became live exports instead of constants, which is why nothing may copy them. Would change our mind: if live layout turns out fragile, fix the layout per scene start and reload on rotation instead.
 
