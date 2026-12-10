@@ -1,10 +1,18 @@
 # Handoff — where the project stands
 
-Updated 2026-12-08 (third session of the day), version 0.22.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-09, version 0.23.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **60 fps on his Mac and on his iPhone as of 0.10.1** (2026-12-04); nothing since has been measured on the phone.
+
+## 2026-12-09: his answers, and 0.23.0
+
+- **Portrait is kept** ("works much nicer than landscape on smaller phones"). More feedback owed by him.
+- **S13 read** (17 runs either side of the phone layout, `PLAYTEST.md`): the zoom did not cost him obstacles; unfinished 180s went up, 2 or 3 of them deliberate by his account.
+- **T-35: recordings carry performance** (fps, frame times, hitches with their second, boot timeline, picture size and orientation). Do not ask him for `?fps` screenshots any more: read `npm run replay -- --all`.
+- **T-33c:** a zoomed phone's picture goes to 3.1:1, for Safari sideways with both bars showing. **T-34a:** tablets play upright too, pads in the deck's bottom corners.
+- **Parked or waiting:** T-36 boot time (parked by him), T-32c planters (his idea; he wants more play first), the trial ledges (set-back "looks and feels good", raised "a bit weird"), P-19 jump buffer (parked by him earlier; S13 gives it no new case: 2 of 23 dead jump presses).
 
 ## The session of 2026-12-08 (night): the phone layout
 
@@ -13,7 +21,7 @@ His notes after a phone session on the dev server. Built on the branch `mobile-l
 - **T-33 the picture fills a wide screen** (no bars beside it on a phone), **T-33a** the world a third bigger on a phone with the skater clear of the left pad, **T-33b** Z from the screen instead of the window (his runs that night recorded Z2 on the iPhone that measured Z3 on 12-04), **P-13c** phone pads 52 → 64 and 0.22 → 0.34.
 - **T-34 portrait, a trial behind `portrait`:** game on top, a deck with the pads below. One commit, so `git revert` takes the code out. Read its DECISIONS entry before changing its zoom: the narrow screen makes it short-sighted.
 - **How it works** is in `CLAUDE.md` ("The screen is not always 640×360") — `AW`, `AH`, `PLAYER_X` are live now.
-- **His `?fps` screenshots from that night did not reach the session** (no attachment arrived), so the performance review he asked for is still owed: ask for them again. What the recordings say: five runs, 393×852 @3, Z2, STREET ×3, SLOPES, and one on the Mac.
+- **His `?fps` screenshots arrived the next day** (S13 in `PLAYTEST.md`): 60 fps at Z2 before, 60–62 fps at Z3 upright after. Sideways on the new build is still unmeasured; the recordings will say.
 
 ## The session of 2026-12-08 (evening): recordings read, two trial ledges
 
@@ -91,7 +99,7 @@ Also settled this session: **rails are right** (P-20 kept: "balance is right, es
 
 ## Suggested next steps, in order
 
-0. **His phone test of the phone layout and portrait** (questions in BACKLOG, top) and his `?fps` screenshots, which he said he would send again.
+0. **His next phone runs**: read their performance lines (sideways at Z3, and the squat Safari window of T-33c, are unmeasured), compare upright with sideways, and watch the 180s.
 1. **His pick between the two trial ledges** (STEPS course, T-32), then build the winner into STREET, STACKS and STAGE 1 behind a switch and retire the other.
 2. **His fuller feedback** on 0.19.0–0.20.0 and the phone test he said he would do. Ask for a `?fps` look as a three-storey block of each kind appears: their art is drawn the frame they scroll in, and the stacked one is a single 590 × 414 px sprite. Then his pick between the two blocks, or both.
 3. **T-27 Lines** — authored multi-track lines for a stage; his core level concept, and now unblocked (camera approved, cap 200, follow 0.7). The pieces exist: rails that join (`Feature.join`), stairs you grind up, forks (the stacked block). A fourth storey needs the camera cap raised again.
