@@ -6,6 +6,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
+- **Lettered trick pad (P-13d, 0.23.1): emulated only.** Do X · A · B · Y read well at the pad's faintness sideways, and would a colour per button (cyan, pink, yellow, green from the palette) help or clutter?
 - **0.23.0 (T-33c, T-34a, T-35): emulated only.** *Wide (T-33c):* sideways in Safari with the tab bar showing, does the picture now reach both edges, and does the skyline look repeated? Is it still 60 fps there (the recordings now say)? *Tablet upright (T-34a):* are the pads where the thumbs are in the bottom corners, is the deck the right height, is 480 across the right size of everything? *Portrait is kept (2026-12-09)*; still owed by him: more play, upright against sideways on the same course.
 
 - **Phone layout (T-33, T-33a, T-33b, P-13c, 0.22.0): emulated only — everything here needs his phone.** *Full width (T-33):* are the bars gone in Safari with the toolbar showing and hidden, and from the home screen? Is anything under the notch or the rounded corners (score, lives, menu's LVL / BEST / settings)? Does the picture jump or stutter when Safari's bar slides in or out mid-run? *Zoom (T-33a):* is the skater the right size now, and can he still see what is coming (427 art px ahead, was 490)? If not, tuning → *Zoom on a phone* back to 1, or the skater further left. On a third floor, is the view high enough? *Pads (P-13c):* 64 px and 0.34 — big enough, too much in the way of the picture? *Sharpness (T-33b):* the `?fps` line should now say Z3 on his iPhone, not Z2, and still 60 fps; if it says Z2 the automatic step-down did it, which means a run was slow.
@@ -81,7 +82,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 ## M3 — On the phone
 
 - [x] **T-33 The picture fills a wide screen; T-33a phone zoom and skater position; T-33b Z from the screen; P-13c bigger pads.** Done 2026-12-08 on his notes after a phone session. Rows in PLAYTEST.md, reasons in DECISIONS.md. `npm run phone` for stills.
-- [x] **T-33c wider on a phone (3.1:1); T-34a tablets upright; T-35 performance in every recording.** Done 2026-12-09 on his answers. Rows in PLAYTEST.md.
+- [x] **T-33c wider on a phone (3.1:1); T-34a tablets upright; T-35 performance in every recording; P-13d trick pad lettered X A B Y.** Done 2026-12-09 on his answers. Rows in PLAYTEST.md.
 - [x] **T-34 Portrait — kept by him 2026-12-09.** Done 2026-12-08 on his ask ("like a Nintendo Gameboy"), behind `portrait`. Not done: tablets upright, a portrait intro (it plays letterboxed), anything to make the short view fairer (a slower start would be a rule change).
 - [ ] **T-11 [H] Capacitor iOS shell.** Follow TECH.md. Landscape lock, status bar hidden, safe areas.
 - [ ] **T-12 Haptics.** `@capacitor/haptics` on land / bank / bail, behind a no-op wrapper on web.
