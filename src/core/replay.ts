@@ -26,6 +26,23 @@ export interface Recording {
   cfg: Record<string, number>;
   /** Run-length encoded steps: [count, flags, balance×100] triples, flattened. */
   steps: number[];
+  /**
+   * T-35: how the run performed on the device, measured by the game as it played (absent in older recordings).
+   * Frame times are the gaps between frames as the browser delivered them, so they include everything, not just our code.
+   */
+  perf?: {
+    frames: number; fps: number; avgMs: number; p95Ms: number; worstMs: number;
+    /** Share of play time spent in frames longer than 22 ms, percent. */
+    slowPct: number;
+    /** Our own code per frame (step + draw), ms. */
+    cpuMs: number;
+    /** The picture: art units across × down, world zoom, sharpness step, and whether the phone was upright. */
+    view: string;
+    /** Page load to first menu frame, ms, and its steps. */
+    bootMs: number; boot: string;
+    /** Frames longer than 33 ms: [seconds into the run, ms], flattened; the first 30. */
+    hitches: number[];
+  };
   /** Step indices the player flagged with "that felt wrong". */
   marks: number[];
   /** What the live run ended with — replay must reproduce this. */
@@ -51,7 +68,7 @@ export class Recorder {
   }
   mark(): void { if (this.marks[this.marks.length - 1] !== this.n) this.marks.push(this.n); }
   get length(): number { return this.n; }
-  finish(meta: Pick<Recording, 'app' | 'device' | 'seed' | 'skaterId' | 'playerLevel' | 'longRail' | 'course' | 'stage'>, sim: Sim): Recording {
+  finish(meta: Pick<Recording, 'app' | 'device' | 'seed' | 'skaterId' | 'playerLevel' | 'longRail' | 'course' | 'stage' | 'perf'>, sim: Sim): Recording {
     return {
       v: 1, at: new Date().toISOString(), ...meta, cfg: { ...CFG }, steps: this.steps, marks: this.marks,
       result: { steps: this.n, score: sim.totalScore, distance: sim.distance, lives: sim.s.lives, over: sim.s.mode === 'over', ...(sim.s.finished ? { finished: true } : {}) },
@@ -187,6 +204,12 @@ export function report(rec: Recording, a: Analysis = analyse(rec)): string {
   const L: string[] = [], f = (x: Finding) => `  ${x.t.toFixed(2).padStart(7)}s  ${x.kind.padEnd(11)} ${x.detail}`;
   L.push(`RUN ${rec.at}  v${rec.app}  skater ${rec.skaterId}  level ${rec.playerLevel}  seed ${rec.seed}${rec.longRail ? '  (+practice rail)' : ''}`);
   L.push(`device: ${rec.device}`);
+  if (rec.perf) {
+    const p = rec.perf;
+    L.push(`performance: ${p.fps} fps · avg ${p.avgMs} ms · p95 ${p.p95Ms} ms · worst ${p.worstMs} ms · ${p.slowPct}% of the time in slow frames · our code ${p.cpuMs} ms a frame · ${p.view}`);
+    L.push(`boot: ${p.bootMs} ms — ${p.boot}`);
+    if (p.hitches.length) { const h: string[] = []; for (let i = 0; i < p.hitches.length; i += 2) h.push(`${p.hitches[i]}s ${p.hitches[i + 1]} ms`); L.push(`hitches (frames over 33 ms): ${h.join(' · ')}`); }
+  }
   L.push(a.exact ? 'replay: exact match with the live run' : `replay: DOES NOT MATCH the live run (recorded score ${rec.result.score}, replay ${a.score}) — a change leaked outside its switch; treat details below as approximate`);
   if (a.tuningChanged.length) L.push(`played with settings that differ from the current game: ${a.tuningChanged.join(', ')}`);
   L.push(`\n${a.seconds.toFixed(1)} s · ${a.distance} m · score ${a.score} · ended ${rec.result.finished ? 'at the finish line' : rec.result.over ? 'by running out of lives' : 'early (quit)'}`);

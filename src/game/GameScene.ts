@@ -19,6 +19,7 @@ import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
 import { loadSave, writeSave } from './storage';
 import { RISE_PX, SPRITE, WALL_H, wallSlopeKey, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
+import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, Z_KEY, ux, uy, viewStale } from './view';
 
@@ -62,6 +63,9 @@ export class GameScene extends Phaser.Scene {
   private frame = 0;
   private frameMs = 16.7;
   private slowMs = 0; private runMs = 0;
+  // T-35: frame-time record for the run, kept without allocating: a 1 ms histogram (last bucket = 120 ms and over), the worst frame, and the first hitches
+  private frameHist = new Uint32Array(121);
+  private worstMs = 0; private perfFrames = 0; private hitches: number[] = []; private cpu0 = 0; private cpuF0 = 0;
   private fpsEl: HTMLElement | null = null;
   private scoreLabel!: Graf;
   private scoreText!: Num;
@@ -145,6 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.comboNames = graf(this, 0, 0, '', { size: 11, fill: PAL.white, align: 'center', ephemeral: true }).setOrigin(0.5, 1);
     this.comboTotal = num(this, 0, 0, { font: 'spray', size: 24, fill: PAL.white, block: PAL.ink, angle: -2, outlineWidth: 6 }, 0.5, '0123456789x');
     this.frame = 0; this.slowMs = 0; this.runMs = 0;
+    this.frameHist.fill(0); this.worstMs = 0; this.perfFrames = 0; this.hitches.length = 0; this.cpu0 = uiPerf.cpuMs; this.cpuF0 = uiPerf.frames;
     this.fpsEl = q.has('fps') ? document.getElementById('fps') : null;
 
     for (const t of TRICK_LIST) { warm(this, t.name.toUpperCase(), CALL[t.type]); warm(this, `FAKIE ${t.name.toUpperCase()}`, CALL[t.type]); }
@@ -188,7 +193,15 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
     // frame pacing stats: drives the ?fps readout and the auto quality step-down
     this.frameMs += (deltaMs - this.frameMs) * 0.05;
-    if (!document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over') { this.runMs += deltaMs; if (deltaMs > 22) this.slowMs += deltaMs; }
+    if (!document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over') {
+      this.runMs += deltaMs; if (deltaMs > 22) this.slowMs += deltaMs;
+      // the first second is the scene settling in, not play
+      if (this.frame > 60) {
+        this.perfFrames++; this.frameHist[Math.min(120, Math.round(deltaMs))]++;
+        if (deltaMs > this.worstMs) this.worstMs = deltaMs;
+        if (deltaMs > 33 && this.hitches.length < 60) this.hitches.push(Math.round(this.sim.s.t * 10) / 10, Math.round(deltaMs));
+      }
+    }
     if (this.frame % 20 === 0) {
       if (this.fpsEl) this.fpsEl.textContent = `${(1000 / this.frameMs).toFixed(0)} fps · ${this.frameMs.toFixed(1)} ms · Z${Z} · ${AW}×${AH} ×${V.s.toFixed(2)} · boot ${uiPerf.bootMs.toFixed(0)} ms`;
       // T-33: the window changed shape (phone turned, browser bar came or went): lay the picture out again, the run carries on
@@ -590,8 +603,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---- end of run -----------------------------------------------------------
+  /** T-35: the run's frame times, summed up for the recording. */
+  private perfSummary(): NonNullable<import('../core/replay').Recording['perf']> {
+    const n = this.perfFrames || 1, h = this.frameHist, r1 = (x: number) => Math.round(x * 10) / 10;
+    let sum = 0, seen = 0, p95 = 0;
+    for (let ms = 0; ms < h.length; ms++) { sum += ms * h[ms]; if (seen < n * 0.95) { seen += h[ms]; p95 = ms; } }
+    const avg = sum / n, f = uiPerf.frames - this.cpuF0;
+    return {
+      frames: this.perfFrames, fps: Math.round(1000 / (avg || 16.7)), avgMs: r1(avg), p95Ms: p95, worstMs: Math.round(this.worstMs),
+      slowPct: r1((this.slowMs / (this.runMs || 1)) * 100), cpuMs: r1(f ? (uiPerf.cpuMs - this.cpu0) / f : 0),
+      view: `${AW}x${AH} x${V.s.toFixed(2)} Z${Z} ${V.portrait ? 'upright' : 'sideways'}`,
+      bootMs: Math.round(uiPerf.bootMs), boot: bootSummary(), hitches: this.hitches.slice(),
+    };
+  }
   private snapshot() {
-    return this.rec!.finish({ app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z} · ${V.portrait ? 'upright' : 'sideways'} ${AW}x${AH} x${V.s.toFixed(2)}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course, ...(this.sim.stage ? { stage: this.sim.stage.id } : {}) }, this.sim);
+    return this.rec!.finish({ perf: this.perfSummary(), app: APP_VERSION, device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z} · ${V.portrait ? 'upright' : 'sideways'} ${AW}x${AH} x${V.s.toFixed(2)}`, seed: this.seed, skaterId: this.skater.id, playerLevel: levelForXp(loadSave().xp), longRail: new URLSearchParams(location.search).has('rail'), course: this.sim.level.course, ...(this.sim.stage ? { stage: this.sim.stage.id } : {}) }, this.sim);
   }
 
   private finish(): void {

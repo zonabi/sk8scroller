@@ -33,7 +33,7 @@ if (arg === '--verify') {
     for (const j of a.ignoredJumps) { ignoredJ++; if (j.detail.includes('jump buffer')) buffer++; if (j.detail.includes('coyote')) coyote++; }
     add('ignored trick swipes', a.ignoredTricks.length); add('player flags', a.marks.length); add('grinds', a.grinds.length);
     add('grinds ended by bail', a.grinds.filter(g => g.end === 'bail').length);
-    console.log(`${path.basename(f)}  ${a.seconds.toFixed(0).padStart(4)}s ${String(a.distance).padStart(5)}m ${String(a.score).padStart(7)}pts  bails ${a.bails.map(b => b.kind[0]).join('') || '-'}  flags ${a.marks.length}${a.exact ? '' : '  (INEXACT replay)'}`);
+    console.log(`${path.basename(f)}  ${a.seconds.toFixed(0).padStart(4)}s ${String(a.distance).padStart(5)}m ${String(a.score).padStart(7)}pts  bails ${a.bails.map(b => b.kind[0]).join('') || '-'}  flags ${a.marks.length}${rec.perf ? `  ${rec.perf.fps} fps p95 ${rec.perf.p95Ms} ms${rec.perf.hitches.length ? ` ${rec.perf.hitches.length / 2} hitches` : ''} ${rec.perf.view}` : ''}${a.exact ? '' : '  (INEXACT replay)'}`);
   }
   console.log(`\n${files.length} runs, ${(secs / 60).toFixed(1)} minutes of play`);
   console.log(Object.entries(tot).sort((x, y) => y[1] - x[1]).map(([k, v]) => `  ${String(v).padStart(4)}  ${k}`).join('\n'));
