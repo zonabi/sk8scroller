@@ -22,8 +22,12 @@ export let AH = ART_H;
  * step up (4 canvas px per art px on a ×3 phone) still shows 300 art px of street — and between these heights.
  */
 export const PORTRAIT_W = 400, PORTRAIT_MIN = 620, PORTRAIT_MAX = 900;
-/** The widest the picture goes, art units (a 2.37:1 screen). Past that the sides are letterboxed again. */
-export const MAX_W = 852;
+/**
+ * The widest the picture goes, art units. A phone goes to 3.1:1 (T-33c: sideways in Safari with both its bars showing, the
+ * room left for the page is about 852×283 pt); anything else stops at 2.37:1 (`WIDE_W`), because without the phone's zoom a
+ * wider view would show the 640-wide skyline tiles twice over. Past these the sides are letterboxed again.
+ */
+export const MAX_W = 1120, WIDE_W = 852;
 export const Z_KEY = 'sk8scroller.zcap';
 /** Integer zoom picked once at boot from the device's real pixel size. */
 export const Z = (() => {
@@ -56,6 +60,10 @@ const Q = new URLSearchParams(location.search);
 export const IS_TABLET = Math.min(screen.width, screen.height) >= 600 || Q.has('tablet');
 /** A phone: a touch screen that is not a tablet. `?phone` forces it, for looking at the phone layout on a desktop. */
 export const IS_PHONE = Q.has('phone') || (navigator.maxTouchPoints > 0 && !IS_TABLET);
+/** T-34a: a tablet you hold (the test above is also true of any desktop screen). */
+export const IS_TOUCH_TABLET = !IS_PHONE && IS_TABLET && (navigator.maxTouchPoints > 0 || Q.has('tablet'));
+/** T-34a: an upright tablet is 480 art units across, which keeps lettering the size it is on a tablet held sideways. */
+export const TABLET_PORTRAIT_W = 480;
 
 /**
  * T-33: how the picture is laid out on this screen right now.
@@ -93,16 +101,19 @@ const M = { ...V, aw: ART_W, ah: ART_H, px: 150 };
 /** Work the layout out for the window as it is now, without applying it. */
 function measure(): typeof M {
   const el = document.getElementById('game'), w = el?.clientWidth || window.innerWidth, h = el?.clientHeight || window.innerHeight || 1;
-  M.portrait = !!CFG.portrait && IS_PHONE && h > w;
+  M.portrait = !!CFG.portrait && (IS_PHONE || IS_TOUCH_TABLET) && h > w;
   if (M.portrait) {
     // T-34: as tall as the screen; the game gets what the deck leaves
-    M.aw = PORTRAIT_W; M.ah = clampN(even((PORTRAIT_W * h) / w), PORTRAIT_MIN, PORTRAIT_MAX);
-    M.deck = Math.round(M.ah * CFG.portraitDeck); M.gh = M.ah - M.deck;
+    M.aw = IS_PHONE ? PORTRAIT_W : TABLET_PORTRAIT_W;
+    M.ah = IS_PHONE ? clampN(even((M.aw * h) / w), PORTRAIT_MIN, PORTRAIT_MAX) : clampN(even((M.aw * h) / w), 560, 780);
+    // a phone's deck is a share of the screen; a tablet's is just tall enough for its pads in the bottom corners, the game gets the rest
+    M.deck = IS_PHONE ? Math.round(M.ah * CFG.portraitDeck) : Math.round(CFG.padSizeTablet * 2.52 + CFG.padInsetTablet + 36); M.gh = M.ah - M.deck;
     M.s = snap(CFG.portraitZoom); M.gy = M.gh - 44;
     M.px = Math.round((M.aw / M.s) * CFG.playerAtPortrait);
   } else {
-    M.ah = ART_H; M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, MAX_W) : ART_W;
-    M.deck = 0; M.gh = M.ah; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1; M.gy = GROUND;
+    M.ah = ART_H; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1;
+    M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, M.s > 1 ? MAX_W : WIDE_W) : ART_W;
+    M.deck = 0; M.gh = M.ah; M.gy = GROUND;
     M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
   }
   M.ww = Math.ceil(M.aw / M.s); M.wh = Math.ceil(M.gh / M.s); M.wt = GROUND - Math.round(M.gy / M.s);
@@ -124,7 +135,7 @@ export const viewStale = (): boolean => measure().key !== V.key;
 export function layout(): boolean {
   const m = measure();
   // upright without T-34: the page asks for the phone to be turned (index.html, #rotate)
-  document.body.classList.toggle('no-portrait', !(CFG.portrait && IS_PHONE));
+  document.body.classList.toggle('no-portrait', !(CFG.portrait && (IS_PHONE || IS_TOUCH_TABLET)));
   if (m.key === V.key) return false;
   AW = m.aw; AH = m.ah; PLAYER_X = m.px;
   V.portrait = m.portrait; V.deck = m.deck;

@@ -32,8 +32,14 @@ const G = { size: 0, d: 0, reach: 0, lx: 0, rx: 0, y: 0 };
 function geom(): typeof G {
   if (V.portrait) {
     // T-34: on the deck under the game, one pad in each half
-    const size = CFG.padSizePortrait, d = size * 0.76, half = d + size / 2;
+    const size = IS_TABLET ? CFG.padSizeTablet : CFG.padSizePortrait, d = size * 0.76, half = d + size / 2;
     G.size = size; G.d = d; G.reach = half + size * 0.3;
+    if (IS_TABLET) {
+      // T-34a: a tablet is held by its lower corners upright too: tablet-size pads, tucked into the deck's bottom corners
+      G.lx = Math.max(CFG.padInsetTablet, V.safeL + 6) + half + 8; G.rx = AW - G.lx;
+      G.y = AH - V.safeB - CFG.padInsetTablet - half - 10;
+      return G;
+    }
     G.lx = Math.max(half + 4, AW * 0.25); G.rx = AW - G.lx;
     G.y = V.gh + (V.deck - V.safeB) / 2 + 2;
     return G;

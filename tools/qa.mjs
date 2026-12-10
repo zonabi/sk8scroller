@@ -43,6 +43,9 @@ const SCENARIOS = [
   ['phone sideways: slopes, bot', '?bot&seed=7&course=slopes', 25, null, PHONE],
   ['phone upright: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, UPRIGHT],
   ['phone upright: stage, no input (sent back to the start)', '?seed=7&course=stage', 25, null, UPRIGHT],
+  // T-33c: Safari sideways with both bars showing (the widest picture); T-34a: a tablet upright
+  ['phone sideways, squat window: slopes, bot', '?bot&seed=7&course=slopes&z=3', 25, null, { ...PHONE, width: 852, height: 283 }],
+  ['tablet upright: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, { width: 768, height: 1024, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
   // turning the phone mid-run lays the picture out again; nothing may be left where the old layout had it
   ['phone turned upright and back mid-run', '?bot&seed=7', 20, async page => {
     await wait(4000); await page.setViewport(UPRIGHT);
@@ -55,6 +58,7 @@ const SCENARIOS = [
 
 let failed = 0;
 for (const [name, query, secs, drive, view] of SCENARIOS) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;   // ONLY="phone turned" npm run qa plays just the scenarios whose name has that in it
   const page = await browser.newPage();
   await page.setViewport(view ?? { width: 1280, height: 720 });
   const errors = [], found = new Map();

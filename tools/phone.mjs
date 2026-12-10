@@ -11,18 +11,19 @@ const server = await preview({ preview: { port: 4177 } });
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const SIZES = { land: [844, 390], 'land-bar': [844, 340], port: [390, 750] };
+// name: [width, height, device pixels per point, extra query]. `z=3` where the emulated screen is shorter than the real phone's (Safari's bars), since Z comes from the screen
+const SIZES = { land: [844, 390, 3, ''], 'land-bar': [844, 340, 3, '&z=3'], 'land-tabs': [852, 283, 3, '&z=3'], port: [390, 750, 3, ''], 'tablet-port': [768, 1024, 2, ''], 'tablet-land': [1024, 768, 2, ''] };
 const only = process.env.ONLY?.split(',');
 
-for (const [name, [width, height]] of Object.entries(SIZES)) {
+for (const [name, [width, height, dsf, q]] of Object.entries(SIZES)) {
   if (only && !only.includes(name)) continue;
   const page = await browser.newPage();
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
-  await page.setViewport({ width, height, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  await page.setViewport({ width, height, deviceScaleFactor: dsf, isMobile: true, hasTouch: true });
   const shot = async tag => { await page.screenshot({ path: `${out}/phone-${name}-${tag}.png` }); };
   const start = async query => {
-    await page.goto(`http://localhost:4177/?seed=7${query}${extra}`);
+    await page.goto(`http://localhost:4177/?seed=7${query}${q}${extra}`);
     await page.waitForFunction(() => window.__sk8?.scene?.isActive('menu'), { timeout: 60000 });
     await wait(900);
   };
@@ -54,7 +55,7 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
     await page.screenshot({ path: `${out}/phone-turned-resumed.png` });
     const after = await at();
     console.log('turned mid-run: x, mode, sheet open — before', JSON.stringify(before), 'turned', JSON.stringify(turned), 'resumed', JSON.stringify(after), '· audit:', JSON.stringify(await page.evaluate(() => window.__sk8.scene.getScene('game').audit())));
-    await page.setViewport({ width, height, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    await page.setViewport({ width, height, deviceScaleFactor: dsf, isMobile: true, hasTouch: true });
     await wait(1200);
     await page.screenshot({ path: `${out}/phone-turned-back.png` });
   }
