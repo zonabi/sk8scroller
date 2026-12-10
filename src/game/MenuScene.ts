@@ -13,7 +13,7 @@ import { loadSave, writeSave, type Save } from './storage';
 import { SPRITE, skaterTex } from './textures';
 import { openTuningPanel, tuningCount } from './tuning';
 import { drips, graf, uiPerf, warm } from './ui';
-import { AH, AW, PAL, V, viewStale } from './view';
+import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
 
 export class MenuScene extends Phaser.Scene {
   private save!: Save;
@@ -34,22 +34,35 @@ export class MenuScene extends Phaser.Scene {
 
     // T-34: upright, the same pieces are stacked down the screen: title, skaters two by two, SKATE, course, how to play.
     // `sp` spreads them over whatever height there is beyond the shortest upright screen.
-    const tall = V.portrait, cx = AW / 2, sp = tall ? AH - V.safeT - V.safeB - 660 : 0, top = V.safeT;
-    const titleY = tall ? top + 118 + sp * 0.08 : 44, cardK = tall ? 0.9 : 1;
-    const cardAt = (i: number): [number, number] => tall ? [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (132 + sp * 0.1)] : [cx - 222 + i * 148, 170];
-    const skateY = tall ? top + 478 + sp * 0.45 : 268, courseX = tall ? cx : cx + 196, courseY = tall ? top + 556 + sp * 0.6 : 268, howY = tall ? top + 612 + sp * 0.72 : 322;
+    const tall = V.portrait, cx = AW / 2, top = V.safeT;
+    // T-38 (his note: on a phone, either way up, the menu's text is too small): a phone gets bigger name tags with bigger
+    // lettering on them, a bigger course sticker and HOW TO PLAY, and bigger links. Upright the tags grow into whatever height
+    // the screen has; sideways the title shrinks to make room and SKATE, the course and HOW TO PLAY share one row at the bottom.
+    const big = IS_PHONE, wide = big && !tall;
+    const room = AH - V.safeT - V.safeB, sp = tall && !big ? room - 660 : 0;
+    const cardK = !big ? (tall ? 0.9 : 1) : tall ? Math.max(0.9, Math.min(1.45, (room - 356) / 264)) : 1.28;
+    const onK = big ? 1.06 : 1.12, uiK = big ? 1.35 : 1;
+    const titleY = wide ? 36 : tall ? top + (big ? 130 : 118 + sp * 0.08) : 44;
+    const rowsTop = top + 186, rowH = 132 * cardK + 10;
+    const cardAt = (i: number): [number, number] => tall
+      ? (big ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 6), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH] : [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (132 + sp * 0.1)])
+      : wide ? [cx + (i - 1.5) * (122 * cardK + 14), 166] : [cx - 222 + i * 148, 170];
+    const under = rowsTop + 2 * rowH, slack = tall && big ? Math.max(0, room - (under - top) - 150) : 0;
+    const skateY = wide ? 306 : tall ? (big ? under + 30 + slack * 0.3 : top + 478 + sp * 0.45) : 268;
+    const courseX = wide ? cx + Math.min(250, AW / 2 - 118 - V.safeR) : tall ? cx : cx + 196, courseY = wide ? 306 : tall ? (big ? under + 86 + slack * 0.6 : top + 556 + sp * 0.6) : 268;
+    const howX = wide ? cx - Math.min(250, AW / 2 - 100 - V.safeL) : cx, howY = wide ? 308 : tall ? (big ? under + 132 + slack * 0.85 : top + 612 + sp * 0.72) : 322;
 
     // the piece
     const title = graf(this, cx, titleY, 'SK8SCROLLER', { font: 'piece', size: 54, fill: [PAL.yellow, PAL.pink], block: PAL.cyan, angle: -3, outlineWidth: 9 }).setOrigin(0.5);
-    const tk = Math.min(1, (AW - 12) / title.textWidth);
+    const tk = Math.min(wide ? 0.72 : 1, (AW - 12) / title.textWidth);
     title.setScale(tk);
     drips(this, cx - 150 * tk, titleY + 26 * tk, 300 * tk, PAL.pink, 4);
-    graf(this, cx + (tall ? 96 : 120), titleY + (tall ? 30 : 36), 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
+    graf(this, cx + (tall ? 96 : 120) * (wide ? 0.72 : 1), titleY + (wide ? 24 : tall ? 30 : 36), 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
 
     const lvl = levelForXp(this.save.xp);
     const next = lvl < MAX_LEVEL ? `${this.save.xp}/${xpForLevel(lvl + 1)} xp` : 'max';
     graf(this, 10 + V.safeL, 6 + V.safeT, `LVL ${lvl}`, { font: 'spray', size: 15, fill: [PAL.green, PAL.cyan] });
-    graf(this, 12 + V.safeL, 28 + V.safeT, next, { size: 9 });
+    graf(this, 12 + V.safeL, 28 + V.safeT, next, { size: big ? 12 : 9 });
     graf(this, AW - 10 - V.safeR, 6 + V.safeT, `BEST ${this.save.best}`, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange] }).setOrigin(1, 0);
 
     // skaters as name-tag stickers
@@ -59,7 +72,7 @@ export class MenuScene extends Phaser.Scene {
       this.save.skaterId = id; writeSave(this.save);
       cards.forEach((c, i) => {
         const on = SKATERS[i].id === id;
-        this.tweens.add({ targets: c, scale: (on ? 1.12 : 0.94) * cardK, angle: on ? 0 : [-4, 3, -2, 4][i], y: cardAt(i)[1] - (on ? 8 : 0), duration: 140, ease: 'Back.easeOut' });
+        this.tweens.add({ targets: c, scale: (on ? onK : 0.94) * cardK, angle: on ? 0 : [-4, 3, -2, 4][i], y: cardAt(i)[1] - (on ? 8 : 0), duration: 140, ease: 'Back.easeOut' });
         c.setDepth(on ? 60 : 50);
       });
     };
@@ -75,14 +88,14 @@ export class MenuScene extends Phaser.Scene {
       const my = graf(this, 0, -h / 2 + 15, 'my name is', { font: 'plain', size: 6, outlineWidth: 0 }).setOrigin(0.5, 0);
       const name = graf(this, -w / 2 + 8, -h / 2 + 30, sk.name, { font: 'marker', size: 21, fill: PAL.ink, outlineWidth: 0, angle: -4 });
       const spr = this.add.image(34, 50, skaterTex(this, sk.id, 'roll0')).setOrigin(SPRITE.ox / SPRITE.frame, (SPRITE.gy + 1) / SPRITE.frame);
-      const blurb = graf(this, -w / 2 + 8, -h / 2 + 62, sk.blurb.replace(', ', ',\n'), { size: 8, fill: 0x3a3a52, outlineWidth: 0 });
+      const blurb = graf(this, -w / 2 + 8, -h / 2 + (big ? 59 : 62), sk.blurb.replace(', ', ',\n'), { size: big ? 9 : 8, fill: 0x3a3a52, outlineWidth: 0 });
       c.add([g, ...hello.parts, ...my.parts, ...name.parts, ...blurb.parts, spr]);
       ([['spd', sk.speed, PAL.pink], ['air', sk.air, 0x0090c8], ['bal', sk.balance, 0x18a860]] as const).forEach(([lab, v, col], j) => {
-        const y = 22 + j * 11;
-        c.add(graf(this, -w / 2 + 8, y - 6, lab, { size: 7, fill: PAL.ink, outlineWidth: 0 }).parts);
+        const y = (big ? 27 : 22) + j * 11;
+        c.add(graf(this, -w / 2 + 8, y - (big ? 7 : 6), lab, { size: big ? 9 : 7, fill: PAL.ink, outlineWidth: 0 }).parts);
         const bar = this.add.graphics();
-        bar.fillStyle(0xcfc6b0, 1).fillRoundedRect(-w / 2 + 28, y, 44, 4, 2);
-        bar.fillStyle(col, 1).fillRoundedRect(-w / 2 + 28, y, Math.max(6, (v - 0.72) * 72), 4, 2);
+        bar.fillStyle(0xcfc6b0, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, 44, big ? 5 : 4, 2);
+        bar.fillStyle(col, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, Math.max(6, (v - 0.72) * 72), big ? 5 : 4, 2);
         c.add(bar);
       });
       c.setSize(w, h).setInteractive({ useHandCursor: true }).on('pointerdown', () => select(sk.id));
@@ -111,27 +124,28 @@ export class MenuScene extends Phaser.Scene {
     // which course: a sticker beside SKATE, tap to flip
     // a stage shows the stars earned on it so far
     const courseLabel = (c: Save['course']) => { const d = COURSES.find(x => x.id === c)!; return `${d.name}\n${c === 'stage' ? `finish line · ${this.save.stages[STAGES[0].id]?.stars ?? 0} of 3 stars` : d.blurb}`; };
-    const courseStyle = { size: 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
+    const courseStyle = { size: big ? 12 : 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
     for (const c of COURSES) warm(this, courseLabel(c.id as Save['course']), courseStyle);
     const cy = courseY;
-    const sticker = this.add.graphics().setDepth(99).setPosition(courseX, cy).setAngle(2);
+    const sticker = this.add.graphics().setDepth(99).setPosition(courseX, cy).setAngle(2).setScale(uiK);
     sticker.fillStyle(PAL.ink, 0.35).fillRoundedRect(-74, -16, 152, 38, 5);
     sticker.fillStyle(PAL.cyan, 1).fillRoundedRect(-76, -19, 152, 38, 5);
     sticker.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-76, -19, 152, 38, 5);
-    graf(this, courseX, cy - 27, 'course — tap to change', { size: 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
+    graf(this, courseX, cy - 27 * uiK, 'course — tap to change', { size: big ? 10 : 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
     const course = graf(this, courseX, cy, courseLabel(this.save.course), courseStyle).setOrigin(0.5);
     const flip = () => { this.save.course = COURSES[(COURSES.findIndex(c => c.id === this.save.course) + 1) % COURSES.length].id as Save['course']; writeSave(this.save); course.setText(courseLabel(this.save.course)); sfx.play('tap'); };
     sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', flip);
     this.input.keyboard?.on('keydown-C', flip);
 
     // how to play, on a strip of tape
-    const tip = graf(this, cx, howY, 'HOW TO PLAY', { font: 'marker', size: 15, fill: PAL.ink, outlineWidth: 0, angle: -1.5 }).setOrigin(0.5);
-    const tapeG = this.add.graphics().setDepth(99).setPosition(cx, howY).setAngle(-1.5);
-    tapeG.fillStyle(PAL.ink, 0.35).fillRect(-tip.textWidth / 2 - 7, -11, tip.textWidth + 18, 26);
-    tapeG.fillStyle(0xf6e7a1, 0.95).fillRect(-tip.textWidth / 2 - 9, -13, tip.textWidth + 18, 26);
+    const tip = graf(this, howX, howY, 'HOW TO PLAY', { font: 'marker', size: big ? 19 : 15, fill: PAL.ink, outlineWidth: 0, angle: -1.5 }).setOrigin(0.5);
+    const tapeG = this.add.graphics().setDepth(99).setPosition(howX, howY).setAngle(-1.5);
+    const th = big ? 32 : 26;
+    tapeG.fillStyle(PAL.ink, 0.35).fillRect(-tip.textWidth / 2 - 7, -th / 2 + 2, tip.textWidth + 18, th);
+    tapeG.fillStyle(0xf6e7a1, 0.95).fillRect(-tip.textWidth / 2 - 9, -th / 2, tip.textWidth + 18, th);
     tapeG.setInteractive(new Phaser.Geom.Rectangle(-tip.textWidth / 2 - 14, -18, tip.textWidth + 28, 36), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => how(false));
     tip.button(() => how(false));
-    if (!tall) graf(this, cx, 348, 'controls, tips and the tutorial · on a keyboard: H · C changes course · M mutes', { size: 7, fill: PAL.white, outlineWidth: 2 }).setOrigin(0.5);
+    if (!tall && !big) graf(this, cx, 348, 'controls, tips and the tutorial · on a keyboard: H · C changes course · M mutes', { size: 7, fill: PAL.white, outlineWidth: 2 }).setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-M', () => { this.save.mute = !this.save.mute; writeSave(this.save); sfx.setMuted(this.save.mute); sfx.play('tap'); });
 
@@ -140,14 +154,14 @@ export class MenuScene extends Phaser.Scene {
       sfx.play('tap'); this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
       open(() => { this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; });
     };
-    graf(this, AW - 10 - V.safeR, 30 + V.safeT, 'settings', { size: 11, fill: PAL.cyan }).setOrigin(1, 0)
+    graf(this, AW - 10 - V.safeR, 30 + V.safeT, 'settings', { size: big ? 15 : 11, fill: PAL.cyan }).setOrigin(1, 0)
       .button(() => sheet(done => openSettings(reset => { done(); this.save = loadSave(); if (reset) this.scene.restart(); })));
-    const tune = graf(this, AW - 10 - V.safeR, 48 + V.safeT, '', { size: 9, fill: PAL.green }).setOrigin(1, 0);
+    const tune = graf(this, AW - 10 - V.safeR, (big ? 54 : 48) + V.safeT, '', { size: big ? 13 : 9, fill: PAL.green }).setOrigin(1, 0);
     const showTune = () => tune.setText(tuningCount() ? `tuning: ${tuningCount()} changed` : 'tuning');
     showTune();
     tune.button(() => sheet(done => openTuningPanel(() => { done(); showTune(); })));
     // watch the opening again
-    graf(this, AW - 10 - V.safeR, 64 + V.safeT, 'intro', { size: 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
+    graf(this, AW - 10 - V.safeR, (big ? 76 : 64) + V.safeT, 'intro', { size: big ? 13 : 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
   }
 
   update(t: number): void {
