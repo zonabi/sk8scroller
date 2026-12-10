@@ -2,6 +2,26 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-10 — Stages are generated from searched seeds, with a review tool instead of hand-placement
+Six stages in one night could not be hand-authored and checked. Each is a seed chosen by search (spread of buildings, an early
+grind, hard lines late, bots clean), described by data in `STAGES` (`pool`, `hills`, `pickups`). What makes that safe is
+`npm run review` (layout anomalies, rail lines, pacing, bot play; exit 1 on an error) and `npm run stageshots` (the whole stage
+as a contact sheet to look at). Hand-authored lines (T-27 proper) come next, where the review says a stage is thin.
+
+## 2026-12-10 — Pick-ups stay collected through a checkpoint restart
+"They last only that stage." Losing them on being sent back would punish the players who most need the help; a new run resets
+them. Placed by rule after the layout with their own dice, so they never move a feature. Lives can now pass 3 (to 5).
+
+## 2026-12-10 — A second city is data plus painters, painted on first use
+`src/game/art/cities.ts` describes a city's art; Austin's painters are in `art/austin.ts`. Austin's textures are built the first
+time one of its stages starts (about half a second, behind a line on the menu), so boot time did not grow. New York is
+pixel-identical to before.
+
+## 2026-12-10 — Two agents in one clone, split by folder
+Rules (`src/core`, `tests`) and view (`src/game`, browser tools) were built side by side by two agents against type contracts
+committed first (`Pickup`, `Feature.look`, `StageDef.city`, the hill grid). Worked; the cost was one hung build and two junk
+recordings in `runs/` from a tool run against half-finished rules (deleted).
+
 ## 2026-12-10 — T-37: a landing is kept clear by moving the next pattern, not by changing what is in it
 His note was cones right after a jump off a building. The fix moves the whole next pattern along until its first cone, barrier
 or ledge is beyond where a skater can come down from the last high rail (worked out from the jump, at full speed, plus

@@ -6,6 +6,16 @@ Updated 2026-12-10, version 0.24.0. Read after `CLAUDE.md`. Keep this file curre
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **It plays on a phone held either way and on a tablet** (0.22.0–0.23.1): the picture fills the screen sideways, a phone or tablet held upright gets the game on top and a deck with the pads below, and the layout follows the window mid-run. **60 fps on his Mac, and on his iPhone at Z3 upright** (2026-12-09, tall blocks included); sideways on the new layout is unmeasured, and every recording now carries its own performance numbers.
 
+## 2026-12-10 (later): stages, cities, pick-ups — 0.25.0
+
+His answers to the three questions, and his go for planters and bent slopes. Built by two agents side by side (rules / view), checked together, on `main`. **Bot-played and seen in stills only.** Rows in `PLAYTEST.md` (T-26, T-27a, T-18, T-24d, T-32c), reasons in `DECISIONS.md`, what to judge and what the first review found in BACKLOG's first section.
+
+- **Six stages:** NEW YORK 1–3 and AUSTIN 1–3 (`STAGES`, `CITIES`, `stagesOf` in `core/stage.ts`). Picked on a sheet from the menu's course sticker (`game/stages.ts`); `?course=stage&stage=atx2` for tools.
+- **Pick-ups** (balance, air, life), **ground rails under blocks**, **bent asymmetric hills** (Austin), **planters** (four looks; tubs are a row of short ledges) — each behind a switch.
+- **Austin's art** is a second city set (`game/art/cities.ts`, `art/austin.ts`), painted on first use.
+- **Reviewing a stage:** `npm run review -- --all` (rules: anomalies, rail lines, stretch goals, pacing, bots) and `npm run stageshots` (the whole stage as contact sheets in `shots/stage-<id>*.png`). Two skills were proposed to him for this: `sk8-stage-review` and `sk8-rail-lines`.
+- **Next:** hand-author lines where the review says a stage is thin (T-27), fix the merged-looking rails and the stray planter, more hill shapes, per-stage unlocks and a third star for pick-ups if he wants them.
+
 ## 2026-12-10: his batch after the iPad and phone sessions, 0.24.0
 
 Twelve notes; rows and evidence in `PLAYTEST.md` (S14 and the table), reasons in `DECISIONS.md`. **None of it has been on a device, and the sounds have not been heard by anyone.** Merged to `main` on his word (2026-12-10), so it is on the testers' build.
