@@ -78,6 +78,9 @@ export const ONE_SHOTS = {
     for (let i = 0; i < n; i++) stab(c, o, t + 0.03 + i * 0.065, notes[i], 0.14, 0.3, 700 + i * 160);
     if (n >= 4) hiss(c, o, t + 0.03 + n * 0.065, 'bandpass', 1700, 1300, 1.4, 0.12, 0.5);
   },
+  // T-26: a pick-up collected. In the family of the A-01 sounds: a soft low thump and two bass stabs stepping up a fifth
+  // (an octave for an extra life), under a breath of air. Not a coin chime.
+  pickup: (c, o, t, v) => { tone(c, o, t, 'sine', 131, 196, 0.12, 0.5); stab(c, o, t + 0.02, 196, 0.11, 0.26, 900); stab(c, o, t + 0.1, v >= 2 ? 392 : 294, 0.2, 0.28, 1300); hiss(c, o, t + 0.1, 'bandpass', 1200, 2200, 1.5, 0.16, 0.22); },
   bail: (c, o, t) => { hiss(c, o, t, 'lowpass', 2600, 180, 0.8, 0.38, 0.75); tone(c, o, t, 'sawtooth', 210, 48, 0.3, 0.3); tone(c, o, t + 0.09, 'sine', 110, 40, 0.2, 0.5); },
   over: (c, o, t) => { [392, 330, 262, 196].forEach((f, i) => tone(c, o, t + i * 0.13, 'triangle', f, f * 0.97, 0.22, 0.24)); },
   checkpoint: (c, o, t) => { [659, 784, 1047].forEach((f, i) => { tone(c, o, t + i * 0.07, 'square', f, f, 0.1, 0.11); tone(c, o, t + i * 0.07, 'triangle', f / 2, f / 2, 0.1, 0.16); }); hiss(c, o, t, 'highpass', 3000, 6000, 0.7, 0.3, 0.12); },
@@ -153,6 +156,7 @@ class Sfx {
       case 'checkpoint': this.play('checkpoint'); break;
       case 'respawn': this.play('turn'); break;
       case 'finish': this.play('finish'); break;
+      case 'pickup': this.play('pickup', e.kind === 'life' ? 2 : 1); break;
     }
   }
 

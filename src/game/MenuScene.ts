@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { COURSES } from '../core/level';
 import { MAX_LEVEL, levelForXp, xpForLevel } from '../core/progression';
 import { SKATERS } from '../core/skaters';
-import { STAGES } from '../core/stage';
+import { stageById } from '../core/stage';
+import { cityArt, type CityArt } from './art/cities';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { showFullscreenButton } from './fullscreen';
@@ -10,15 +10,19 @@ import { howToIsDue, openHowTo } from './howto';
 import { bootMark, firstDraw, loading } from './loading';
 import { openSettings } from './pause';
 import { loadSave, writeSave, type Save } from './storage';
-import { SPRITE, skaterTex } from './textures';
+import { allPicks, openCoursePicker, pickLabel, type Pick } from './stages';
+import { SPRITE, cityReady, skaterTex, textureSteps } from './textures';
 import { openTuningPanel, tuningCount } from './tuning';
-import { drips, graf, uiPerf, warm } from './ui';
+import { drips, graf, uiPerf } from './ui';
 import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
 
 export class MenuScene extends Phaser.Scene {
   private save!: Save;
   private bg!: World;
   private frames = 0;
+  /** T-18: a city being painted before its first stage starts: the steps still to run (one a frame), and what to do after the last. */
+  private painting: (() => void)[] | null = null;
+  private painted: (() => void) | null = null;
   constructor() { super('menu'); }
 
   create(): void {
@@ -27,7 +31,7 @@ export class MenuScene extends Phaser.Scene {
     // if the player starts before the menu's second frame, the loading screen must still go away
     this.events.once('shutdown', () => { showFullscreenButton(false); loading.done(); });
     this.save = loadSave();
-    this.frames = 0;
+    this.frames = 0; this.painting = null; this.painted = null;
     this.bg = new World(this);
     bootMark('world');
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.45).setOrigin(0);
@@ -106,7 +110,14 @@ export class MenuScene extends Phaser.Scene {
 
     const play = graf(this, cx, skateY, 'SKATE!', { font: 'spray', size: 40, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -2 }).setOrigin(0.5);
     this.tweens.add({ targets: play, scale: 1.07, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
-    const go = (tutorial = false) => { sfx.play('go'); this.scene.start('game', { tutorial }); };
+    const go = (tutorial = false) => {
+      sfx.play('go');
+      // T-18: a city other than New York is painted the first time one of its stages is started — here, under a line saying so, never during the run
+      const q = new URLSearchParams(location.search), onStage = !tutorial && (q.get('course') ?? this.save.course) === 'stage';
+      const city = cityArt(onStage ? stageById(q.get('stage') ?? this.save.stage).city : undefined);
+      if (cityReady(this, city)) this.scene.start('game', { tutorial });
+      else this.paintCity(city, () => this.scene.start('game', { tutorial }));
+    };
     // the controls card: opened from the menu, and once by itself before the very first run
     const how = (first: boolean) => {
       sfx.play('tap'); this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
@@ -121,20 +132,26 @@ export class MenuScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => start());
     this.input.keyboard?.on('keydown-H', () => how(false));
 
-    // which course: a sticker beside SKATE, tap to flip
+    // which course: a sticker beside SKATE. Tap it for the course sheet — the cities with their stages, and the endless and test courses (T-18)
     // a stage shows the stars earned on it so far
-    const courseLabel = (c: Save['course']) => { const d = COURSES.find(x => x.id === c)!; return `${d.name}\n${c === 'stage' ? `finish line · ${this.save.stages[STAGES[0].id]?.stars ?? 0} of 3 stars` : d.blurb}`; };
     const courseStyle = { size: big ? 12 : 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
-    for (const c of COURSES) warm(this, courseLabel(c.id as Save['course']), courseStyle);
     const cy = courseY;
     const sticker = this.add.graphics().setDepth(99).setPosition(courseX, cy).setAngle(2).setScale(uiK);
     sticker.fillStyle(PAL.ink, 0.35).fillRoundedRect(-74, -16, 152, 38, 5);
     sticker.fillStyle(PAL.cyan, 1).fillRoundedRect(-76, -19, 152, 38, 5);
     sticker.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-76, -19, 152, 38, 5);
-    graf(this, courseX, cy - 27 * uiK, 'course — tap to change', { size: big ? 10 : 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
-    const course = graf(this, courseX, cy, courseLabel(this.save.course), courseStyle).setOrigin(0.5);
-    const flip = () => { this.save.course = COURSES[(COURSES.findIndex(c => c.id === this.save.course) + 1) % COURSES.length].id as Save['course']; writeSave(this.save); course.setText(courseLabel(this.save.course)); sfx.play('tap'); };
-    sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', flip);
+    graf(this, courseX, cy - 27 * uiK, 'course — tap to pick', { size: big ? 10 : 7, fill: PAL.white, outlineWidth: 2, angle: 2 }).setOrigin(0.5);
+    const course = graf(this, courseX, cy, pickLabel(this.save), courseStyle).setOrigin(0.5);
+    const fitCourse = () => course.setScale(Math.min(1, 144 * uiK / course.textWidth));
+    fitCourse();
+    const choose = (p: Pick) => { this.save.course = p.course; if (p.course === 'stage') this.save.stage = p.stage; writeSave(this.save); course.setText(pickLabel(this.save)); fitCourse(); };
+    const pickCourse = () => {
+      sfx.play('tap'); this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
+      openCoursePicker(this.save, p => { this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; if (p) { choose(p); sfx.play('tap'); } });
+    };
+    // on a keyboard C steps through them all in order, without the sheet
+    const flip = () => { const all = allPicks(), at = all.findIndex(p => p.course === this.save.course && (p.course !== 'stage' || p.stage === stageById(this.save.stage).id)); choose(all[(at + 1) % all.length]); sfx.play('tap'); };
+    sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', pickCourse);
     this.input.keyboard?.on('keydown-C', flip);
 
     // how to play, on a strip of tape
@@ -164,7 +181,23 @@ export class MenuScene extends Phaser.Scene {
     graf(this, AW - 10 - V.safeR, (big ? 76 : 64) + V.safeT, 'intro', { size: big ? 13 : 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
   }
 
+  /** Paint a city's backdrop a step a frame, with a line on screen saying so, then carry on. Input is off meanwhile. */
+  private paintCity(city: CityArt, then: () => void): void {
+    if (this.painting) return;
+    this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
+    this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.8).setOrigin(0).setDepth(200);
+    const line = graf(this, AW / 2, V.gh / 2, `PAINTING ${city.name}…`, { font: 'spray', size: 30, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, angle: -3, outlineWidth: 6 }).setOrigin(0.5).setDepth(201);
+    line.setScale(Math.min(1, (AW - 24) / line.textWidth));
+    // two empty frames first, so the line is on screen before the first step holds the frame
+    this.painting = [() => {}, () => {}, ...textureSteps(this, city).map(s => s[1])]; this.painted = then;
+  }
+
   update(t: number): void {
+    if (this.painting) {
+      const step = this.painting.shift();
+      if (step) step();
+      else { const then = this.painted; this.painting = null; this.painted = null; this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; then?.(); return; }
+    }
     if (this.frames === 0) bootMark('menu');
     this.bg.scroll(t * 0.03);
     this.bg.flush();

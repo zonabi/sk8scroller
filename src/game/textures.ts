@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
-import type { Feature } from '../core/level';
+import { SLOPE_RISE, SLOPE_RUN, type Feature, type PickupKind, type Slope } from '../core/level';
 import { Rng } from '../core/rng';
 import { INK, Pix, mix } from './art/pixel';
 import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from './art/skater';
 import { skaterById } from '../core/skaters';
-import { backstreet, featureSprite, shadow, sky, skyline, street, streetRaised, streetSlope, wall, wheelIcon } from './art/world';
-import { AH, AW, FONT, GROUND, STREET_TOP } from './view';
+import { CITY_ART, type CityArt } from './art/cities';
+import { PICKUP_FRAMES, featureSpriteIn, pickupIcon, shadow, slopeLift, street, streetOnSlope, streetRaised, wheelIcon } from './art/world';
+import { AH, ART_H, AW, FONT, GROUND, K, STREET_TOP } from './view';
+
+const NYC = CITY_ART.nyc;
 
 export const SPRITE = { frame: FRAME, ox: OX, gy: GY };
 export const WALL_H = 96, WALL_W = 1920;
@@ -58,35 +61,60 @@ function piece(p: Pix, x0: number, y0: number, word: string, font: string, size:
  * Boot work, split into labelled steps so the loading screen can show real progress
  * (one step per frame). Each step is safe to run twice.
  */
-export function textureSteps(scene: Phaser.Scene): [label: string, run: () => void][] {
-  const has = (k: string) => scene.textures.exists(k);
+/**
+ * T-18: a city's texture key. New York's are the bare names the game has always used ('sky', 'wall', …); another city's
+ * carry its suffix ('sky-atx'). Made once per name and city, so asking costs no string per frame.
+ */
+const CITY_KEYS = new Map<string, string>();
+export function cityKey(name: string, city: CityArt = NYC): string {
+  if (!city.sfx) return name;
+  const id = name + city.sfx;
+  let k = CITY_KEYS.get(id);
+  if (!k) CITY_KEYS.set(id, k = id);
+  return k;
+}
+/**
+ * A city's backdrop, split into labelled steps so a loading screen can show real progress (one step per frame). Each step
+ * is safe to run twice. New York's run at boot (BootScene); another city's the first time a stage there is started,
+ * behind the menu's own loading line (MenuScene), never during a run.
+ */
+export function textureSteps(scene: Phaser.Scene, city: CityArt = NYC): [label: string, run: () => void][] {
+  const has = (k: string) => scene.textures.exists(cityKey(k, city)), put = (k: string, p: Pix) => pixTex(scene, cityKey(k, city), p);
   return [
-    ['mixing the sky', () => { if (!has('sky')) pixTex(scene, 'sky', sky(AW, GROUND, AH - GROUND)); }],
-    ['raising the skyline', () => { if (!has('city-far')) { pixTex(scene, 'city-far', skyline(AW, 150, 11, false, FAR_BELOW)); pixTex(scene, 'city-mid', skyline(AW, 190, 29, true, MID_BELOW)); } }],
-    ['building the block behind', () => { if (!has('city-near')) pixTex(scene, 'city-near', backstreet(NEAR_W, NEAR_H, NEAR_ROOFS, 47)); }],
-    ['pouring concrete', () => { if (!has('street')) { pixTex(scene, 'street', street(256, AH - STREET_TOP)); pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
-    ['tagging the wall', () => { if (!has('wall')) pixTex(scene, 'wall', wallArt = graffitiWall()); }],
+    ['mixing the sky', () => { if (!has('sky')) put('sky', city.sky(AW, GROUND, AH - GROUND)); }],
+    ['raising the skyline', () => { if (!has('city-far')) { put('city-far', city.far(AW, 150, FAR_BELOW)); put('city-mid', city.mid(AW, 190, MID_BELOW)); } }],
+    ['building the block behind', () => { if (!has('city-near')) put('city-near', city.near(NEAR_W, NEAR_H, NEAR_ROOFS)); }],
+    ['pouring concrete', () => { if (!has('street')) put('street', street(256, AH - STREET_TOP, city.look.street)); if (!scene.textures.exists('wheel')) { pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
+    ['tagging the wall', () => { if (!has('wall')) put('wall', wallOf(city)); }],
   ];
 }
-/** Runs any boot steps that haven't run yet. */
-export function makeTextures(scene: Phaser.Scene): void { for (const [, run] of textureSteps(scene)) run(); }
+/** Runs any of a city's steps that haven't run yet. */
+export function makeTextures(scene: Phaser.Scene, city: CityArt = NYC): void { for (const [, run] of textureSteps(scene, city)) run(); }
+/** Is this city's backdrop painted yet? */
+export const cityReady = (scene: Phaser.Scene, city: CityArt): boolean => scene.textures.exists(cityKey('wall', city)) && scene.textures.exists(cityKey('sky', city));
 
-/** The wall tile as painted at boot, kept so slopes can cut tilted pieces of it (T-24a). */
-let wallArt: Pix | null = null;
-function graffitiWall(): Pix {
-  const { pix, segs } = wall(WALL_W, WALL_H), r = new Rng(77);
-  const words = ['SOUL', 'GRIND', 'ROLL', 'FLOW', 'BLADE', 'MAKIO', 'SK8', 'ROYALE', 'STEEZ', 'LOCK IN'];
+/** Each city's wall tile as painted, kept so slopes can cut tilted pieces of it (T-24a). */
+const wallArt = new Map<string, Pix>();
+function wallOf(city: CityArt): Pix {
+  let p = wallArt.get(city.id);
+  if (!p) wallArt.set(city.id, p = graffitiWall(city));
+  return p;
+}
+function graffitiWall(city: CityArt): Pix {
+  const { pix, segs } = city.wall(WALL_W, WALL_H), r = new Rng(77);
+  const { words, every, knock } = city.tags;
   const cans: [number, number][] = [[0xff3d6e, 0xffd23f], [0x00d9ff, 0x7b2ff7], [0x3dff8f, 0x00a0c8], [0xffd23f, 0xff7b00], [0xf5f5f5, 0x00d9ff], [0xff7b00, 0xc2255c]];
-  let wi = 0;
+  let wi = 0, n = 0;
   for (const s of segs) {
-    if (s.kind === 'fence' || s.kind === 'alley' || s.x + 250 > WALL_W) continue;   // keep pieces off the tile seam
-    const [c1, c2] = cans[wi % cans.length], big = s.kind !== 'shutter';
+    if (s.kind === 'fence' || s.kind === 'alley' || s.kind === 'mural' || s.x + 250 > WALL_W) continue;   // keep pieces off the tile seam
+    if (n++ % every) continue;
+    const [c1, c2] = cans[wi % cans.length], big = s.kind !== 'shutter' && s.kind !== 'stucco';
     piece(pix, s.x + r.int(14, 30), r.int(12, 22), words[wi % words.length], big ? FONT.spray : FONT.piece, big ? 46 : 36, c1, c2, r);
     if (big && s.w > 260) piece(pix, s.x + s.w - r.int(80, 100), r.int(40, 56), words[(wi + 5) % words.length].toLowerCase(), FONT.marker, 16, 0xf5f5f5, 0xf5f5f5, r);
     wi++;
   }
   // knock the wall back so the play layer pops
-  pix.each((_x, y, c) => c === -1 ? -1 : mix(c, 0x1e1238, 0.3 + (y / WALL_H) * 0.12));
+  pix.each((_x, y, c) => c === -1 ? -1 : mix(c, knock[0], knock[1] + (y / WALL_H) * knock[2]));
   return pix;
 }
 
@@ -116,35 +144,66 @@ export function warmSkater(scene: Phaser.Scene, id: string): void {
   for (const n of POSE_NAMES) if (hasFakieVersion(n)) skaterTex(scene, id, `fg-${n}`);
 }
 
-/** T-24: art px the ground is raised by on a slope's high side, and the three textures that draw raised and sloping street. */
-export const RISE_PX = 40;
-export function terrainTextures(scene: Phaser.Scene): void {
-  if (scene.textures.exists('street-high')) return;
-  const h = AH - STREET_TOP;
-  pixTex(scene, 'street-high', streetRaised(256, h, RISE_PX));
-  pixTex(scene, 'slope-up', streetSlope(256, h, RISE_PX, true));
-  pixTex(scene, 'slope-down', streetSlope(256, h, RISE_PX, false));
-  // T-24a: the wall climbs with the slope. A slope always starts on a multiple of 256 art px and the wall tile is
-  // WALL_W wide, so only WALL_W / gcd(WALL_W, 256) different pieces of wall can ever stand on one: make them all now.
-  const art = wallArt ?? (wallArt = graffitiWall());
-  for (let phase = 0, n = 0; n < WALL_SLOPES; n++, phase = (phase + 256) % WALL_W) for (const up of [true, false]) {
-    const p = new Pix(256, WALL_H + RISE_PX);
-    for (let x = 0; x < 256; x++) {
-      const top = RISE_PX - Math.round((RISE_PX * (up ? x : 255 - x)) / 255), sx = (phase + x) % WALL_W;
-      for (let y = 0; y < WALL_H; y++) p.set(x, top + y, art.get(sx, y));
-    }
-    pixTex(scene, wallSlopeKey(phase, up), p);
+// ---- ground that climbs and drops (T-24, T-24d) ---------------------------------
+/** The tallest the ground gets, art px (60 world px): how much road the raised street tile carries under it. */
+export const GROUND_MAX_PX = 80;
+/** Rows of a street tile at street level. Fixed, whatever shape the screen is: nothing below row 360 of the world is ever shown. */
+const STREET_H = ART_H - STREET_TOP;
+/** What draws one slope: its sheared street and the piece of wall standing on it, the art px its high end is raised by, and its width. */
+export interface SlopeArt { street: string; wall: string; hi: number; w: number }
+const slopeArts = new WeakMap<Slope, SlopeArt>(), streetDeep = new Map<string, Pix>();
+/** Texture key of the raised street tile (the street with road enough under it for any height the ground reaches). */
+export const streetHighKey = (city: CityArt = NYC): string => cityKey('street-high', city);
+function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
+  let p = streetDeep.get(city.id);
+  if (!p) streetDeep.set(city.id, p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street));
+  if (!scene.textures.exists(streetHighKey(city))) pixTex(scene, streetHighKey(city), p);
+  return p;
+}
+/**
+ * The art for one slope, of any length and gradient (T-24d). The street is the street tile sheared column by column, cut from
+ * where the slope starts along the tile, so joints and lane markings run straight through every bend; the wall is the piece
+ * of the wall tile that stands there, sheared the same way. Both come from `slopeLift`, as does where the game puts the
+ * skater, so the three cannot disagree. Built the first time a slope is asked for — which `terrainTextures` does for every
+ * slope a level already has, before the run starts.
+ */
+export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): SlopeArt {
+  let a = slopeArts.get(sl);
+  if (a && scene.textures.exists(a.street) && scene.textures.exists(a.wall)) return a;
+  const w = Math.round(sl.w * K), x0 = Math.round(sl.x * K), hi = Math.round(K * Math.max(sl.y0, sl.y1)), lo = Math.round(K * Math.min(sl.y0, sl.y1));
+  const shape = `${w}-${sl.y0}-${sl.y1}`, ph = ((x0 % 256) + 256) % 256, wph = ((x0 % WALL_W) + WALL_W) % WALL_W;
+  a = { street: `slope${city.sfx}-${ph}-${shape}`, wall: `wall-slope${city.sfx}-${wph}-${shape}`, hi, w };
+  if (!scene.textures.exists(a.street)) pixTex(scene, a.street, streetOnSlope(deepStreet(scene, city), w, sl.y0, sl.y1, ph));
+  if (!scene.textures.exists(a.wall)) {
+    const art = wallOf(city), lift = slopeLift(w, sl.y0, sl.y1), p = new Pix(w, WALL_H + hi - lo);
+    for (let x = 0; x < w; x++) { const top = hi - lift(x), sx = (wph + x) % WALL_W; for (let y = 0; y < WALL_H; y++) p.set(x, top + y, art.get(sx, y)); }
+    pixTex(scene, a.wall, p);
   }
+  slopeArts.set(sl, a);
+  return a;
+}
+/**
+ * Everything a level's ground needs, made before the run: the raised street tile and the art of every slope the level has
+ * now (a stage's whole terrain is laid out when it is built). `endless`: the slopes test course lays its slopes as it goes,
+ * but they are all one ramp, up or down, on multiples of its own length — so every piece of wall one can ever stand on
+ * (WALL_W / gcd(WALL_W, 256) of them, each way) is made now too, and nothing is left to draw mid-run (T-24a).
+ */
+export function terrainTextures(scene: Phaser.Scene, terrain: readonly Slope[], city: CityArt = NYC, endless = false): void {
+  deepStreet(scene, city);
+  for (const sl of terrain) slopeArt(scene, sl, city);
+  if (endless) for (let x = 0, n = 0; n < WALL_W / gcd(WALL_W, 256); n++, x += SLOPE_RUN) for (const up of [true, false]) slopeArt(scene, { x, w: SLOPE_RUN, y0: up ? 0 : SLOPE_RISE, y1: up ? SLOPE_RISE : 0 }, city);
 }
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-const WALL_SLOPES = WALL_W / gcd(WALL_W, 256);
-const WALL_SLOPE_KEYS = new Map<number, string>();
-/** Texture key of the piece of wall that stands on a slope starting at art x `artX` (a multiple of 256). Keys are made once: no strings per frame. */
-export function wallSlopeKey(artX: number, up: boolean): string {
-  const id = (((artX % WALL_W) + WALL_W) % WALL_W) * 2 + (up ? 1 : 0);
-  let k = WALL_SLOPE_KEYS.get(id);
-  if (!k) WALL_SLOPE_KEYS.set(id, k = `wall-slope-${id}`);
-  return k;
+
+// ---- pick-ups (T-26) ----------------------------------------------------------
+const PICKUP_KINDS: PickupKind[] = ['balance', 'air', 'life'];
+/** Texture keys of a pick-up's twinkle frames, by kind. Fixed strings: nothing is built per frame. */
+export const PICKUP_KEYS: Record<PickupKind, string[]> = { balance: [], air: [], life: [] };
+for (const k of PICKUP_KINDS) for (let i = 0; i < PICKUP_FRAMES; i++) PICKUP_KEYS[k].push(`pickup-${k}-${i}`);
+/** Draw every pick-up frame (12 small sprites, about a millisecond). Call before a run that has pick-ups. */
+export function pickupTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists(PICKUP_KEYS.life[0])) return;
+  for (const k of PICKUP_KINDS) for (let i = 0; i < PICKUP_FRAMES; i++) pixTex(scene, PICKUP_KEYS[k][i], pickupIcon(k, i));
 }
 
 const artCache = new Map<string, { ox: number; oy: number }>();
@@ -157,15 +216,15 @@ export function artTexture(scene: Phaser.Scene, key: string, make: () => { pix: 
 
 const featCache = new Map<number, { ox: number; oy: number }>();
 /** Lazily builds the sprite for one level feature. Returns its texture key and anchor. */
-export function featureTexture(scene: Phaser.Scene, f: Feature): { key: string; ox: number; oy: number } {
-  const key = `feat-${f.kind}-${f.kind === 'cone' || f.kind === 'barrier' ? 0 : f.id}`;
-  if (!scene.textures.exists(key)) { const s = featureSprite(f); pixTex(scene, key, s.pix); featCache.set(f.id, s); if (f.kind === 'cone' || f.kind === 'barrier') featCache.set(f.kind === 'cone' ? -1 : -2, s); }
+export function featureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): { key: string; ox: number; oy: number } {
+  const key = `feat${city.sfx}-${f.kind}-${f.kind === 'cone' || f.kind === 'barrier' ? 0 : f.id}`;
+  if (!scene.textures.exists(key) || !featCache.has(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)) { const s = featureSpriteIn(f, city.look); pixTex(scene, key, s.pix); featCache.set(f.id, s); if (f.kind === 'cone' || f.kind === 'barrier') featCache.set(f.kind === 'cone' ? -1 : -2, s); }
   const a = featCache.get(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)!;
   return { key, ox: a.ox, oy: a.oy };
 }
-export function dropFeatureTexture(scene: Phaser.Scene, f: Feature): void {
+export function dropFeatureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): void {
   if (f.kind === 'cone' || f.kind === 'barrier') return;
-  const key = `feat-${f.kind}-${f.id}`;
+  const key = `feat${city.sfx}-${f.kind}-${f.id}`;
   if (scene.textures.exists(key)) scene.textures.remove(key);
   featCache.delete(f.id);
 }

@@ -85,6 +85,19 @@ for (const [name, x] of [['stage-1', 600], ['stage-checkpoint-before', 3880], ['
 for (let i = 0; i < 200 && !(await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.finished)); i++) await wait(50);
 await wait(1200);
 await page.screenshot({ path: `${out}/stage-clear.png` });
+// T-18: the course sheet, and an Austin stage (hills, planters, pick-ups)
+await page.goto('http://localhost:4179/?bot&seed=7');
+await wait(1500);
+await page.evaluate(() => window.__sk8.scene.getScene('menu').children.list.find(o => o.type === 'Graphics' && o.input)?.emit('pointerdown'));
+await wait(500);
+await page.screenshot({ path: `${out}/courses.png` });
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=atx2');
+await wait(1500);
+await page.keyboard.press('Space');
+for (const [name, x] of [['austin-1', 700], ['austin-hill', 1150], ['austin-2', 3000], ['austin-3', 5500]]) {
+  for (let i = 0; i < 1200 && (await stageX()) < x; i++) await wait(50);
+  await page.screenshot({ path: `${out}/${name}.png` });
+}
 // no input on a stage: slams until the lives run out, and is sent back to the start instead of ending
 await page.goto('http://localhost:4179/?seed=7&course=stage');
 await wait(1200);

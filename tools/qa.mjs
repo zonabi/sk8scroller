@@ -38,6 +38,13 @@ const SCENARIOS = [
     for (let i = 0; i < 200; i++) { if (await page.evaluate(() => window.__sk8.scene.getScene('game').sim.s.continues > 0)) return; await wait(40); }
     throw new Error('the skater was never sent back to the checkpoint');
   }],
+  // T-18 / T-24d / T-26 / T-32c: the Austin stages — another city's art, hills with bends, planters, pick-ups (taken, and still there after being sent back)
+  ['austin 2, bot to the first checkpoint and on', '?bot&seed=7&course=stage&stage=atx2', 45],
+  ['austin 3, climbing bot', '?bot=climb&seed=7&course=stage&stage=atx3', 40],
+  ['austin 1, no input (sent back to the start)', '?seed=7&course=stage&stage=atx1', 25],
+  ['new york 3, climbing bot', '?bot=climb&seed=7&course=stage&stage=nyc3', 40],
+  ['phone sideways: austin 2, bot', '?bot&seed=7&course=stage&stage=atx2', 30, null, PHONE],
+  ['phone upright: austin 3, climbing bot', '?bot=climb&seed=7&course=stage&stage=atx3', 30, null, UPRIGHT],
   // T-33 / T-34: a phone's picture is wider, zoomed and (upright) taller, so "on screen" is a different window onto the world
   ['phone sideways: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, PHONE],
   ['phone sideways: slopes, bot', '?bot&seed=7&course=slopes', 25, null, PHONE],

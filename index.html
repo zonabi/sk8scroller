@@ -125,6 +125,22 @@
   .panel .set { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; background: rgba(255,255,255,.06); margin-top: 6px; }
   .panel .set > div { flex: 1; min-width: 0; } .panel .set b { display: block; font-weight: 600; } .panel .set small { display: block; color: #9aa3b8; font-size: 11px; }
   .panel .set button { min-width: 74px; } .panel button.warn { background: #ff3d6e; color: #fff; }
+  /* the course sheet (game/stages.ts): a postcard per city with its stages as big rows, the other courses under them */
+  #courses .cities { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 10px; }
+  #courses .city { border-radius: 12px; padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 9px; border: 2px solid #1a1026; box-shadow: 3px 4px 0 #000; }
+  #courses .city-nyc { background: linear-gradient(#26134c, #54206e 55%, #a82c6c); } #courses .city-atx { background: linear-gradient(#6a3486, #f0705a 60%, #ffc260); }
+  #courses .city { background-color: #54206e; }
+  #courses h3 { margin: 0; display: flex; align-items: baseline; justify-content: space-between; font: 400 24px/1.1 "Rubik Spray Paint", system-ui; color: #fff; text-shadow: 2px 2px 0 #1a1026; transform: rotate(-1deg); }
+  #courses h3 small { font: 400 14px/1 "Permanent Marker", system-ui; color: #ffd23f; }
+  #courses h4 { margin: 16px 0 6px; font: 400 14px/1 "Permanent Marker", system-ui; color: #b8c2d8; }
+  #courses button.stage, #courses button.course { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 58px; padding: 8px 12px; background: #f2ead8; width: 100%; box-sizing: border-box; }
+  #courses button b { display: block; font: 400 21px/1.05 "Permanent Marker", system-ui; } #courses button small { display: block; margin-top: 3px; font: 600 12px/1.2 system-ui, sans-serif; color: #54406a; }
+  #courses button span:not(.stars) { flex: 1; min-width: 0; }
+  #courses button em { font: 400 30px/1 "Rubik Spray Paint", system-ui; color: #c2255c; font-style: normal; width: 24px; text-align: center; }
+  #courses .stars { font-size: 22px; letter-spacing: 1px; white-space: nowrap; } #courses .stars i { font-style: normal; color: #b9ad94; } #courses .stars i.on { color: #ff7b00; text-shadow: 1px 1px 0 #1a1026; }
+  #courses button.on { background: #3dff8f; outline: 3px solid #fff; }
+  #courses .others { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 9px; } #courses button.course { min-height: 50px; background: #00d9ff; } #courses button.course b { font-size: 18px; }
+  #courses button.course.on { background: #3dff8f; }
   #settings-sheet, #how { z-index: 9; background: rgba(10,6,18,.97); }   /* these can sit on top of the pause sheet */
   /* pause button: beside the flag during a run */
   #pause { position: fixed; z-index: 4; left: 50%; top: calc(6px + env(safe-area-inset-top)); width: 44px; height: 38px; margin-left: 4px; padding: 0; display: none;

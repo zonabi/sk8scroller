@@ -1,27 +1,31 @@
 import Phaser from 'phaser';
 import { botInput, climberInput } from '../core/bot';
 import { CFG, recordedTuning } from '../core/config';
-import { SLOPE_RISE, isGrindable, type Feature } from '../core/level';
+import { isGrindable, type Feature, type Pickup, type PickupKind, type Slope } from '../core/level';
 import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
-import { STAR_LABELS, stageStars } from '../core/stage';
+import { STAGES, STAR_LABELS, stageStars } from '../core/stage';
 import { TRICKS, TRICK_LIST } from '../core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
-import { checkpointFlag, finishGate } from './art/world';
+import { cityArt, type CityArt } from './art/cities';
+import { PICKUP_COLOR, checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
 import { CAM_MAX, World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
 import { loadSave, writeSave } from './storage';
-import { RISE_PX, SPRITE, WALL_H, wallSlopeKey, artTexture, dropFeatureTexture, featureTexture, terrainTextures, hasFakieVersion, skaterTex, warmSkater, type SkaterFrame } from './textures';
+import { PICKUP_KEYS, SPRITE, WALL_H, artTexture, cityKey, dropFeatureTexture, featureTexture, hasFakieVersion, pickupTextures, skaterTex, slopeArt, streetHighKey, terrainTextures, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, Z_KEY, ux, uy, viewStale } from './view';
+
+// for tools (tools/stageshots.mjs): which stages this build has
+(window as unknown as { __sk8stages: unknown }).__sk8stages = STAGES;
 
 /** T-23: something standing at a fixed place on a stage — a checkpoint flag or the finish gate, with a crew pal cheering beside it. */
 interface Marker { wx: number; img: Phaser.GameObjects.Image; ox: number; oy: number; pal: Phaser.GameObjects.Image; palDx: number; palKeys: [string, string]; passedAt: number }
@@ -40,6 +44,14 @@ const CALL: Record<'grind' | 'air' | 'bank' | 'bail', GrafStyle> = {
   bail: { font: 'piece', size: 28, fill: [PAL.pink, PAL.magenta], block: PAL.ink, outlineWidth: 6.5 },
 };
 const BAIL_TEXT = { balance: 'LOST IT!', sketchy: 'SKETCHY!', obstacle: 'SLAM!' } as const;
+/** T-26: what a pick-up calls out when it is collected. */
+const PICKUP_TEXT: Record<PickupKind, string> = { balance: 'STEADY!', air: 'BIG AIR!', life: 'EXTRA LIFE!' };
+/** A pick-up floats: art px up and down over one slow cycle (a table, so bobbing costs a lookup). */
+const BOB = Int8Array.from({ length: 32 }, (_, i) => Math.round(Math.sin((i / 32) * Math.PI * 2) * 3));
+/** The most pick-ups ever drawn at once (a stage has a handful, spread along it). */
+const PICKUP_POOL = 6;
+const STREET_H = ART_H - STREET_TOP;
+const X_N = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'];
 const HYPE = [PAL.white, PAL.white, PAL.cyan, PAL.green, PAL.yellow, PAL.orange, PAL.pink];
 
 /** Thin presentation layer: feeds input to the Sim, draws its state, reacts to its events. No rules here. */
@@ -92,6 +104,17 @@ export class GameScene extends Phaser.Scene {
   private highTiles: Phaser.GameObjects.TileSprite[] = [];
   private wallTiles: Phaser.GameObjects.TileSprite[] = [];
   private wallSlopes: Phaser.GameObjects.Image[] = [];
+  /** T-24d: how many of each terrain sprite this frame has placed so far (fields, so placing them needs no closure). */
+  private nSlope = 0; private nHigh = 0; private nWall = 0;
+  /** T-18: the city whose art this run is drawn in. */
+  private city!: CityArt;
+  /** T-26: the sprites that show pick-ups, the pick-up each one is showing this frame, and the HUD's count of boosts held. */
+  private pickImgs: Phaser.GameObjects.Image[] = [];
+  private pickAt: (Pickup | null)[] = [];
+  private boostIcons: Phaser.GameObjects.Image[] = [];
+  private boostNums: Num[] = [];
+  /** Stage review (tools/stageshots.mjs): ≥ 0 holds the camera at this height, art px. -1 in play. */
+  private camFix = -1;
   /** T-25: how far the camera has climbed, art px (smoothed), and the whole pixels of it everything is drawn with this frame. */
   private camY = 0;
   private cy = 0;
@@ -117,7 +140,8 @@ export class GameScene extends Phaser.Scene {
     this.tut = null;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
     const asked = q.get('course'), picked = asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' || asked === 'steps' ? asked : save.course;
-    this.sim = new Sim({ seed, skater: this.skater, playerLevel: levelForXp(save.xp), longRail: q.has('rail'), course: wantTutorial ? 'tutorial' : picked });
+    // which stage, when the course is one: ?stage=atx1 for tools, otherwise the one picked on the menu (an id this build does not know plays the first stage)
+    this.sim = new Sim({ seed, skater: this.skater, playerLevel: levelForXp(save.xp), longRail: q.has('rail'), course: wantTutorial ? 'tutorial' : picked, stage: q.get('stage') ?? save.stage });
     // every human run is recorded (see core/replay.ts); ?replay=<file> plays one back instead
     this.rec = this.bot || playback || wantTutorial ? null : new Recorder();
     this.replayIn = null;
@@ -133,7 +157,12 @@ export class GameScene extends Phaser.Scene {
     }
     this.acc = 0; this.sparks = []; this.finished = false; this.lives = []; this.feats = new Map(); this.featList = []; this.landT = 0; this.lastCombo = 0;
 
-    this.bg = new World(this);
+    // tools only (T-24d's test): a page may hand the scene a terrain to draw in place of the level's own, before anything is built from it
+    const hill = (window as unknown as { __sk8terrain?: Slope[] }).__sk8terrain;
+    if (hill) this.sim.level.terrain = hill;
+    // the stage's city decides the art; ?city=atx (tools) dresses any course in a city's art
+    this.city = cityArt(q.get('city') ?? this.sim.stage?.city); this.camFix = -1;
+    this.bg = new World(this, this.city);
     this.shadow = this.bg.add(this.add.image(PLAYER_X, GROUND, 'shadow').setAlpha(0.45).setDepth(15));
     warmSkater(this, this.skater.id);
     this.player = this.bg.add(this.add.image(PLAYER_X, GROUND, skaterTex(this, this.skater.id, 'roll0'))
@@ -145,7 +174,19 @@ export class GameScene extends Phaser.Scene {
     // where each of these sits is set in placeHud(), so the layout can change with the window (T-33)
     this.scoreLabel = graf(this, 0, 0, 'score', { size: 9, fill: PAL.white, angle: -4 });
     this.scoreText = num(this, 0, 0, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0, '0123456789');
-    for (let i = 0; i < CFG.lives; i++) this.lives.push(this.add.image(0, 0, 'wheel').setDepth(100));
+    // T-26: a life picked up shows as one more wheel, so there are wheels enough for every life this stage can hand out
+    const lv = this.sim.level, spare = lv.pickups.reduce((n, p) => n + (p.kind === 'life' ? 1 : 0), 0);
+    for (let i = 0; i < Math.min(10, Math.max(CFG.lives + spare, lv.pickups.length ? 5 : 0)); i++) this.lives.push(this.add.image(0, 0, 'wheel').setDepth(100));
+    this.pickImgs = []; this.pickAt = []; this.boostIcons = []; this.boostNums = [];
+    if (lv.pickups.length) {
+      pickupTextures(this);
+      for (let i = 0; i < PICKUP_POOL; i++) { this.pickImgs.push(this.bg.add(this.add.image(0, 0, PICKUP_KEYS.life[0]).setDepth(12).setVisible(false))); this.pickAt.push(null); }
+      for (const k of ['balance', 'air'] as const) {
+        this.boostIcons.push(this.add.image(0, 0, PICKUP_KEYS[k][0]).setDepth(100).setVisible(false));
+        this.boostNums.push(num(this, 0, 0, { font: 'spray', size: 14, fill: PAL.white, block: PAL.ink, outlineWidth: 4 }, 0, 'x0123456789').setVisible(false));
+      }
+      for (const t of Object.values(PICKUP_TEXT)) warm(this, t, CALL.air);
+    }
     this.comboNames = graf(this, 0, 0, '', { size: 11, fill: PAL.white, align: 'center', ephemeral: true }).setOrigin(0.5, 1);
     this.comboTotal = num(this, 0, 0, { font: 'spray', size: 24, fill: PAL.white, block: PAL.ink, angle: -2, outlineWidth: 6 }, 0.5, '0123456789x');
     this.frame = 0; this.slowMs = 0; this.runMs = 0;
@@ -159,22 +200,30 @@ export class GameScene extends Phaser.Scene {
     this.markers = [];
     if (this.sim.stage) this.buildStage();
     this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.wallSlopes = []; this.camY = 0; this.cy = 0;
-    if (this.sim.level.course === 'slopes') {
+    const endless = lv.course === 'slopes';
+    if (endless || lv.terrain.length) {
       // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
       this.bg.ownWall = false;
-      for (let i = 0; i < 4; i++) this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, WALL_H, 'wall').setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
-      terrainTextures(this);
-      // at most a couple of slopes and raised stretches are ever on screen at once
-      for (let i = 0; i < 3; i++) {
-        this.wallSlopes.push(this.bg.add(this.add.image(0, 0, wallSlopeKey(0, true)).setOrigin(0).setDepth(-2).setPosition(-4000, 0)));
-        this.slopeImgs.push(this.bg.add(this.add.image(0, STREET_TOP - RISE_PX, 'slope-up').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
-        this.highTiles.push(this.bg.add(this.add.tileSprite(0, STREET_TOP - RISE_PX, MAX_W, ART_H - STREET_TOP + RISE_PX, 'street-high').setOrigin(0).setDepth(-0.5).setPosition(-4000, 0)));
+      // T-24d: every slope this level has is drawn now (a stage's terrain is whole from the start); nothing is left for mid-run
+      terrainTextures(this, lv.terrain, this.city, endless);
+      // one sprite per slope that can be on screen at once, and a strip of wall and of raised street for each flat between them.
+      // The slopes course has at most a couple in view; a stage's hills are made of short stretches, so count them
+      const reach = MAX_W / K + 96; let most = 3;
+      for (let i = 0; i < lv.terrain.length; i++) { let n = 1; while (i + n < lv.terrain.length && lv.terrain[i + n].x < lv.terrain[i].x + lv.terrain[i].w + reach) n++; if (n > most) most = n; }
+      const wallKey = cityKey('wall', this.city), highKey = streetHighKey(this.city);
+      for (let i = 0; i < most + 1; i++) {
+        this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, WALL_H, wallKey).setOrigin(0).setDepth(-2).setVisible(false)));
+        this.highTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, STREET_H, highKey).setOrigin(0).setDepth(-0.5).setVisible(false)));
+      }
+      for (let i = 0; i < most; i++) {
+        this.wallSlopes.push(this.bg.add(this.add.image(0, 0, wallKey).setOrigin(0).setDepth(-2).setVisible(false)));
+        this.slopeImgs.push(this.bg.add(this.add.image(0, 0, highKey).setOrigin(0).setDepth(-0.5).setVisible(false)));
       }
     }
 
     this.ctl = new InputController(this, () => this.sim.s.mode, save.tilt, save.lefty);
     if (wantTutorial) this.startTutorial(save.lefty);
-    this.placeHud();
+    this.placeHud(); this.showHeld();
     // pause: the ❙❙ button, P or ESC, and by itself when the page loses focus (never for the bot: tools must not stall)
     this.paused = false;
     const pause = () => this.pauseRun();
@@ -185,7 +234,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', away); bindPause(null); });
     this.input.keyboard?.on('keydown-F', () => this.rec?.mark());
     bindFlag(this.rec ? () => this.rec?.mark() : null);
-    this.events.once('shutdown', () => { sfx.hush(); bindFlag(null); if (!this.finished && this.rec && this.rec.length > 180) void saveRun(this.snapshot()); for (const { f } of this.feats.values()) dropFeatureTexture(this, f); });
+    this.events.once('shutdown', () => { sfx.hush(); bindFlag(null); if (!this.finished && this.rec && this.rec.length > 180) void saveRun(this.snapshot()); for (const { f } of this.feats.values()) dropFeatureTexture(this, f, this.city); });
     this.input.keyboard?.on('keydown-M', () => { const sv = loadSave(); sv.mute = !sv.mute; writeSave(sv); sfx.setMuted(sv.mute); });
   }
 
@@ -251,6 +300,15 @@ export class GameScene extends Phaser.Scene {
       const want = Math.floor((m.wx - camW) * K);
       if (Math.abs(o.x - want) > 120) bad.push(`stage marker for x=${m.wx} is drawn at x=${Math.round(o.x)} but belongs near x=${want}`);
     }
+    // T-26: every pick-up sprite showing must be showing a pick-up that is still there to take, where that pick-up is
+    for (let i = 0; i < this.pickImgs.length; i++) {
+      const o = this.pickImgs[i], p = this.pickAt[i];
+      if (!o.visible || !onScreen(o)) continue;
+      if (!p || p.taken || !this.sim.level.pickups.includes(p)) bad.push(`a pick-up sprite is on screen at x=${Math.round(o.x)} with nothing to pick up there`);
+      else if (Math.abs(o.x - Math.floor((p.x - camW) * K)) > 1 || Math.abs(o.y - this.pickupY(p)) > 4) bad.push(`pick-up #${p.id} is drawn at ${Math.round(o.x)},${Math.round(o.y)} but belongs at ${Math.floor((p.x - camW) * K)},${this.pickupY(p)}`);
+    }
+    // T-24d: ground sprites are placed afresh every frame; one that is showing must be one this frame placed
+    for (let i = 0; i < this.slopeImgs.length; i++) if ((this.slopeImgs[i].visible || this.wallSlopes[i].visible) && i >= this.nSlope) bad.push('a slope sprite nothing placed this frame is showing');
     const feet = GROUND + this.cy - s.y * K;
     if (s.mode !== 'over' && (feet < V.wt - 40 || feet > V.wt + V.wh + 8)) bad.push(`the skater's feet are off screen (y=${Math.round(feet)})`);
     if (this.cy < 0 || this.cy > CAM_MAX) bad.push(`camera height ${this.cy} is out of range`);
@@ -263,38 +321,97 @@ export class GameScene extends Phaser.Scene {
    * raised strip of street for each stretch between a climb and the next drop. Only two heights exist so far.
    */
   private drawTerrain(camW: number): void {
-    const lv = this.sim.level, scroll = Math.floor(camW * K), sy = STREET_TOP + this.cy;
-    let si = 0, hi = 0, wi = 0, high = lv.elevBehind > 0, from = -1e9;
-    const span = (t: Phaser.GameObjects.TileSprite | undefined, a: number, b: number, y: number, h: number): void => {
-      const x0 = Math.max(0, Math.floor((a - camW) * K)), x1 = Math.min(V.ww, Math.floor((b - camW) * K));
-      if (x1 <= x0 || !t) return;
-      t.setPosition(x0, y).setSize(x1 - x0, h);
-      t.tilePositionX = scroll + x0;
-    };
-    // the wall stands on the ground: level along a flat, and on a slope a piece of the same wall cut on the tilt (T-24a),
-    // so its top and its foot climb with the pavement and the paint on it carries straight through
-    const flat = (a: number, b: number, up: boolean): void => {
-      if (Math.floor((b - camW) * K) <= 0 || Math.floor((a - camW) * K) >= V.ww) return;
-      span(this.wallTiles[wi++], a, b, sy - WALL_H - (up ? RISE_PX : 0), WALL_H);
-      if (up) span(this.highTiles[hi++], a, b, sy - RISE_PX, ART_H - STREET_TOP + RISE_PX);
-    };
-    for (const sl of lv.terrain) {
+    const lv = this.sim.level, ter = lv.terrain, sy = STREET_TOP + this.cy;
+    let elev = lv.elevBehind, from = -1e9, open = true;
+    this.nSlope = 0; this.nHigh = 0; this.nWall = 0;
+    // T-24d: any run of slopes, of any lengths and gradients, one after another or with flats between: a flat is a strip of
+    // wall and (when raised) of street at its height; a slope is its own sheared street and the piece of wall standing on it
+    for (let i = 0; i < ter.length; i++) {
+      const sl = ter[i];
+      if (sl.x > from) this.drawFlat(camW, from, sl.x, elev);
       const x = Math.floor((sl.x - camW) * K);
-      if (x > V.ww) break;
-      const climb = sl.y1 > sl.y0;
-      flat(from, sl.x, high);
-      if (x + 256 > 0 && si < this.slopeImgs.length) {
-        this.wallSlopes[si].setTexture(wallSlopeKey(Math.round(sl.x * K), climb)).setPosition(x, sy - WALL_H - RISE_PX);
-        this.slopeImgs[si++].setTexture(climb ? 'slope-up' : 'slope-down').setPosition(x, sy - RISE_PX);
-      }
-      high = climb; from = sl.x + sl.w;
+      if (x >= V.ww) { open = false; break; }
+      elev = sl.y1; from = sl.x + sl.w;
+      if (Math.floor((from - camW) * K) <= 0 || this.nSlope >= this.slopeImgs.length) continue;
+      const a = slopeArt(this, sl, this.city), wall = this.wallSlopes[this.nSlope], img = this.slopeImgs[this.nSlope++];
+      if (wall.texture.key !== a.wall) wall.setTexture(a.wall);
+      if (img.texture.key !== a.street) img.setTexture(a.street);
+      wall.setPosition(x, sy - WALL_H - a.hi).setVisible(true);
+      img.setPosition(x, sy - a.hi).setVisible(true);
     }
-    flat(from, 1e9, high);
-    for (let i = si; i < this.wallSlopes.length; i++) this.wallSlopes[i].setPosition(-4000, 0);
-    // the world layer draws everything it holds, visible or not: park the spares off screen
-    for (; si < this.slopeImgs.length; si++) this.slopeImgs[si].setPosition(-4000, 0);
-    for (; hi < this.highTiles.length; hi++) this.highTiles[hi].setPosition(-4000, 0);
-    for (; wi < this.wallTiles.length; wi++) this.wallTiles[wi].setPosition(-4000, 0);
+    if (open) this.drawFlat(camW, from, 1e9, elev);
+    // T-28: a sprite this frame did not place is hidden, and the world layer leaves hidden things out
+    for (let i = this.nSlope; i < this.slopeImgs.length; i++) { this.slopeImgs[i].setVisible(false); this.wallSlopes[i].setVisible(false); }
+    for (let i = this.nHigh; i < this.highTiles.length; i++) this.highTiles[i].setVisible(false);
+    for (let i = this.nWall; i < this.wallTiles.length; i++) this.wallTiles[i].setVisible(false);
+  }
+  /**
+   * The wall stands on the ground: along a flat from world x `a` to `b` at height `e` it is a level strip at that height
+   * (on a slope, a piece of the same wall cut on the tilt, T-24a), and raised street is the street tile with more road under it.
+   */
+  private drawFlat(camW: number, a: number, b: number, e: number): void {
+    const x0 = Math.max(0, Math.floor((a - camW) * K)), x1 = Math.min(V.ww, Math.floor((b - camW) * K));
+    if (x1 <= x0) return;
+    const up = Math.round(e * K), sy = STREET_TOP + this.cy, scroll = Math.floor(camW * K) + x0, wall = this.wallTiles[this.nWall];
+    if (wall) { this.nWall++; wall.setPosition(x0, sy - WALL_H - up).setSize(x1 - x0, WALL_H).setVisible(true); wall.tilePositionX = scroll; }
+    const high = up > 0 ? this.highTiles[this.nHigh] : undefined;
+    if (high) { this.nHigh++; high.setPosition(x0, sy - up).setSize(x1 - x0, STREET_H + up).setVisible(true); high.tilePositionX = scroll; }
+  }
+
+  // ---- pick-ups (T-26) ---------------------------------------------------------
+  /** Art y of a pick-up's middle before it bobs. Its height is measured from street level, like the skater's (core/sim.ts `collect`). */
+  private pickupY(p: Pickup): number { return GROUND + this.cy - Math.round(p.y * K) - 14; }
+  /** Floating tokens: each bobs on its own beat and twinkles through its frames. One taken, or off screen, has no sprite. */
+  private drawPickups(camW: number): void {
+    const ps = this.sim.level.pickups, imgs = this.pickImgs;
+    let n = 0;
+    for (let i = 0; i < ps.length && n < imgs.length; i++) {
+      const p = ps[i], x = Math.floor((p.x - camW) * K);
+      if (x > V.ww + 20) break;                     // pick-ups are sorted by x
+      if (x < -20 || p.taken) continue;
+      this.pickAt[n] = p;
+      imgs[n++].setTexture(PICKUP_KEYS[p.kind][((this.frame >> 3) + p.id) & 3]).setPosition(x, this.pickupY(p) + BOB[((this.frame >> 1) + p.id * 7) & 31]).setVisible(true);
+    }
+    for (; n < imgs.length; n++) { imgs[n].setVisible(false); this.pickAt[n] = null; }
+  }
+  /** The HUD's wheels (one per life, more than three once a life has been picked up) and the boosts held. Called when something changes, not per frame. */
+  private showHeld(): void {
+    const s = this.sim.s;
+    if (!this.tut) for (let i = 0; i < this.lives.length; i++) {
+      const on = i < s.lives;
+      this.lives[i].setVisible(on || i < CFG.lives).setAlpha(on ? 1 : 0.25).setTint(on ? 0xffffff : 0x555577);
+    }
+    for (let i = 0; i < this.boostIcons.length; i++) {
+      const n = i ? s.boosts.air : s.boosts.balance;
+      this.boostIcons[i].setVisible(n > 0 && !this.reviewing); this.boostNums[i].setVisible(n > 0 && !this.reviewing);
+      if (n > 0) this.boostNums[i].setText(n > 9 ? 'x9' : X_N[n]);
+    }
+    this.placeBoosts();
+  }
+  /** The boosts sit under the lives, right to left, closing up when only one kind is held. */
+  private placeBoosts(): void {
+    let x = AW - V.safeR - 34;
+    for (let i = this.boostIcons.length - 1; i >= 0; i--) {
+      if (!this.boostIcons[i].visible) continue;
+      this.boostIcons[i].setPosition(x - 13, 47 + V.safeT); this.boostNums[i].setPosition(x, 49 + V.safeT);
+      x -= 50;
+    }
+  }
+
+  // ---- stage review (tools/stageshots.mjs) --------------------------------------
+  private reviewing = false;
+  /**
+   * Hold the picture on one place of the level without playing: the left edge of the screen at world art x `artX`, the camera
+   * `camY` art px up, the run frozen, HUD off, the skater a ghost standing on the ground for scale. Only tools call this.
+   */
+  review(artX: number, camY = 0): void {
+    const s = this.sim.s, lv = this.sim.level;
+    this.frozen = true; this.reviewing = true; this.camFix = Math.max(0, Math.min(CAM_MAX, Math.round(camY)));
+    s.x = (artX + PLAYER_X) / K; lv.ensure(s.x + 1500); s.y = lv.groundY(s.x); s.vy = 0; s.mode = 'ground'; s.grind = null; s.airTrick = null; s.invuln = 0; s.fakie = false;
+    this.landT = 0; this.turnAnim = 0; this.pushAnim = 0; this.sparks.length = 0;
+    this.player.setAlpha(0.5);
+    for (const o of [this.scoreLabel.img, this.scoreText, this.comboNames.img, this.comboTotal, this.fakieTag.img, ...this.lives, ...this.boostIcons, ...this.boostNums]) o.setVisible(false);
+    this.ctl.hidePads(); bindPause(null); bindFlag(null);
   }
 
   // ---- stages (T-23) ---------------------------------------------------------
@@ -320,11 +437,13 @@ export class GameScene extends Phaser.Scene {
       const x = Math.floor((m.wx - camW) * K), on = x > -120 && x < V.ww + 120;
       m.img.setVisible(on); m.pal.setVisible(on);
       if (!on) continue;
-      m.img.setPosition(x - m.ox, GROUND + this.cy - m.oy - 4);
+      const gy = GROUND + this.cy - Math.round(this.sim.level.baseY(m.wx) * K);   // on a hill, the flag stands on the hill
+      m.img.setPosition(x - m.ox, gy - m.oy - 4);
       // the pal watches you come, goes wild as you arrive, and turns to watch you go
       const hyped = (s.x < m.wx && m.wx - s.x < 260) || s.t - m.passedAt < 1.6, beat = Math.floor(s.t * (hyped ? 7 : 2.5)) % 2;
-      m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, GROUND + this.cy - 5 - (hyped && beat ? 3 : 0));
+      m.pal.setTexture(m.palKeys[beat]).setFlipX(s.x < m.wx).setPosition(x + m.palDx, gy - 5 - (hyped && beat ? 3 : 0));
     }
+    if (this.reviewing) return;
     // how far along: a strip on the road with a pip per checkpoint and a marker for you
     const g = this.gfx, x0 = AW / 2 - 110, w = 220, y = V.gh - 8, at = Math.min(1, Math.max(0, s.x / st.length));
     g.fillStyle(PAL.ink, 0.8).fillRoundedRect(x0 - 3, y - 3, w + 6, 8, 4);
@@ -408,8 +527,18 @@ export class GameScene extends Phaser.Scene {
       }
       case 'respawn': this.popup(e.index < 0 ? 'BACK TO THE START' : 'BACK TO THE CHECKPOINT', 'grind'); this.landT = 0; break;
       case 'finish': { const m = this.markers[this.markers.length - 1]; if (m) m.passedAt = s.t; this.finish(); break; }
+      case 'pickup': {
+        // a ring of sparks in the token's own colour, from where it floated, and what it was
+        const ps = this.sim.level.pickups, col = PICKUP_COLOR[e.kind];
+        let px = PLAYER_X, py = this.player.y;
+        for (let i = 0; i < ps.length; i++) if (ps[i].id === e.id) { px = Math.floor((ps[i].x - (s.x - PLAYER_X / K)) * K); py = this.pickupY(ps[i]); break; }
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, v = i % 2 ? 150 : 90; this.sparks.push({ x: px, y: py, vx: Math.cos(a) * v + 60, vy: Math.sin(a) * v - 60, life: 0.5, color: i % 4 === 0 ? 0xffffff : col, size: i % 2 ? 2 : 3 }); }
+        this.popup(PICKUP_TEXT[e.kind], 'air');
+        for (let i = 0; i < this.boostIcons.length; i++) if ((i ? 'air' : 'balance') === e.kind) { this.boostIcons[i].setScale(1.6); this.tweens.add({ targets: this.boostIcons[i], scale: 1, duration: 260, ease: 'Back.easeOut' }); }
+        break;
+      }
     }
-    this.lives.forEach((img, i) => img.setAlpha(i < s.lives ? 1 : 0.25).setTint(i < s.lives ? 0xffffff : 0x555577));
+    this.showHeld();
   }
 
   /** A trick call-out: slaps in like a sticker, then fades. */
@@ -478,6 +607,7 @@ export class GameScene extends Phaser.Scene {
     const fit = s.y * K + (V.s > 1.5 ? 72 : 60) - (V.gy - 42) / V.s;
     const want = Phaser.Math.Clamp(Math.max(basePx * CFG.camGround + (above > 0 ? above * CFG.camFollow : 0), fit), 0, CAM_MAX);
     this.camY += (want - this.camY) * Math.min(1, CFG.camSpeed * this.dtDraw);
+    if (this.camFix >= 0) this.camY = this.camFix;
     const cy = this.cy = Math.round(this.camY), GROUND_Y = GROUND + cy;
     this.bg.scroll(camW * K, cy);
 
@@ -489,19 +619,19 @@ export class GameScene extends Phaser.Scene {
       let e = this.feats.get(f.id);
       if (!e) {
         // the higher of two overlapping decks stands further back: drawn behind the lower one and a shade darker
-        const t = featureTexture(this, f), back = this.decksInFront(f);
+        const t = featureTexture(this, f, this.city), back = this.decksInFront(f);
         // a shop is part of the back wall: behind every other deck, and shaded in its own art
         // …and so is an apartment block with its fire escape (T-29), which stands behind the shops
         const shop = f.skin === 'awning' || f.skin === 'fireescape';
         e = { f, img: this.bg.add(this.add.image(0, 0, t.key).setOrigin(0).setDepth(f.skin === 'fireescape' ? (f.block?.stack && f.block.stack[0] !== f ? 5.5 : 5) : shop ? 6 : 10 - back).setTint(shop ? 0xffffff : BACK_TINT[back])), ox: t.ox, oy: t.oy, seen: 0 }; this.feats.set(f.id, e); this.featList.push(e);
       }
       e.seen = this.frame;
-      e.img.setPosition(x - e.ox, GROUND_Y - e.oy + 1 - (f.base ? Math.round((f.base * RISE_PX) / SLOPE_RISE) : 0));
+      e.img.setPosition(x - e.ox, GROUND_Y - e.oy + 1 - (f.base ? Math.round(f.base * K) : 0));
     }
     // T-28: a sprite that was not placed this frame must not stay where it last was. The world can jump (sent back to a
     // checkpoint, a tutorial lesson laid out afresh), and what was on screen before the jump used to linger for up to half a second.
     for (const e of this.featList) e.img.visible = e.seen === this.frame;
-    if (this.frame % 30 === 0) for (const [id, e] of this.feats) if (e.seen < this.frame) { this.bg.remove(e.img); dropFeatureTexture(this, e.f); this.feats.delete(id); this.featList.splice(this.featList.indexOf(e), 1); }
+    if (this.frame % 30 === 0) for (const [id, e] of this.feats) if (e.seen < this.frame) { this.bg.remove(e.img); dropFeatureTexture(this, e.f, this.city); this.feats.delete(id); this.featList.splice(this.featList.indexOf(e), 1); }
 
     // player
     const feetY = Math.floor(GROUND_Y - s.y * K);
@@ -522,7 +652,7 @@ export class GameScene extends Phaser.Scene {
     this.fakieTag.img.setVisible(s.fakie && s.mode !== 'bail' && s.mode !== 'over');
     this.player.setTexture(skaterTex(this, this.skater.id, frame)).setRotation(backwards ? -rot : rot)
       .setPosition(PLAYER_X + (flip ? 0 : Math.sin(rot) * BODY), feetY - (flip ? BODY : Math.cos(rot) * BODY));
-    this.player.setAlpha(s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
+    this.player.setAlpha(this.reviewing ? 0.5 : s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
     const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
     this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1);   // on a rail the shadow sits under the skates (hiding it there never worked, and this is the look that was approved)
 
@@ -531,6 +661,7 @@ export class GameScene extends Phaser.Scene {
     if (s.mode === 'grind') this.drawBalance(g, uy(feetY) - 60 * V.s - 18, s.balance);
     if (this.markers.length) this.drawStage(camW);
     if (this.slopeImgs.length) this.drawTerrain(camW);
+    if (this.pickImgs.length) this.drawPickups(camW);
 
     this.bg.flush();
 
@@ -563,7 +694,8 @@ export class GameScene extends Phaser.Scene {
     this.scoreLabel.x = 12 + l; this.scoreLabel.y = 5 + t;
     this.scoreText.setPosition(12 + l, 34 + t);
     this.fakieTag.x = 14 + l; this.fakieTag.y = 52 + t;
-    this.lives.forEach((img, i) => img.setPosition(r - 18 - i * 20, 20 + t));
+    for (let i = 0; i < this.lives.length; i++) this.lives[i].setPosition(r - 18 - i * (this.lives.length > 6 ? 16 : 20), 20 + t);
+    this.placeBoosts();
     this.comboNames.x = AW / 2; this.comboNames.y = V.gh - 44; this.fitWidth(this.comboNames);
     this.comboTotal.setPosition(AW / 2, V.gh - 24);
     if (this.tut) {
@@ -659,6 +791,7 @@ export class GameScene extends Phaser.Scene {
       const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t };
       const stars = stageStars(st, r), labels = STAR_LABELS(st), count = stars.filter(Boolean).length;
       if (real) { const old = save.stages[st.id]; save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, count), best: Math.max(old?.best ?? 0, total) }; writeSave(save); }
+      fit(graf(this, AW / 2, 13 + oy, st.name, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange], angle: -2, ephemeral: true }).setOrigin(0.5));
       fit(graf(this, AW / 2, 44 + oy, 'STAGE CLEAR', { font: 'piece', size: 46, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5));
       const g = this.add.graphics().setDepth(95);
       stars.forEach((on, i) => {
@@ -670,8 +803,8 @@ export class GameScene extends Phaser.Scene {
         graf(this, cx, cy + 27, labels[i], { size: 8, fill: on ? PAL.white : PAL.steel, ephemeral: true }).setOrigin(0.5);
       });
       score(164, 1.15);
-      const secs = Math.round(r.seconds);
-      fit(graf(this, AW / 2, 200 + oy, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5));
+      const secs = Math.round(r.seconds), pk = this.sim.level.pickups, got = pk.reduce((n, p) => n + (p.taken ? 1 : 0), 0);
+      fit(graf(this, AW / 2, 200 + oy, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}${pk.length ? `   ·   ${got}/${pk.length} pick-ups` : ''}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5));
       levelUp(226);
     } else {
       fit(graf(this, AW / 2, 62 + oy, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5));
@@ -681,8 +814,16 @@ export class GameScene extends Phaser.Scene {
     }
     this.time.delayedCall(500, () => {
       const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 266;
-      graf(this, AW / 2 - 90, by, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
-      graf(this, AW / 2 + 110, by + 2, 'menu', { font: 'piece', size: 26, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
+      // after a stage is cleared, the stage after it is one tap away (the last one has none); a stage named on the URL (tools) stays put
+      const next = cleared && real && !new URLSearchParams(location.search).has('stage') ? STAGES[STAGES.indexOf(st) + 1] : undefined;
+      if (next) {
+        graf(this, AW / 2 - 124, by + 1, 'AGAIN', { font: 'spray', size: 24, fill: PAL.white, block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
+        graf(this, AW / 2 + 4, by, 'NEXT!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => { const sv = loadSave(); sv.stage = next.id; sv.course = 'stage'; writeSave(sv); this.scene.restart({ tutorial: false }); });
+        graf(this, AW / 2 + 128, by + 2, 'menu', { font: 'piece', size: 24, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
+      } else {
+        graf(this, AW / 2 - 90, by, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
+        graf(this, AW / 2 + 110, by + 2, 'menu', { font: 'piece', size: 26, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
+      }
       this.input.keyboard?.once('keydown-SPACE', () => this.scene.restart({ tutorial: false }));
     });
   }

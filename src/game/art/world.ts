@@ -1,6 +1,6 @@
 import { Rng } from '../../core/rng';
-import type { Feature } from '../../core/level';
-import { INK, Pix, bayer, mix, ramp } from './pixel';
+import type { Feature, PickupKind } from '../../core/level';
+import { INK, Pix, bayer, mix, ramp, type Ramp } from './pixel';
 
 /** Environment + obstacle pixel art. Pure (no DOM) so it can be previewed from Node. */
 
@@ -101,7 +101,7 @@ export function backstreet(w: number, h: number, roofs: number, seed: number): P
   return p;
 }
 
-export type WallSeg = { x: number; w: number; kind: 'brick' | 'shutter' | 'fence' | 'concrete' | 'alley' };
+export type WallSeg = { x: number; w: number; kind: 'brick' | 'shutter' | 'fence' | 'concrete' | 'alley' | 'limestone' | 'mural' | 'stucco' };
 /** The wall right behind the pavement. Returns the segments so graffiti can be placed on solid ones. */
 export function wall(w: number, h: number): { pix: Pix; segs: WallSeg[] } {
   const p = new Pix(w, h), r = new Rng(23), segs: WallSeg[] = [];
@@ -146,25 +146,48 @@ export function wall(w: number, h: number): { pix: Pix; segs: WallSeg[] } {
   return { pix: p, segs };
 }
 
-export function street(w: number, h: number): Pix {
+/** The colours of a street tile: pavement, kerb, road, lane paint. One per city (T-18). */
+export interface StreetPal { line: number; slab: number; joint: number; speck: number; lip: number; face: number; road: number; roadLt: number; roadDk: number; lane: number; laneDk: number }
+export const NYC_STREET: StreetPal = { line: 0xd8d8e8, slab: 0x9c9cb0, joint: 0x6e6e84, speck: 0x8a8aa0, lip: 0xc0c0d2, face: 0x62627a, road: 0x363650, roadLt: 0x45455e, roadDk: 0x2a2a3e, lane: 0xe8c84a, laneDk: 0xa88a2a };
+
+export function street(w: number, h: number, c: StreetPal = NYC_STREET): Pix {
   const p = new Pix(w, h), r = new Rng(5);
   p.each((x, y) => {
-    if (y === 0) return 0xd8d8e8;
-    if (y < 13) return x % 40 === 0 ? 0x6e6e84 : r.next() < 0.05 ? 0x8a8aa0 : 0x9c9cb0;      // pavement slabs
-    if (y < 15) return 0xc0c0d2;                                                            // curb lip
-    if (y < 20) return 0x62627a;                                                            // curb face
+    if (y === 0) return c.line;
+    if (y < 13) return x % 40 === 0 ? c.joint : r.next() < 0.05 ? c.speck : c.slab;         // pavement slabs
+    if (y < 15) return c.lip;                                                               // curb lip
+    if (y < 20) return c.face;                                                              // curb face
     if (y === 20) return INK;
     const n = r.next();
-    return n < 0.07 ? 0x45455e : n < 0.12 ? 0x2a2a3e : 0x363650;                            // asphalt
+    return n < 0.07 ? c.roadLt : n < 0.12 ? c.roadDk : c.road;                              // asphalt
   });
-  for (let x = 6; x < w; x += 64) { p.rect(x, 38, 36, 3, 0xe8c84a); p.rect(x, 41, 36, 1, 0xa88a2a); }
+  for (let x = 6; x < w; x += 64) { p.rect(x, 38, 36, 3, c.lane); p.rect(x, 41, 36, 1, c.laneDk); }
   return p;
 }
 
 /** T-24: the street tile with `rise` more rows of road under it — the street as it looks where the ground is raised by that much. */
-export function streetRaised(w: number, h: number, rise: number): Pix {
-  const p = new Pix(w, h + rise), s = street(w, h), r = new Rng(9);
-  p.each((x, y) => { if (y < h) return s.get(x, y); const n = r.next(); return n < 0.07 ? 0x45455e : n < 0.12 ? 0x2a2a3e : 0x363650; });
+export function streetRaised(w: number, h: number, rise: number, c: StreetPal = NYC_STREET): Pix {
+  const p = new Pix(w, h + rise), s = street(w, h, c), r = new Rng(9);
+  p.each((x, y) => { if (y < h) return s.get(x, y); const n = r.next(); return n < 0.07 ? c.roadLt : n < 0.12 ? c.roadDk : c.road; });
+  return p;
+}
+/**
+ * T-24d: how many art px the ground is lifted at each column of a slope `w` art px wide that goes from height y0 to y1
+ * (world px above street level). The first column is at y0's height and the last at y1's, so a slope meets the flat or the
+ * slope either side of it without a step — whatever the gradients (the street art, the wall on it and the game all use this).
+ */
+export const slopeLift = (w: number, y0: number, y1: number) => (x: number): number => Math.round(K * (y0 + ((y1 - y0) * x) / Math.max(1, w - 1)));
+/**
+ * T-24d: a stretch of street on any slope: `src` (a street tile with road enough under it, `streetRaised`) sheared column by
+ * column. `phase` is where along the tile the stretch starts, so paving joints and lane markings carry straight on from
+ * the street before it. Row 0 is the pavement's top at the slope's higher end.
+ */
+export function streetOnSlope(src: Pix, w: number, y0: number, y1: number, phase: number): Pix {
+  const p = new Pix(w, src.h), lift = slopeLift(w, y0, y1), hi = Math.round(K * Math.max(y0, y1));
+  for (let x = 0; x < w; x++) {
+    const top = hi - lift(x), sx = (((phase + x) % src.w) + src.w) % src.w;
+    for (let y = top; y < src.h; y++) p.set(x, y, src.get(sx, y - top));
+  }
   return p;
 }
 /**
@@ -182,6 +205,14 @@ export function streetSlope(w: number, h: number, rise: number, up: boolean): Pi
 
 const K = 4 / 3; // world units → art pixels (kept in sync with view.ts)
 
+/** One business an awning can belong to: name on the sign, wall paint, awning stripe, sign lettering. */
+export interface Shop { name: string; paint: number; stripe: number; neon: number }
+/**
+ * T-18: what a city changes about the things standing on its street. The shapes are the same everywhere; these are the
+ * paints. `haze` is the colour things in the back wall's line are knocked back toward, `hazeK` how strongly (1 = New York's night).
+ */
+export interface CityLook { haze: number; hazeK: number; shops: Shop[]; blocks: number[]; trim: number; ledge: number; bricks: number[]; street: StreetPal }
+
 /** 5×7 capitals for shop signs (only the letters the shop names use). */
 const SIGN_FONT: Record<string, string[]> = {
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
@@ -190,9 +221,12 @@ const SIGN_FONT: Record<string, string[]> = {
   N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'], O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
   P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'], S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
   T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'], Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'], F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'], R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'], U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'], V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
 };
-/** The businesses an awning can belong to: name on the sign, wall paint, awning stripe, sign lettering. */
-const SHOPS: { name: string; paint: number; stripe: number; neon: number }[] = [
+const SHOPS: Shop[] = [
   { name: 'PIZZA', paint: 0x8a3a30, stripe: 0xd62839, neon: 0xffd23f },
   { name: 'TACOS', paint: 0x2f7a62, stripe: 0xff7b00, neon: 0xff3d6e },
   { name: 'DELI', paint: 0x35557f, stripe: 0x2a9d8f, neon: 0xf5f5f5 },
@@ -216,10 +250,10 @@ const SHOP_H = GROUND_FLOOR;
  * the canvas climbs from the front bar back up to the wall, and only a short valance hangs below the bar. That leaves
  * everything under the bar for the door.
  */
-function shopfront(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
+function shopfront(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number; oy: number } {
   const H = Math.round(f.h * K) + 4, PH = SHOP_H, oy = PH + CURB + 1, T = oy - H, A = 20, V = 4;   // T: row of the bar · A: how far the canvas climbs above it · V: the valance below it
-  const far = (c: number) => mix(c, 0x1e1238, 0.28);                                                // as far back as the wall
-  const shop = SHOPS[f.id % SHOPS.length], wallC = ramp(far(shop.paint)), a = ramp(shop.stripe), cream = ramp(0xf2ead8), r = new Rng(f.id * 7 + 1);
+  const far = (c: number) => mix(c, look.haze, 0.28 * look.hazeK);                                  // as far back as the wall
+  const shop = look.shops[f.id % look.shops.length], wallC = ramp(far(shop.paint)), a = ramp(shop.stripe), cream = ramp(0xf2ead8), r = new Rng(f.id * 7 + 1);
   const p = new Pix(w + 4, PH), L = 2, R = w + 2, glow = ramp(0xf0b85a), frame = far(mix(shop.paint, INK, 0.55));
   p.part(q => {
     // the building front, roof line to the wall's foot
@@ -289,7 +323,7 @@ const BLOCK_M = 14;
  * building (brick, windows, door) is laid out from the building's own left edge and its own dice, whichever slice is drawn.
  * A rail with `h2` is the stair: its handrail is the bar, climbing from one floor's balcony to the next.
  */
-function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number } {
+function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number; oy: number } {
   const GF = GROUND_FLOOR, A = (x: number) => Math.round(x * K);
   const hp = A(f.h), hp2 = A(f.h2 ?? f.h), solo = !f.block, stack = f.block?.stack;
   if (stack && stack[0] !== f) {
@@ -307,8 +341,8 @@ function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number }
   // slice in building px; `off` turns building x into sprite x. A cut edge gets no margin, so no outline is drawn down the join
   const sl = first ? 0 : A(f.x) - bx, sr = last ? W : end, padL = first ? 2 : 0, off = sl - padL;
   const BH = GF * floors + 6, p = new Pix(sr - sl + padL + (last ? 2 : 0), BH), r = new Rng((f.block?.id ?? f.id) * 13 + 5);
-  const far = (c: number) => mix(c, 0x1e1238, 0.3);
-  const body = ramp(far(BLOCKS[(f.block?.id ?? f.id) % BLOCKS.length])), trim = ramp(far(0xb8a890)), glow = ramp(far(0xf0b85a)), dark = far(0x1c1a34), iron = ramp(far(0x4a5068));
+  const far = (c: number) => mix(c, look.haze, 0.3 * look.hazeK);
+  const body = ramp(far(look.blocks[(f.block?.id ?? f.id) % look.blocks.length])), trim = ramp(far(look.trim)), glow = ramp(far(0xf0b85a)), dark = far(0x1c1a34), iron = ramp(far(0x4a5068));
   const Y = (above: number) => BH - above;                                           // row of a height measured from the wall's foot
   p.part(q0 => {
     // draw in building coordinates; only what falls on this slice lands
@@ -394,9 +428,175 @@ function fireEscape(f: Feature, w: number): { pix: Pix; ox: number; oy: number }
   return { pix: p, ox: x0, oy: BH + CURB + 1 };
 }
 
-export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } {
+/** New York: the look the game has always had. */
+export const NYC_LOOK: CityLook = { haze: 0x1e1238, hazeK: 1, shops: SHOPS, blocks: BLOCKS, trim: 0xb8a890, ledge: 0x9a9ab0, bricks: [0x8a3a30, 0x7a4258, 0x6e5a4a, 0x35557f], street: NYC_STREET };
+
+// ---- planters (T-32c) -------------------------------------------------------
+const LEAF = ramp(0x2f8f4e), LEAF2 = ramp(0x25705a), LEAF3 = ramp(0x6aa84a), SOIL = ramp(0x5a3a2e), FLOWERS = [0xff3d6e, 0xffd23f, 0xf5f5f5];
+function bush(q: Pix, cx: number, base: number, rx: number, ry: number, g: Ramp, flower = -1): void {
+  q.disc(cx, base - ry, rx, ry, g);
+  for (let y = base - 2 * ry; y < base; y++) for (let x = cx - rx; x < cx + rx; x++) { const c = q.get(x, y); if (c === g[1] && (x * 7 + y * 5) % 9 === 0) q.set(x, y, g[0]); else if (c === g[1] && (x * 3 + y * 11) % 13 === 0) q.set(x, y, g[2]); }
+  if (flower !== -1) for (let i = 0; i < rx; i++) { const fx = cx - rx + 2 + ((i * 7) % Math.max(1, 2 * rx - 4)), fy = base - 2 - ((i * 5) % Math.max(1, 2 * ry - 4)); if (q.get(fx, fy) !== -1) { q.set(fx, fy, flower); q.set(fx + 1, fy, mix(flower, 0xffffff, 0.4)); } }
+}
+function grass(q: Pix, cx: number, base: number, h: number, g: Ramp): void {
+  for (let i = -3; i <= 3; i++) { const hh = h - Math.abs(i) * 2 - ((i * 5 + cx) & 1) * 2; q.line(cx + i, base, cx + i * 2 + (i < 0 ? -1 : 1), base - hh, i % 2 ? g[1] : g[2]); }
+  q.line(cx, base, cx, base - h, g[2]); q.rect(cx - 3, base - 1, 7, 1, g[0]);
+}
+function sapling(q: Pix, cx: number, base: number, h: number): void {
+  const bark = ramp(0x6b4a3a);
+  q.rect(cx - 1, base - h, 2, h, bark[1]); q.rect(cx - 1, base - h, 1, h, bark[2]); q.line(cx, base - h + 4, cx + 4, base - h - 2, bark[1]); q.line(cx - 1, base - h + 7, cx - 5, base - h + 1, bark[1]);
+  bush(q, cx - 5, base - h + 5, 7, 6, LEAF2); bush(q, cx + 6, base - h + 4, 7, 6, LEAF2); bush(q, cx, base - h - 1, 9, 7, LEAF);
+}
+/** Rows of art above a planter's edge that its plants may grow into. */
+const PLANT_ROOM = 40;
+/**
+ * T-32c: a ledge dressed as a planter — his four mock-ups (`docs/concept/ledge-planters.png`). Looks only: the footprint and
+ * the height are the ledge's, and the grind line is the same four bright steel rows every ledge's coping has, drawn last and
+ * over everything, so no leaf ever covers it. The plants stand behind that line (the skater is drawn in front of them).
+ */
+function planter(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number; oy: number } {
+  const LH = Math.round(f.h * K), p = new Pix(w + 4, PLANT_ROOM + LH + 3), x0 = 2, E = PLANT_ROOM + 1, G = E + LH, n = f.id;
+  const edge = (q: Pix, x: number, ww: number) => { for (let i = 0; i < 4; i++) q.rect(x, E + i, ww, 1, STEEL[i]); };
+  /** Soil seen over the front edge, with the box's back rim behind it. */
+  const bed = (q: Pix, x: number, ww: number, rim: number, y = E) => { q.rect(x, y - 4, ww, 1, rim); q.rect(x, y - 3, ww, 3, SOIL[1]); for (let i = 0; i < ww; i++) { if ((i * 7) % 5 === 0) q.set(x + i, y - 2, SOIL[0]); if ((i * 3) % 11 === 0) q.set(x + i, y - 3, SOIL[2]); } };
+  if (f.look === 'planter-brick') {
+    // B: a low brick wall with a pale stone cap (the cap is what you grind), small trees and grasses in it
+    const paint = look.bricks[n % look.bricks.length], br = [paint, mix(paint, 0xffb090, 0.18), mix(paint, INK, 0.18), mix(paint, 0xffffff, 0.08)], mortar = mix(paint, INK, 0.6), stone = ramp(0xd6cdbd);
+    p.part(q => {
+      bed(q, x0 + 2, w - 4, stone[0]);
+      for (let y = E + 5; y < G; y++) for (let x = x0; x < x0 + w; x++) {
+        const row = Math.floor((y - E - 5) / 4), bx = x - x0 + (row % 2 ? 5 : 0), col = Math.floor(bx / 10), hsh = ((row * 73856093) ^ (col * 19349663) ^ n) >>> 0;
+        const c = (y - E - 5) % 4 === 3 || bx % 10 === 9 ? mortar : br[hsh % 4];
+        q.set(x, y, y >= G - 4 && bayer(x, y) < 0.5 ? mix(c, INK, 0.3) : x >= x0 + w - 2 ? mix(c, INK, 0.3) : c);
+      }
+      q.rect(x0, E + 5, w, 1, mix(paint, INK, 0.7));                                                   // the cap's shadow on the brick
+      q.rect(x0, E, w, 5, stone[1]); q.rect(x0, E + 4, w, 1, stone[0]);
+      for (let x = x0 + 43; x < x0 + w - 10; x += 44) q.rect(x, E + 1, 1, 4, stone[0]);                // the cap's joints
+    });
+    p.part(q => {
+      const k = Math.max(1, Math.round(w / 120));
+      for (let i = 0; i < k; i++) sapling(q, Math.round(x0 + (w * (i + 0.5)) / k), E - 2, 20);
+      for (let x = x0 + 12, i = n; x < x0 + w - 8; x += 17, i++) { if (Math.abs(((x - x0) % (w / k)) - w / k / 2) < 12) continue; grass(q, x, E - 2, 11 + (i % 3) * 3, i % 2 ? LEAF3 : LEAF); }
+    });
+    edge(p, x0, w); p.rect(x0, E, w, 1, 0xfffaf0);
+  } else if (f.look === 'planter-tub') {
+    // C: one clay tub standing on the pavement on its feet (a row of them is a row of short ledges)
+    const clay = ramp([0xc8643a, 0xb8553a, 0xc87a3a][n % 3]);
+    p.part(q => {
+      bed(q, x0 + 2, w - 4, clay[0]);
+      for (let y = E + 4; y < G - 2; y++) for (let x = x0 + 2; x < x0 + w - 2; x++) {
+        const t = (x - x0 - 2) / (w - 4);
+        q.set(x, y, t < 0.1 ? clay[2] : t > 0.86 ? clay[0] : t > 0.6 && bayer(x, y) < (t - 0.6) * 2.4 ? clay[0] : y >= G - 5 && bayer(x, y) < 0.5 ? clay[0] : clay[1]);
+      }
+      q.rect(x0 + 2, E + 4, w - 4, 1, mix(clay[0], INK, 0.4));                                          // shadow under the rim
+      q.rect(x0 + 8, E + 9, w - 16, 1, clay[0]); q.rect(x0 + 8, E + 10, w - 16, 1, clay[2]);           // a pressed band
+      q.rect(x0 + 5, G - 2, 6, 2, mix(clay[0], INK, 0.5)); q.rect(x0 + w - 11, G - 2, 6, 2, mix(clay[0], INK, 0.5));   // feet: daylight under it
+      edge(q, x0, w);
+    });
+    p.part(q => {
+      const cx = x0 + (w >> 1), s = Math.min(1, w / 50);
+      if (n % 2) { bush(q, cx - Math.round(9 * s), E - 2, Math.round(8 * s), 5, LEAF2, FLOWERS[1]); bush(q, cx + Math.round(9 * s), E - 2, Math.round(8 * s), 5, LEAF2, FLOWERS[0]); bush(q, cx, E - 3, Math.round(10 * s), 7, LEAF, FLOWERS[2]); }
+      else { q.rect(cx - 1, E - 9, 2, 8, ramp(0x6b4a3a)[1]); bush(q, cx, E - 7, Math.round(11 * s), 10, LEAF); bush(q, cx - Math.round(13 * s), E - 2, 6, 3, LEAF3); bush(q, cx + Math.round(13 * s), E - 2, 6, 3, LEAF3); }
+    });
+    edge(p, x0, w);
+  } else if (f.look === 'planter-bench') {
+    // D: a slatted bench along the front of a raised bed. The seat's front edge is the grind line; the bed's wall stands behind and above it
+    const wood = ramp(0xc98a3a), back = ramp(mix(look.ledge, look.haze, 0.16 * look.hazeK)), BACK = 11;
+    p.part(q => {
+      q.rect(x0 + 4, E - BACK - 4, w - 8, 1, back[0]); q.rect(x0 + 4, E - BACK - 3, w - 8, 3, SOIL[1]);
+      q.rect(x0 + 2, E - BACK, w - 4, BACK + LH, back[1]); q.rect(x0 + 2, E - BACK, w - 4, 2, back[2]);
+      for (let y = E - BACK + 2; y < E - 3; y++) for (let x = x0 + 2; x < x0 + w - 2; x++) if (bayer(x, y) < (y - (E - BACK)) / 14) q.set(x, y, back[0]);   // the seat's shade climbing the wall
+      for (let x = x0 + 60; x < x0 + w - 20; x += 60) q.rect(x, E - BACK + 2, 1, BACK - 5, back[0]);
+      q.rect(x0 + 2, E + 4, w - 4, LH - 4, mix(back[0], INK, 0.55));                                   // under the seat: shadow…
+      for (let y = E + 14; y < G; y++) for (let x = x0 + 2; x < x0 + w - 2; x++) if (bayer(x, y) < (y - E - 13) / 10) q.set(x, y, mix(back[0], INK, 0.25));
+      for (let x = x0 + 6; x <= x0 + w - 10; x += Math.max(24, Math.round((w - 16) / Math.max(1, Math.round(w / 64))))) { q.rect(x, E + 4, 4, LH - 4, STEEL[2]); q.rect(x, E + 4, 1, LH - 4, STEEL[1]); q.rect(x + 3, E + 4, 1, LH - 4, STEEL[3]); q.rect(x - 2, G - 2, 8, 2, STEEL[3]); }   // …and the steel legs
+      q.rect(x0, E - 3, w, 3, wood[2]); q.rect(x0, E - 2, w, 1, wood[1]);                               // the seat's slats from above
+      for (const y of [E + 5, E + 10]) { q.rect(x0, y, w, 4, wood[1]); q.rect(x0, y, w, 1, wood[2]); q.rect(x0, y + 3, w, 1, wood[0]); for (let x = x0; x < x0 + w; x++) if ((x * 5 + y * 3) % 17 === 0) q.set(x, y + 1 + ((x >> 2) & 1), wood[0]); }
+      q.rect(x0, E + 4, w, 1, mix(wood[0], INK, 0.45)); q.rect(x0, E + 9, w, 1, mix(wood[0], INK, 0.55));
+      for (let x = x0 + 80; x < x0 + w - 20; x += 80) q.rect(x, E - 3, 1, 17, mix(wood[0], INK, 0.4));   // where two boards butt
+      edge(q, x0, w);
+    });
+    p.part(q => {
+      for (let x = x0 + 14, i = n; x < x0 + w - 10; x += 19, i++) {
+        if (i % 5 === 2) grass(q, x, E - BACK - 2, 10, LEAF3);
+        else bush(q, x, E - BACK - 2, 10, 4 + (i % 2), i % 2 ? LEAF : LEAF2, i % 3 === 0 ? FLOWERS[0] : -1);
+      }
+    });
+    p.rect(x0, E - 3, w, 1, wood[2]); edge(p, x0, w);
+  } else {
+    // A: a poured concrete box with a steel angle iron along its front edge, low bushes and flowers on top
+    const conc = ramp(look.ledge);
+    p.part(q => {
+      bed(q, x0 + 2, w - 4, conc[0]);
+      q.rect(x0, E, w, LH, conc[1]);
+      for (let y = E + 4; y < G; y++) for (let x = x0; x < x0 + w; x++) {
+        const t = (y - E - 4) / (LH - 4);
+        q.set(x, y, y >= G - 3 ? conc[0] : bayer(x, y) < t * 0.7 - 0.15 ? conc[0] : (x * 13 + y * 7) % 37 === 0 ? conc[2] : (x * 5 + y * 17) % 41 === 0 ? conc[0] : conc[1]);
+      }
+      q.rect(x0, E + 4, w, 1, mix(conc[0], INK, 0.35));                                                // shadow under the angle iron
+      for (let x = x0 + 58; x < x0 + w - 20; x += 58) q.rect(x, E + 5, 1, LH - 5, mix(conc[0], INK, 0.2));   // pour joints
+      q.rect(x0, E + 5, 2, LH - 5, conc[2]); q.rect(x0 + w - 2, E + 5, 2, LH - 5, conc[0]);
+      for (let x = x0 + 29; x < x0 + w - 8; x += 58) { q.rect(x, G - 7, 3, 2, INK); q.rect(x + 1, G - 5, 1, 4, mix(conc[0], 0x3a5a4a, 0.5)); }   // weep holes and their stains
+    });
+    p.part(q => {
+      for (let x = x0 + 14, i = n; x < x0 + w - 10; x += 21, i++) {
+        if (i % 4 === 3) grass(q, x, E - 2, 9, LEAF3);
+        else bush(q, x, E - 2, 9 + (i % 3), 4 + (i % 2), i % 2 ? LEAF2 : LEAF, FLOWERS[i % 3]);
+      }
+    });
+    edge(p, x0, w);
+    for (let x = x0 + 10; x < x0 + w - 4; x += 29) p.set(x, E + 2, STEEL[3]);                           // the angle iron's fixings
+  }
+  return { pix: p, ox: x0, oy: PLANT_ROOM + LH + 1 };
+}
+
+// ---- pick-ups (T-26) ----------------------------------------------------------
+/** A pick-up's sprite is this many art px square, and twinkles through this many frames. */
+export const PICKUP_SIZE = 28, PICKUP_FRAMES = 4;
+export const PICKUP_COLOR: Record<PickupKind, number> = { balance: 0x00d9ff, air: 0xffd23f, life: 0xff3d6e };
+/**
+ * T-26: something good to collect, floating over the street. Nothing like an obstacle: a round token in a ring of light
+ * (obstacles are orange, square and stand on the ground), with a twinkle that moves from frame to frame.
+ * balance: the balance meter itself, needle dead centre · air: a wheel with wings · life: a heart with a wheel's hub.
+ */
+export function pickupIcon(kind: PickupKind, frame: number): Pix {
+  const S = PICKUP_SIZE, c = S / 2, p = new Pix(S, S), col = PICKUP_COLOR[kind], r = ramp(col), halo = mix(col, 0xffffff, 0.35);
+  // the ring of light: two dotted rings that swap places every frame, so it shimmers without anything being redrawn mid-run
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+    if (d > 11 && d < 13.6 && (x + y + frame) % 2 === 0 && (d < 12.4 || (x * 3 + y * 5 + frame) % 3 === 0)) p.set(x, y, d < 12.4 ? halo : col);
+  }
+  p.part(q => {
+    if (kind === 'balance') {
+      q.disc(c, c, 9, 9, r); q.disc(c, c + 0.5, 6.5, 6.5, 0x14284a);
+      // the meter: pink ends, yellow, green middle — and the needle sitting in the green
+      for (let i = -5; i <= 5; i++) q.rect(c + i, c + 1, 1, 3, Math.abs(i) <= 1 ? 0x3dff8f : Math.abs(i) <= 3 ? 0xffd23f : 0xff3d6e);
+      q.rect(c - 2, c - 4, 5, 1, 0xf5f5f5); q.rect(c - 1, c - 3, 3, 1, 0xf5f5f5); q.rect(c, c - 2, 1, 3, 0xf5f5f5);
+    } else if (kind === 'air') {
+      // wings first, the wheel over their roots
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const len = 8 - i * 2, y = c - 5 + i * 3; for (let k = 0; k < len; k++) q.rect(c + s * (5 + k) - (s < 0 ? 0 : 1), y - Math.round(k * 0.45), 1, 2, k > len - 3 ? 0xd8e4ff : 0xf5f5f5); }
+      q.disc(c, c + 1, 6.5, 6.5, r); q.disc(c, c + 1, 2.6, 2.6, ramp(0x8a94ae)); q.set(c, c + 1, INK);
+    } else {
+      q.disc(c - 4, c - 2.5, 4.6, 4.6, r); q.disc(c + 4, c - 2.5, 4.6, 4.6, r);
+      q.poly([[c - 8.4, c - 0.5], [c + 8.4, c - 0.5], [c, c + 9]], r[1]);
+      for (let y = c; y < c + 9; y++) for (let x = c; x < c + 9; x++) if (q.get(x, y) === r[1] && x - c + (y - c) > 6) q.set(x, y, r[0]);   // the shaded flank
+      q.rect(c - 6, c - 5, 2, 2, r[2]);
+      q.disc(c, c - 0.5, 3, 3, ramp(0xffd23f)); q.disc(c, c - 0.5, 1.2, 1.2, ramp(0x8a94ae));
+    }
+  });
+  // the twinkle: a four-point glint that jumps round the token
+  const [tx, ty] = [[21, 6], [7, 8], [22, 20], [6, 21]][frame % 4];
+  p.rect(tx - 2, ty, 5, 1, 0xffffff); p.rect(tx, ty - 2, 1, 5, 0xffffff);
+  return p;
+}
+
+/** Sprite for a level feature as New York draws it (the tools' entry point; the game asks `featureSpriteIn` for its city's). */
+export const featureSprite = (f: Feature): { pix: Pix; ox: number; oy: number } => featureSpriteIn(f, NYC_LOOK);
+/** Sprite for a level feature in a city's paints. `oy` = pixels from the sprite top to the ground line. */
+export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: number; oy: number } {
   const w = Math.round(f.w * K);
-  if (f.kind === 'rail' && f.skin === 'fireescape') return fireEscape(f, w);
+  if (f.kind === 'ledge' && f.look) return planter(f, w, look);
+  if (f.kind === 'rail' && f.skin === 'fireescape') return fireEscape(f, w, look);
   if (f.kind === 'rail' && f.skin === 'fence' && f.h2 === undefined) {
     // chain-link fence: you grind the top bar. Posts and mesh run down to the street.
     const H = Math.round(f.h * K) + 4, p = new Pix(w + 4, H + 2), mesh = mix(STEEL[2], INK, 0.25);
@@ -409,7 +609,7 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
     });
     return { pix: p, ox: 2, oy: H };
   }
-  if (f.kind === 'rail' && f.skin === 'awning' && f.h2 === undefined) return shopfront(f, w);
+  if (f.kind === 'rail' && f.skin === 'awning' && f.h2 === undefined) return shopfront(f, w, look);
   if (f.kind === 'rail') {
     const h1 = Math.round(f.h * K), h2 = Math.round((f.h2 ?? f.h) * K), H = Math.max(h1, h2) + 4;
     const p = new Pix(w + 4, H + 2), yAt = (x: number) => H - (h1 + ((h2 - h1) * x) / w);
@@ -426,12 +626,12 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
     // T-32a: the pavement itself, stepped up. The same rows as the street tile (`street()`: wall line, 12 of slabs, kerb, ink)
     // lifted by the ledge's height, and the kerb's face carried on down to the road — so nothing outlines it, nothing
     // shadows it, and there is no pavement left in front of it to roll along. The kerb's lip is the coping you grind.
-    const h = Math.round(f.h * K), p = new Pix(w, h + 21), r = new Rng(f.id), x0 = Math.round(f.x * K);
+    const h = Math.round(f.h * K), p = new Pix(w, h + 21), r = new Rng(f.id), x0 = Math.round(f.x * K), st = look.street;
     p.each((x, y) => {
-      if (y === 0) return 0xd8d8e8;
-      if (y < 13) return (x0 + x) % 40 === 0 ? 0x6e6e84 : r.next() < 0.05 ? 0x8a8aa0 : 0x9c9cb0;
+      if (y === 0) return st.line;
+      if (y < 13) return (x0 + x) % 40 === 0 ? st.joint : r.next() < 0.05 ? st.speck : st.slab;
       if (y < 16) return STEEL[y - 13];
-      if (y < h + 20) return 0x62627a;
+      if (y < h + 20) return st.face;
       return INK;
     });
     return { pix: p, ox: 0, oy: h + CURB + 1 };
@@ -439,7 +639,7 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
   if (f.kind === 'ledge' && f.step === 'setback') {
     // T-32b: a low ledge standing back against the wall — its foot is the wall's foot, and it is dimmed like the wall —
     // with the whole pavement clear in front of it. Its coping is where any ledge's coping is, and stays bright.
-    const h = Math.round(f.h * K), H = h - CURB - 1, p = new Pix(w + 2, H + 2), c = ramp(mix(0x9a9ab0, 0x1e1238, 0.28)), r = new Rng(f.id);
+    const h = Math.round(f.h * K), H = h - CURB - 1, p = new Pix(w + 2, H + 2), c = ramp(mix(look.ledge, look.haze, 0.28 * look.hazeK)), r = new Rng(f.id);
     p.part(q => {
       q.rect(1, 1, w, H, c[1]);
       q.each((x, y, col) => col === -1 ? -1 : y > H - 2 ? c[0] : r.next() < 0.08 ? c[0] : r.next() < 0.05 ? c[2] : col);
@@ -449,7 +649,7 @@ export function featureSprite(f: Feature): { pix: Pix; ox: number; oy: number } 
     return { pix: p, ox: 1, oy: h + 1 };
   }
   if (f.kind === 'ledge') {
-    const h = Math.round(f.h * K), p = new Pix(w + 2, h + 2), c = ramp(0x9a9ab0), r = new Rng(f.id);
+    const h = Math.round(f.h * K), p = new Pix(w + 2, h + 2), c = ramp(look.ledge), r = new Rng(f.id);
     p.part(q => {
       q.rect(1, 1, w, h, c[1]);
       q.each((x, y, col) => col === -1 ? -1 : y > h - 5 ? c[0] : r.next() < 0.08 ? c[0] : r.next() < 0.05 ? c[2] : col);

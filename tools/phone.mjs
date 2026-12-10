@@ -31,8 +31,18 @@ for (const [name, [width, height, dsf, q]] of Object.entries(SIZES)) {
   await start('&bot&fps');
   await shot('menu');
   console.log(name, await page.evaluate(() => { const g = window.__sk8; return `canvas ${g.config.width}x${g.config.height} · game size ${g.scale.width}x${g.scale.height} · shown ${g.canvas.getBoundingClientRect().width}x${g.canvas.getBoundingClientRect().height} css`; }));
+  // T-18: the course sheet (tap the course sticker): cities, stages, stars
+  await page.evaluate(() => window.__sk8.scene.getScene('menu').children.list.find(o => o.type === 'Graphics' && o.input)?.emit('pointerdown'));
+  await wait(500); await shot('courses');
+  await page.evaluate(() => document.querySelector('#courses [data-a="close"]')?.click());
+  await wait(200);
   await skate();
   for (const [tag, ms] of [['run-1', 2500], ['run-2', 3000], ['run-3', 6000]]) { await wait(ms); await shot(tag); }
+  // an Austin stage: the city is painted behind the menu's loading line, then hills, planters and pick-ups
+  await start('&bot&course=stage&stage=atx2');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__sk8.scene.isActive('game') && window.__sk8.scene.getScene('game').sim, { timeout: 60000 });
+  for (const [tag, ms] of [['austin-1', 3000], ['austin-2', 6500]]) { await wait(ms); await shot(tag); }
   // the climbing bot on a third-floor fire escape: the highest the camera goes
   await start('&bot=climb&course=stacks');
   await skate();

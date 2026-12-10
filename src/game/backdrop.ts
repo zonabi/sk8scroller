@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { FAR_BELOW, MID_BELOW, NEAR_H, NEAR_ROOFS, NEAR_W, WALL_H, makeTextures } from './textures';
+import { CITY_ART, type CityArt } from './art/cities';
+import { FAR_BELOW, MID_BELOW, NEAR_H, NEAR_ROOFS, NEAR_W, WALL_H, cityKey, makeTextures } from './textures';
 import { AH, ART_H, ART_W, AW, MAX_W, STREET_TOP, V, Z, layout } from './view';
 
 /**
@@ -47,17 +48,19 @@ export class World {
   private wall: Phaser.GameObjects.TileSprite;
   private street: Phaser.GameObjects.TileSprite;
 
-  constructor(private scene: Phaser.Scene) {
-    makeTextures(scene);
+  /** `city` (T-18): whose sky, skylines, wall and street these are. Its textures are painted here if they are not yet (never mid-run: a World is built in a scene's create). */
+  constructor(private scene: Phaser.Scene, readonly city: CityArt = CITY_ART.nyc) {
+    makeTextures(scene, city);
+    const key = (k: string) => cityKey(k, city);
     // T-34: a view taller than the sky picture shows what is behind it: the sky's own horizon colour, so a gap between far roofs is still sky
-    this.under = this.add(scene.add.rectangle(0, 0, MAX_W, ART_H * 2, 0xffd98a).setOrigin(0).setDepth(-6));
-    this.sky = this.add(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-5));
+    this.under = this.add(scene.add.rectangle(0, 0, MAX_W, ART_H * 2, city.horizon).setOrigin(0).setDepth(-6));
+    this.sky = this.add(scene.add.image(0, 0, key('sky')).setOrigin(0).setDepth(-5));
     this.fit();
-    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, 'city-far').setOrigin(0).setDepth(-4));
-    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, MAX_W, 190 + MID_BELOW, 'city-mid').setOrigin(0).setDepth(-3));
-    this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, MAX_W, NEAR_H, 'city-near').setOrigin(0).setDepth(-2.5));
-    this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, MAX_W, WALL_H, 'wall').setOrigin(0).setDepth(-2));
-    this.street = this.add(scene.add.tileSprite(0, STREET_TOP, MAX_W, ART_H - STREET_TOP, 'street').setOrigin(0).setDepth(-1));
+    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, key('city-far')).setOrigin(0).setDepth(-4));
+    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, MAX_W, 190 + MID_BELOW, key('city-mid')).setOrigin(0).setDepth(-3));
+    this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, MAX_W, NEAR_H, key('city-near')).setOrigin(0).setDepth(-2.5));
+    this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, MAX_W, WALL_H, key('wall')).setOrigin(0).setDepth(-2));
+    this.street = this.add(scene.add.tileSprite(0, STREET_TOP, MAX_W, ART_H - STREET_TOP, key('street')).setOrigin(0).setDepth(-1));
   }
   /**
    * T-33: size the world's texture to the part of the world on screen (V.ww × V.wh art px from row V.wt) and show it
