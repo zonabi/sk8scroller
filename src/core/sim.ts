@@ -1,5 +1,5 @@
 import { CFG } from './config';
-import { Level, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
+import { Level, isGrindable, isObstacle, railY, topY, type Course, type Feature, type PickupKind } from './level';
 import { Rng } from './rng';
 import { stageById, type StageDef } from './stage';
 import type { SkaterDef } from './skaters';
@@ -33,9 +33,13 @@ export type SimEvent =
   | { type: 'bail'; reason: 'obstacle' | 'balance' | 'sketchy' }
   | { type: 'over' }
   /** Stages (T-23). `index` is the checkpoint number from 0; a respawn at the start line is -1. */
-  | { type: 'checkpoint'; index: number } | { type: 'respawn'; index: number } | { type: 'finish' };
+  | { type: 'checkpoint'; index: number } | { type: 'respawn'; index: number } | { type: 'finish' }
+  /** T-26: a pick-up was collected. */
+  | { type: 'pickup'; kind: PickupKind; id: number };
 
 export interface SimState {
+  /** T-26: how many of each lasting pick-up have been collected this stage (they last until the stage ends). */
+  boosts: { balance: number; air: number };
   t: number; x: number; y: number; vy: number; speed: number;
   mode: Mode;
   grind: Feature | null; grindTrick: string | null; grindTime: number;
@@ -137,6 +141,7 @@ export class Sim {
       t: 0, x: 0, y: 0, vy: 0, speed: CFG.baseSpeed * opts.skater.speed, mode: 'ground',
       grind: null, grindTrick: null, grindTime: 0, stanceTime: 0, switchAge: 99, rushChain: 0, dropFrom: -1, fatigue: 0, leftAt: -99, leftBalance: 0, leftVel: 0, leftFatigue: 0, balance: 0, balanceVel: 0, airTrick: null, swipeDir: null, swipeAge: 99, doneDir: null, queuedDir: null, queuedTurn: false, queuedAge: 0, coyote: 0, groundSwipe: null, groundSwipeAge: 0, pushT: 0, pushCd: 0, pushAge: 99, uphill: 0, fakie: false, grindFakie: false, turnCd: 0, turnAge: 99,
       combo: [], comboTimer: 0, score: 0, bestCombo: 0,
+      boosts: { balance: 0, air: 0 },
       lives: CFG.lives, invuln: 0, bailTimer: 0,
       bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false,
     };

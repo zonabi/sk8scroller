@@ -10,8 +10,12 @@
  *    had when you passed it — a stage can always be finished, the stars are the challenge;
  *  - crossing the finish line banks the combo in hand and ends the stage.
  */
+/** The cities stages are set in (T-18). Decides the art; the rules never read it. */
+export type City = 'nyc' | 'atx';
 export interface StageDef {
   id: string; name: string;
+  /** Which city's streets these are. */
+  city: City;
   /** Seed for the layout only. */
   layoutSeed: number;
   /** T-23b: the seed for the layout with buildings in it (CFG.stageBlocks), picked for a good spread of them. */
@@ -30,7 +34,7 @@ export interface StageDef {
 
 /** The first stage: built on the street course's art and patterns, easier than the endless street. */
 export const STAGES: readonly StageDef[] = [
-  { id: 'stage1', name: 'STAGE 1', layoutSeed: 1983, blockSeed: 1772, length: 12000, checkpoints: [4000, 8000], maxD: 0.14, gap: 40, scoreTarget: 15000 },
+  { id: 'stage1', name: 'STAGE 1', city: 'nyc', layoutSeed: 1983, blockSeed: 1772, length: 12000, checkpoints: [4000, 8000], maxD: 0.14, gap: 40, scoreTarget: 15000 },
 ];
 export const stageById = (id: string | undefined): StageDef => STAGES.find(s => s.id === id) ?? STAGES[0];
 

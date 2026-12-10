@@ -30,7 +30,14 @@ export interface Feature {
    * It has no face to hit; land on it from above and it grinds like any other.
    */
   step?: LedgeStep;
+  /** T-32c, ledges only, looks only: the ledge is dressed as a planter. It skates exactly like any ledge. */
+  look?: LedgeLook;
 }
+/** T-32c: the four planter looks from his mock-up (`docs/concept/ledge-planters.png`): A concrete box · B brick with a stone cap · C a tub (laid as a row of short ledges) · D raised bed with a bench. */
+export type LedgeLook = 'planter-box' | 'planter-brick' | 'planter-tub' | 'planter-bench';
+/** T-26: something to collect. Floats at height `y` above the street at world `x`; `taken` once the skater has touched it. Stages only. */
+export type PickupKind = 'balance' | 'air' | 'life';
+export interface Pickup { id: number; kind: PickupKind; x: number; y: number; taken: boolean }
 export type LedgeStep = 'raised' | 'setback';
 /** T-24: a stretch where the ground itself climbs or drops, from height y0 to y1. Between slopes the ground is flat at the last y1. */
 export interface Slope { x: number; w: number; y0: number; y1: number }
@@ -294,6 +301,8 @@ const STEPS_ORDER: Pattern[] = [
 
 export class Level {
   features: Feature[] = [];
+  /** T-26: the stage's pick-ups, in order of x (empty on every endless course). */
+  pickups: Pickup[] = [];
   /** T-24: where the ground climbs and drops, in order. Empty on every course but 'slopes'. */
   terrain: Slope[] = [];
   /** Ground height behind the first slope still listed (slopes far behind are dropped, like features). */
