@@ -108,7 +108,8 @@ Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms pe
 
 ## Committing and pushing — the route that works
 
-The user wants every change pushed to `main` so testers see it (approved by him 2026-11-23). Do not hand
+**His rule (2026-12-10, in his words): "in general merge to main to get builds to testers ASAP. only stop and ask if it is a
+very big or risky change".** This file is enough: a new session does not need him to say it again. Do not hand
 him a `git push` to run. Two things break the obvious approach when Claude works through the desktop app's
 shell on his Mac (`device_bash`), and both have a fix:
 
