@@ -14,6 +14,8 @@ export interface StageDef {
   id: string; name: string;
   /** Seed for the layout only. */
   layoutSeed: number;
+  /** T-23b: the seed for the layout with buildings in it (CFG.stageBlocks), picked for a good spread of them. */
+  blockSeed?: number;
   /** World x of the finish line. About 170 world px are skated per second early on. */
   length: number;
   /** World x of each checkpoint, in order. */
@@ -28,7 +30,7 @@ export interface StageDef {
 
 /** The first stage: built on the street course's art and patterns, easier than the endless street. */
 export const STAGES: readonly StageDef[] = [
-  { id: 'stage1', name: 'STAGE 1', layoutSeed: 1983, length: 12000, checkpoints: [4000, 8000], maxD: 0.14, gap: 40, scoreTarget: 15000 },
+  { id: 'stage1', name: 'STAGE 1', layoutSeed: 1983, blockSeed: 1772, length: 12000, checkpoints: [4000, 8000], maxD: 0.14, gap: 40, scoreTarget: 15000 },
 ];
 export const stageById = (id: string | undefined): StageDef => STAGES.find(s => s.id === id) ?? STAGES[0];
 

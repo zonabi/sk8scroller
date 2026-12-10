@@ -128,7 +128,7 @@ export class Sim {
   constructor(opts: SimOptions) {
     this.stage = opts.course === 'stage' ? stageById(opts.stage) : null;
     // a stage's layout is its own; the run's seed still drives everything that is not layout
-    this.level = this.stage ? new Level(this.stage.layoutSeed, { course: 'stage', stage: this.stage }) : new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course });
+    this.level = this.stage ? new Level((CFG.stageBlocks && this.stage.blockSeed) || this.stage.layoutSeed, { course: 'stage', stage: this.stage }) : new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course });
     this.freeLives = opts.course === 'tutorial';
     this.rng = new Rng(opts.seed ^ 0x9e3779b9);
     this.skater = opts.skater;

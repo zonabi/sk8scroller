@@ -144,6 +144,8 @@ const PATTERNS: { name: string; weight: number; minD: number; make: Pattern }[] 
  * Nothing here is compulsory — the street underneath is clear.
  */
 export const AWNING_H = 64, FLOOR2_H = 114, FLOOR3_H = 216, ALLEY = 44;
+/** T-37: a rail that ends this high or higher above the ground is a drop you cannot see the street from. */
+export const DROP_FROM = 60;
 /** How far a block of flats stands out past its fire escape at each end, world px. */
 export const BLOCK_EDGE = 10.5;
 /**
@@ -194,6 +196,23 @@ const T29: typeof PATTERNS = [
   { name: 'apartment-tall', weight: 1.2, minD: 0.2, make: (lv, x) => apartment(lv, x, true) },
   { name: 'apartment-tower', weight: 1.2, minD: 0.2, make: (lv, x) => apartment(lv, x, 'tower') },
   { name: 'walk-up', weight: 1.5, minD: 0.2, make: (lv, x) => walkUp(lv, x) },
+];
+
+/**
+ * T-23b (his note: STAGE 1 "is too simple… should have some buildings"): the buildings a stage mixes into the street patterns.
+ * A shop with its front step and awning from the very start, a two-storey block soon after, and the three-storey block with
+ * the stair you grind up once the stage is under way. All optional lines: the street under them is clear.
+ */
+const STAGE_BLOCKS: typeof PATTERNS = [
+  { name: 'shop', weight: 2.5, minD: 0, make: (lv, x) => {
+      const w = lv.rng.int(260, 340);
+      lv.add('ledge', x, w, 16);
+      lv.add('rail', x + 80, w + 40, AWNING_H, undefined, 'awning');
+      return w + 120 + 60;
+    } },
+  { name: 'apartment', weight: 2, minD: 0.02, make: (lv, x) => apartment(lv, x, false) },
+  { name: 'apartment-tall', weight: 1, minD: 0.06, make: (lv, x) => apartment(lv, x, true) },
+  { name: 'walk-up', weight: 0.8, minD: 0.09, make: (lv, x) => walkUp(lv, x) },
 ];
 
 const NONE: typeof PATTERNS = [];
@@ -284,6 +303,8 @@ export class Level {
   private sinceSlope = 0;
   /** T-32: how many patterns the STEPS course has laid (it goes round a fixed order). */
   private stepsLaid = 0;
+  /** T-37: world x up to which the street is kept clear of things you can hit, because a high rail ends just before it. */
+  private clearTo = 0;
   readonly rng: Rng;
   private genX = 500; // empty runway at the start
   private nextId = 1;
@@ -304,20 +325,59 @@ export class Level {
    * checkpoint and before the finish line.
    */
   private layOutStage(st: StageDef): void {
-    const LONGEST = 400;   // no pattern available at stage difficulty is longer than this
+    const LONGEST = 400;   // no street pattern available at stage difficulty is longer than this
+    const blocks = CFG.stageBlocks ? STAGE_BLOCKS : NONE;
     while (this.genX < st.length - 500) {
       const cp = st.checkpoints.find(c => this.genX + LONGEST > c - 60 && this.genX < c + 140);
       if (cp !== undefined) { this.genX = cp + 140; continue; }
       const d = st.maxD * (this.genX / st.length);
-      const pool = PATTERNS.filter(p => p.minD <= d);
+      const pool = PATTERNS.concat(blocks).filter(p => p.minD <= d);
       let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
       let p = pool[0];
       for (const c of pool) { r -= c.weight; if (r <= 0) { p = c; break; } }
-      const at = this.genX, len = p.make(this, at, d);
-      if (at + len > st.length - 420) { this.features = this.features.filter(f => f.x < at); break; }   // would crowd the finish line
-      this.genX += len + st.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
+      const n0 = this.features.length;
+      let at = this.genX;
+      const len = p.make(this, at, d);
+      at += this.clearLanding(n0);
+      if (at + len > st.length - 420) { this.features.length = n0; break; }   // would crowd the finish line
+      // a building, or a pattern moved along by T-37, can be long enough to reach the clear street round a checkpoint: lay it after the checkpoint instead
+      // (the street is kept clear from 250 before a checkpoint — where you are put back, T-23a — to 140 past it)
+      let end = at; for (let i = n0; i < this.features.length; i++) end = Math.max(end, this.features[i].x + this.features[i].w);
+      const hit = at === this.genX && !blocks.length ? undefined : st.checkpoints.find(c => end > c - 250 && at < c + 140);
+      if (hit !== undefined) { this.features.length = n0; this.genX = hit + 140; continue; }
+      this.genX = at + len + st.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
     }
     this.features.sort((a, b) => a.x - b.x);
+  }
+
+  /**
+   * T-37 (his note: "don't put cones or obstacles right after a big jump off a building, you cannot see the ground quick enough").
+   * Called after a pattern has been laid, with the number of features there were before it. If the pattern before ended with a
+   * high rail, the street stays clear of anything with a face to hit (cone, barrier, ledge) for as far as a skater can come down
+   * from that rail — dropping off it, riding off its end, or jumping off its end at full speed — plus `CFG.dropClear` seconds to
+   * see the ground and react. A pattern that would put one there is moved along whole; nothing else about it changes and the
+   * dice are not touched, so with the switch at 0 every layout is exactly as before. Returns how far the pattern was moved.
+   */
+  private clearLanding(n0: number): number {
+    if (CFG.dropClear <= 0) return 0;
+    const fresh = this.features.slice(n0);
+    let first = Infinity;
+    for (const f of fresh) if ((isObstacle(f) || (f.kind === 'ledge' && f.step !== 'setback')) && f.x < first) first = f.x;
+    const move = first < this.clearTo ? Math.ceil(this.clearTo - first) : 0;
+    if (move) {
+      const blocks = new Set<NonNullable<Feature['block']>>();
+      for (const f of fresh) { f.x += move; if (f.block) blocks.add(f.block); }
+      for (const b of blocks) b.x += move;
+    }
+    // where this pattern's own high rails let you down
+    const v = (CFG.baseSpeed + CFG.maxSpeedBonus) * 1.1;
+    for (const f of fresh) {
+      const h = f.h2 ?? f.h;
+      if (f.kind !== 'rail' || h < DROP_FROM) continue;
+      const air = CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity);
+      this.clearTo = Math.max(this.clearTo, f.x + f.w + v * (air + CFG.dropClear));
+    }
+    return move;
   }
 
   add(kind: FeatureKind, x: number, w: number, h: number, h2?: number, skin?: RailSkin): Feature {
@@ -347,8 +407,8 @@ export class Level {
         continue;
       }
       if (this.course === 'steps') {
-        const len = STEPS_ORDER[this.stepsLaid++ % STEPS_ORDER.length](this, this.genX, 0);
-        this.genX += len + this.rng.range(230, 330);
+        const n0 = this.features.length, len = STEPS_ORDER[this.stepsLaid++ % STEPS_ORDER.length](this, this.genX, 0);
+        this.genX += this.clearLanding(n0) + len + this.rng.range(230, 330);
         this.features.sort((a, b) => a.x - b.x);
         continue;
       }
@@ -360,9 +420,9 @@ export class Level {
       let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
       let p = pool[0];
       for (const c of pool) { r -= c.weight; if (r <= 0) { p = c; break; } }
-      const len = p.make(this, this.genX, d);
+      const n0 = this.features.length, len = p.make(this, this.genX, d);
       // breathing room shrinks as difficulty rises, but never below a full jump arc at top speed
-      this.genX += len + this.rng.range(230 - 50 * d, 330 - 80 * d);
+      this.genX += this.clearLanding(n0) + len + this.rng.range(230 - 50 * d, 330 - 80 * d);
       this.features.sort((a, b) => a.x - b.x);
     }
     if (behindX > -Infinity) {

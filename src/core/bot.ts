@@ -43,6 +43,7 @@ export function climberInput(sim: Sim): Input {
   for (const f of sim.level.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
+    if (s.grind && sim.level.joined(s.grind) === f) continue;         // the rail under us rolls straight onto that one: no need to hop for it (T-37 found the hop can miss a stair at top speed)
     let rise: number, t: number;
     if (f.h2 === undefined) {
       rise = f.h - s.y;

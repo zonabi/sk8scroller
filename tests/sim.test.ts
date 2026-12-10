@@ -777,7 +777,10 @@ describe('T-29 apartment blocks', () => {
   });
   it('switched off, there are none, and the other courses never have any', () => {
     withTuning({ ...CFG, apartments: 0 }, () => { for (const course of ['street', 'stacks'] as const) expect(kinds(course, 3).some(f => f.skin === 'fireescape')).toBe(false); });
-    for (const course of ['stage', 'slopes'] as const) { const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(14000); expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false); }
+    { const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'slopes' }).level; lv.ensure(14000); expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false); }
+    // a stage has them since T-23b, and not with that switch off
+    expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(true);
+    withTuning({ ...CFG, stageBlocks: 0 }, () => expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(false));
   });
   it('T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; from the street the awning is NOVA\'s; nobody jumps a storey', () => {
     const NOVA = SKATERS.find(s => s.id === 'nova')!;
@@ -1032,5 +1035,46 @@ describe('T-32: trial ledges', () => {
     expect(ledges.slice(0, 8).map(f => f.step)).toEqual(['raised', 'setback', 'raised', 'setback', 'raised', 'setback', 'raised', 'setback']);
     expect(ledges.slice(0, 4).map(shop)).toEqual([true, true, false, false]);
     for (const course of ['street', 'stacks', 'stage', 'slopes'] as const) { const o = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course }).level; o.ensure(9000); expect(o.features.some(f => f.step)).toBe(false); }
+  });
+});
+
+describe('T-37: clear street where a high rail lets you down', () => {
+  const hittable = (f: { kind: string; step?: string }) => f.kind === 'cone' || f.kind === 'barrier' || (f.kind === 'ledge' && f.step !== 'setback');
+  const lay = (course: 'street' | 'stacks' | 'stage', seed: number) => { const lv = new Sim({ seed, skater: SKATERS[0], playerLevel: 1, course }).level; lv.ensure(40000); return lv.features.slice().sort((a, b) => a.x - b.x); };
+  /** Nearest thing to hit after the end of each rail 60 or more up that has nothing grindable carrying on from it, less the rail's own pattern. */
+  const worst = (fs: ReturnType<typeof lay>) => {
+    let min = Infinity;
+    for (const r of fs) {
+      if (r.kind !== 'rail' || (r.h2 ?? r.h) < 60) continue;
+      const end = r.x + r.w;
+      if (fs.some(g => g !== r && (g.kind === 'rail' || g.kind === 'ledge') && g.x < end + 80 && g.x + g.w > end + 1)) continue;   // the line carries on: not where the pattern lets you down
+      for (const o of fs) if (hittable(o) && o.x >= end && o.x - end < min) min = o.x - end;
+    }
+    return min;
+  };
+  it('nothing you can hit is laid within reach of a jump off the end plus half a second, on any course', () => {
+    for (const course of ['street', 'stacks', 'stage'] as const) for (const seed of [1, 2, 3, 4, 5]) expect(worst(lay(course, seed))).toBeGreaterThan(390);
+  });
+  it('switched off, layouts are as they were: things do stand in the landing', () => {
+    withTuning({ ...CFG, dropClear: 0 }, () => { let min = Infinity; for (const seed of [1, 2, 3, 4, 5]) min = Math.min(min, worst(lay('street', seed))); expect(min).toBeLessThan(330); });
+  });
+  it('a moved building keeps its fire escape joined and its block with it', () => {
+    for (const seed of [1, 2, 3]) for (const f of lay('street', seed)) if (f.block && !f.block.stack) { expect(f.x).toBeGreaterThanOrEqual(f.block.x); expect(f.x + f.w).toBeLessThanOrEqual(f.block.x + f.block.w + 0.01); }
+  });
+});
+
+describe('T-23b: buildings on a stage', () => {
+  it('STAGE 1 has shops and blocks, none across a checkpoint or near the finish, and the bot still finishes it clean with every skater', () => {
+    const def = STAGES[0];
+    for (const skater of SKATERS) {
+      const sim = new Sim({ seed: 9, skater, playerLevel: 1, course: 'stage', stage: def.id });
+      const fs = sim.level.features;
+      expect(fs.filter(f => f.skin === 'awning').length).toBeGreaterThan(2);
+      for (const c of def.checkpoints) expect(fs.some(f => f.x < c + 140 && f.x + f.w > c - 60)).toBe(false);
+      expect(fs.every(f => f.x + f.w < def.length - 300)).toBe(true);
+      runBot(sim, 200);
+      expect(sim.s.finished).toBe(true);
+      expect(sim.s.lives).toBe(CFG.lives);
+    }
   });
 });

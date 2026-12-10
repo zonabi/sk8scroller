@@ -130,6 +130,10 @@ const DEF = {
   comboMultCap: 8,          // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
   // P-22 no points for just rolling along
   distancePoints: 0,        // 1 = the score also counts 1 point per 10 px rolled, as before. The distance itself is still measured and shown
+  // T-37 nothing to hit where you come down from a high rail
+  dropClear: 0.5,           // seconds to see the street and react after landing from a rail 60 or more up: no cone, barrier or ledge is laid nearer than that. 0 = off, as before
+  // T-23b buildings on a stage
+  stageBlocks: 1,           // 1 = stages mix shops and apartment blocks into the street patterns. 0 = street patterns only, as STAGE 1 was first laid out
   // T-34b a tablet held upright: the pads' buttons a little further apart, and the pads a little further in from the sides (their height is unchanged)
   padSpreadTabletUp: 0.88,  // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
   padInTabletUp: 16,        // extra gap from the side of the screen, art px (0 before)
@@ -148,7 +152,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
-  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
+  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -162,6 +166,8 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'dropClear', group: 'T-37 Clear street under a big drop', label: 'Seconds of clear street after a high rail', kind: 'slider', min: 0, max: 1.5, step: 0.1, hint: 'After a rail 60 or more up, nothing you can hit is laid where you could land, plus this long to see it coming. 0 = off (before). Changes where things stand, so it applies to the next run' },
+  { key: 'stageBlocks', group: 'T-23 Stages', label: 'Buildings on STAGE 1', kind: 'toggle', hint: 'On = shops and apartment blocks among the rails and cones. Off = the stage as it was first laid out' },
   { key: 'soundSet', group: 'A-01 Sounds for points', label: 'New sounds for tricks and combos', kind: 'toggle', hint: 'On = lower and grittier. Off = the first set (high chimes)' },
   { key: 'padColors', group: 'P-13e Coloured trick buttons', label: 'A colour per trick button', kind: 'toggle', hint: 'X cyan · A pink · B yellow · Y green. Off = all yellow' },
   { key: 'padSpreadTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'How far apart the buttons are', kind: 'slider', min: 0.7, max: 1.1, step: 0.02, hint: 'Centre of the pad to each button, as a share of the button size. 0.76 = before' },
