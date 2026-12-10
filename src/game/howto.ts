@@ -1,5 +1,5 @@
 import { CFG } from '../core/config';
-import { padsActive, padsLefty } from './pads';
+import { TRICK_LETTERS, padsActive, padsLefty } from './pads';
 import { actionOf, openPanel } from './panels';
 import { loadSave } from './storage';
 
@@ -34,7 +34,7 @@ function body(v: View): string {
   const trick: [string, string, string, string] = ['trick', 'trick', 'trick', 'trick'];
   const swap = !keys && (padsLefty() || loadSave().lefty);          // left-handed pads: tricks on the left
   const mv = pad('mv', keys ? 'ARROW KEYS' : swap ? 'RIGHT THUMB' : 'LEFT THUMB', ['▲', '▶', '▼', '◀'], move, keys ? 'SPACE also jumps' : 'slide between ◀ ▶ to balance');
-  const tr = pad('tr', keys ? 'W A S D' : swap ? 'LEFT THUMB' : 'RIGHT THUMB', keys ? ['W', 'D', 'S', 'A'] : ['▲', '▶', '▼', '◀'], trick, 'in the air: a trick · on a rail: switch stance');
+  const tr = pad('tr', keys ? 'W A S D' : swap ? 'LEFT THUMB' : 'RIGHT THUMB', keys ? ['W', 'D', 'S', 'A'] : [TRICK_LETTERS[0], TRICK_LETTERS[1], TRICK_LETTERS[2], TRICK_LETTERS[3]], trick, 'in the air: a trick · on a rail: switch stance');
   return `<div class="pads">${swap ? tr + mv : mv + tr}</div>`;
 }
 

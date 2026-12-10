@@ -1,12 +1,12 @@
 import type Phaser from 'phaser';
 import { CFG } from '../core/config';
-import { AH, AW, IS_TABLET, PAL, V, Z, hex } from './view';
+import { AH, AW, FONT, IS_TABLET, PAL, V, Z, hex } from './view';
 export { IS_TABLET };
 
 /**
  * P-13 on-screen button pads (touch layout 1): two faint four-button diamonds that mirror the keyboard.
  *   Left pad  = the arrow keys: ↑ jump · ← turn round / lean left · → push / lean right · ↓ drop off a rail
- *   Right pad = W A S D:        the four trick directions
+ *   Right pad = W A S D:        the four trick directions, lettered X (up) · A (right) · B (down) · Y (left)
  * Everything about where they sit and how they look is a tuning knob (touchLayout, padAlpha, padY, padSize,
  * padInset, and padYTablet / padSizeTablet / padInsetTablet / padAlphaTablet for tablets), so a variation is a slider move on the phone, not a code change.
  *
@@ -16,6 +16,8 @@ export { IS_TABLET };
  */
 export const PAD_UP = 0, PAD_RIGHT = 1, PAD_DOWN = 2, PAD_LEFT = 3;
 const OX = [0, 1, 0, -1], OY = [-1, 0, 1, 0];
+/** P-13d: what the trick pad's buttons are called, in direction order (up, right, down, left). The how-to card and the tutorial use the same names. */
+export const TRICK_LETTERS = ['X', 'A', 'B', 'Y'] as const;
 
 /** Pads are drawn and used on touch screens (or with ?pads, for looking at them on a desktop). */
 export function padsActive(): boolean {
@@ -78,7 +80,7 @@ export function padChord(x: number, y: number): number {
 
 /** One pad drawn once to a canvas at full canvas resolution (cached per size), like the lettering. */
 function padTexture(scene: Phaser.Scene, side: number, g: typeof G): string {
-  const key = `pad-${side}-${g.size}`;
+  const key = `pad-${side}-${g.size}`;   // one texture per pad and size
   if (scene.textures.exists(key)) return key;
   const half = g.d + g.size / 2 + 2, c = document.createElement('canvas');
   c.width = c.height = Math.ceil(half * 2 * Z);
@@ -89,6 +91,12 @@ function padTexture(scene: Phaser.Scene, side: number, g: typeof G): string {
     x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2);
     x.fillStyle = 'rgba(26,16,38,0.5)'; x.fill();
     x.lineWidth = 1.5; x.strokeStyle = hex(side ? PAL.yellow : PAL.white); x.stroke();
+    if (side) {
+      // P-13d: the trick pad is lettered like a console pad's face buttons (X top, A right, B bottom, Y left), not arrowed like the other one
+      x.fillStyle = hex(PAL.yellow); x.font = `900 ${(g.size * 0.44).toFixed(1)}px ${FONT.plain}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(TRICK_LETTERS[dir], bx, by + g.size * 0.03);
+      continue;
+    }
     x.save(); x.translate(bx, by); x.rotate(dir * Math.PI / 2);   // an arrowhead pointing the button's way
     x.beginPath(); x.moveTo(0, -a); x.lineTo(a, a * 0.7); x.lineTo(-a, a * 0.7); x.closePath();
     x.fillStyle = hex(side ? PAL.yellow : PAL.white); x.fill(); x.restore();

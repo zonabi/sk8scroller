@@ -15,8 +15,8 @@ export function lessonText(id: LessonId, kind: ControlKind, lefty: boolean): [st
     case 'jump': return ['JUMP THE CONE', by(`${move}: top button`, 'UP arrow or SPACE', 'tap the left side of the screen')];
     case 'grind': return ['GRIND THE RAIL', 'jump onto it'];
     case 'balance': return ['STAY ON!', by(`${move}: left and right keep the needle green`, 'LEFT and RIGHT arrows keep the needle green', 'hold the left side and drag to keep the needle green')];
-    case 'switch': return ['SWITCH UP', by(`on the rail, press a button on the ${trick}`, 'on the rail, press W, A, S or D', 'on the rail, swipe on the right side')];
-    case 'trick': return ['AIR TRICK', by(`jump, then press a button on the ${trick}`, 'jump, then press W, A, S or D', 'jump, then swipe on the right side')];
+    case 'switch': return ['SWITCH UP', by(`on the rail, press X, A, B or Y on the ${trick}`, 'on the rail, press W, A, S or D', 'on the rail, swipe on the right side')];
+    case 'trick': return ['AIR TRICK', by(`jump, then press X, A, B or Y on the ${trick}`, 'jump, then press W, A, S or D', 'jump, then swipe on the right side')];
     case 'drop': return ['DROP OFF THE RAIL', by(`on the rail, ${move}: bottom button`, 'on the rail, DOWN arrow', '')];
     case 'push': return ['PUSH FOR SPEED', by(`${move}: right button`, 'RIGHT arrow', 'tap the right side of the screen')];
     case 'fakie': return ['GO FAKIE', by(`${move}: left button turns you round`, 'LEFT arrow turns you round', 'swipe left on the right side')];
