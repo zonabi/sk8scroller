@@ -21,15 +21,25 @@ export interface Input {
   turn: boolean;
   /** P-17: step down off the rail or ledge you are grinding. */
   drop: boolean;
+  /**
+   * P-25: which trick buttons are down right now, as bits (`HOLD_BIT`: up 1 · down 2 · left 4 · right 8). `trick` is the press
+   * (one step); this is the button staying down, and it is what holds a grab. Absent or 0 = none (every recording made before
+   * P-25, and the bots).
+   */
+  trickDown?: number;
 }
+/** P-25: the bit of `Input.trickDown` for each trick direction. */
+export const HOLD_BIT: Readonly<Record<Dir, number>> = { up: 1, down: 2, left: 4, right: 8 };
 export const NO_INPUT: Input = { jumpPressed: false, jumpHeld: false, trick: null, balance: 0, push: false, turn: false, drop: false };
 
 export interface ComboEntry { trickId: string; name: string; points: number }
 export type SimEvent =
   | { type: 'jump' } | { type: 'drop' } | { type: 'launch' } | { type: 'land' } | { type: 'push' } | { type: 'turn'; fakie: boolean }
   | { type: 'grindStart'; trickId: string; fakie?: boolean } | { type: 'switchUp'; trickId: string; fakie?: boolean }
-  | { type: 'airTrickStart'; trickId: string } | { type: 'airTrickDone'; trickId: string; fakie?: boolean }
-  | { type: 'bank'; points: number; count: number }
+  /** `held` (P-25): seconds a grab was held past its normal length, when it was. */
+  | { type: 'airTrickStart'; trickId: string } | { type: 'airTrickDone'; trickId: string; fakie?: boolean; held?: number }
+  /** `count`: how many tricks were in the combo. `mult` (P-28): what it was multiplied by. */
+  | { type: 'bank'; points: number; count: number; mult: number }
   | { type: 'bail'; reason: 'obstacle' | 'balance' | 'sketchy' }
   | { type: 'over' }
   /** Stages (T-23). `index` is the checkpoint number from 0; a respawn at the start line is -1. */
@@ -56,7 +66,8 @@ export interface SimState {
   /** P-18: when the last grind was left, and the balance it was left in (carried into the next lock-in). */
   leftAt: number; leftBalance: number; leftVel: number; leftFatigue: number;
   balance: number; balanceVel: number;
-  airTrick: { id: string; timeLeft: number; dir: Dir; age: number; fakie: boolean } | null;
+  /** `held` (P-25): seconds a grab has been held past its normal length; `holding`: its button is down and it is being held right now. */
+  airTrick: { id: string; timeLeft: number; dir: Dir; age: number; fakie: boolean; held: number; holding: boolean } | null;
   /** Most recent trick swipe made in the air and how long ago (seconds); cleared on touchdown. */
   swipeDir: Dir | null; swipeAge: number;
   /** Direction of the last air trick completed during this airtime. */
@@ -79,6 +90,8 @@ export interface SimState {
   turnAge: number;
   combo: ComboEntry[]; comboTimer: number;
   score: number; bestCombo: number;
+  /** T-27d: the biggest multiplier a banked combo of this run was given, and what that was when the last checkpoint was passed (a restart goes back to it, like the score). */
+  bestMult: number; checkpointMult: number;
   lives: number; invuln: number; bailTimer: number;
   /** How many times this run has slammed. */
   bails: number;
@@ -102,10 +115,25 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Difficulty of the default lock-in grind; other stances are measured against it. */
 const EASIEST = 0.8;
 
-/** P-21: what a combo of `count` tricks is multiplied by — the trick count, up to the cap. */
-export const comboMult = (count: number): number => (CFG.comboMultCap > 0 ? Math.min(count, CFG.comboMultCap) : count);
+/** P-28: how many different tricks are in a combo. A fakie version is its own trick (its id starts 'fakie-'). */
+export function comboKinds(combo: readonly ComboEntry[]): number {
+  let n = 0;
+  for (let i = 0; i < combo.length; i++) { let seen = false; for (let j = 0; j < i; j++) if (combo[j].trickId === combo[i].trickId) { seen = true; break; } if (!seen) n++; }
+  return n;
+}
+/**
+ * What a combo is multiplied by. Give it the combo itself: since P-28 (`CFG.comboDistinct`) that is the number of DIFFERENT
+ * tricks in it, up to the cap (P-21); before, the number of tricks. A bare number is taken as that count already worked out.
+ * Allocates nothing, so the HUD can call it every frame.
+ */
+export const comboMult = (combo: readonly ComboEntry[] | number): number => {
+  const n = typeof combo === 'number' ? combo : CFG.comboDistinct ? comboKinds(combo) : combo.length;
+  return CFG.comboMultCap > 0 ? Math.min(n, CFG.comboMultCap) : n;
+};
+/** P-25: what a grab held `held` seconds past its normal length is worth, as a multiple of the trick's own points. */
+export const grabBonus = (held: number): number => 1 + CFG.grabHoldRate * Math.max(0, held);
 
-/** Score of a combo: repeated tricks decay, then everything is multiplied by the trick count (capped, P-21). */
+/** Score of a combo: repeated tricks decay, then everything is multiplied (`comboMult`: by the number of different tricks since P-28, capped by P-21). */
 export function comboValue(combo: ComboEntry[]): number {
   const seen: Record<string, number> = {};
   let sum = 0;
@@ -114,7 +142,7 @@ export function comboValue(combo: ComboEntry[]): number {
     sum += e.points * CFG.repeatPenalty ** n;
     seen[e.trickId] = n + 1;
   }
-  return Math.round(sum * comboMult(combo.length));
+  return Math.round(sum * comboMult(combo));
 }
 
 /**
@@ -126,7 +154,7 @@ export class Sim {
   readonly s: SimState;
   private readonly rng: Rng;
   readonly skater: SkaterDef;
-  private readonly playerLevel: number;
+  readonly playerLevel: number;
   private readonly freeLives: boolean;
   /** The stage being skated, or null on the endless courses and the tutorial. */
   readonly stage: StageDef | null;
@@ -142,7 +170,7 @@ export class Sim {
     this.s = {
       t: 0, x: 0, y: 0, vy: 0, speed: CFG.baseSpeed * opts.skater.speed, mode: 'ground',
       grind: null, grindTrick: null, grindTime: 0, stanceTime: 0, switchAge: 99, rushChain: 0, dropFrom: -1, fatigue: 0, leftAt: -99, leftBalance: 0, leftVel: 0, leftFatigue: 0, balance: 0, balanceVel: 0, airTrick: null, swipeDir: null, swipeAge: 99, doneDir: null, queuedDir: null, queuedTurn: false, queuedAge: 0, coyote: 0, groundSwipe: null, groundSwipeAge: 0, pushT: 0, pushCd: 0, pushAge: 99, uphill: 0, fakie: false, grindFakie: false, turnCd: 0, turnAge: 99,
-      combo: [], comboTimer: 0, score: 0, bestCombo: 0,
+      combo: [], comboTimer: 0, score: 0, bestCombo: 0, bestMult: 0, checkpointMult: 0,
       boosts: { balance: 0, air: 0 },
       lives: CFG.lives, invuln: 0, bailTimer: 0,
       bails: 0, checkpoint: -1, checkpointScore: 0, continues: 0, finished: false, picked: 0,
@@ -154,6 +182,8 @@ export class Sim {
   get distance(): number { return Math.floor((this.stage ? Math.min(this.s.x, this.stage.length) : this.s.x) / 10); }
   /** P-22: tricks only — rolling along scores nothing (older recordings still add their distance). */
   get totalScore(): number { return CFG.distancePoints ? this.s.score + this.distance : this.s.score; }
+  /** P-28: what the combo in hand would be multiplied by if it banked now (0 with no combo). For the HUD. */
+  get mult(): number { return comboMult(this.s.combo); }
   get targetSpeed(): number {
     return (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, this.s.x * CFG.speedRamp)) * this.skater.speed;
   }
@@ -192,7 +222,7 @@ export class Sim {
     if (s.mode !== 'bail' && this.level.pickups.length) this.collect(ev);
     const next = st.checkpoints[s.checkpoint + 1];
     if (next !== undefined && s.x >= next) {
-      s.checkpoint++; s.checkpointScore = s.score;
+      s.checkpoint++; s.checkpointScore = s.score; s.checkpointMult = s.bestMult;
       s.lives = Math.max(s.lives, Math.min(CFG.lives, s.lives + CFG.checkpointLives));   // an extra-life pick-up (T-26) can have put you above the starting number: keep it
       ev.push({ type: 'checkpoint', index: s.checkpoint });
     }
@@ -210,7 +240,7 @@ export class Sim {
     // T-23a: a little before the checkpoint and almost standing, so you see where you are and roll through it again
     s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] - CFG.respawnBack : 0;
     s.y = this.level.groundY(s.x); s.vy = 0; s.mode = 'ground'; s.speed = CFG.baseSpeed * this.skater.speed * CFG.respawnSpeed; s.pushCd = 0;
-    s.lives = CFG.lives; s.score = s.checkpointScore; s.invuln = CFG.invulnTime; s.continues++;
+    s.lives = CFG.lives; s.score = s.checkpointScore; s.bestMult = s.checkpointMult; s.invuln = CFG.invulnTime; s.continues++;
     ev.push({ type: 'respawn', index: s.checkpoint });
   }
 
@@ -300,11 +330,20 @@ export class Sim {
         s.swipeAge += dt;
         if (input.trick) { s.swipeDir = input.trick; s.swipeAge = 0; }
         if (s.airTrick) {
-          s.airTrick.timeLeft -= dt; s.airTrick.age += dt;
-          // P-04: a swipe during a trick waits for it to finish instead of vanishing
+          const at = s.airTrick;
+          at.timeLeft -= dt; at.age += dt;
+          // P-25: a grab whose button is still down when it would finish is held: the pose stays and the trick earns more the
+          // longer it is. Letting go ends it one tuck-out later (so a release just before the ground still lands clean, through
+          // P-03's forgiveness); touching down with the button still down is an unfinished trick, and slams like any other.
+          // A grab is held once: after the release it finishes, whatever is pressed
+          if (at.holding || (at.timeLeft <= 0 && at.held === 0 && CFG.grabHold && TRICKS[at.id].grab)) {
+            if ((input.trickDown ?? 0) & HOLD_BIT[at.dir]) { at.holding = true; at.held += dt; at.timeLeft = 0; }
+            else if (at.holding) { at.holding = false; at.timeLeft = CFG.grabTuckMs / 1000; }
+          }
+          // P-04: a swipe during a trick waits for it to finish instead of vanishing (P-25: and does not grow stale while a grab is held)
           const turn = input.turn && !!CFG.airTurn && !!CFG.fakieEnabled;
-          if (CFG.trickBufferMs > 0) { if (input.trick || turn) { s.queuedDir = turn ? 'left' : input.trick; s.queuedTurn = turn; s.queuedAge = 0; } else s.queuedAge += dt; }
-          if (s.airTrick.timeLeft <= 0) {
+          if (CFG.trickBufferMs > 0) { if (input.trick || turn) { s.queuedDir = turn ? 'left' : input.trick; s.queuedTurn = turn; s.queuedAge = 0; } else if (!at.holding) s.queuedAge += dt; }
+          if (at.timeLeft <= 0 && !at.holding) {
             this.completeAirTrick(ev);
             if (s.queuedDir && s.queuedAge * 1000 <= CFG.trickBufferMs) this.startAirTrick(s.queuedDir, ev, s.queuedTurn);
             s.queuedDir = null; s.queuedTurn = false;
@@ -426,12 +465,13 @@ export class Sim {
   /** `turn`: the plain 180 (P-12), whatever the slot's unlocked trick is. */
   private startAirTrick(dir: Dir, ev: SimEvent[], turn = false): void {
     const tr = turn ? TRICKS.spin180 : trickForSlot('air', dir, this.playerLevel);
-    if (tr) { this.s.airTrick = { id: tr.id, timeLeft: tr.duration, dir, age: 0, fakie: this.s.fakie }; ev.push({ type: 'airTrickStart', trickId: tr.id }); }
+    if (tr) { this.s.airTrick = { id: tr.id, timeLeft: tr.duration, dir, age: 0, fakie: this.s.fakie, held: 0, holding: false }; ev.push({ type: 'airTrickStart', trickId: tr.id }); }
   }
   private completeAirTrick(ev: SimEvent[]): void {
-    const s = this.s, tr = TRICKS[s.airTrick!.id];
-    s.combo.push(this.entry(tr, s.airTrick!.fakie, 1));
-    ev.push({ type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie });
+    const s = this.s, tr = TRICKS[s.airTrick!.id], held = s.airTrick!.held;
+    // P-25: a held grab is worth its points again for every 1 / grabHoldRate seconds it was held
+    s.combo.push(this.entry(tr, s.airTrick!.fakie, held > 0 ? grabBonus(held) : 1));
+    ev.push(held > 0 ? { type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie, held } : { type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie });
     // P-06: half-turns leave you facing the other way (180, 540 — not 360)
     if (CFG.fakieEnabled && tr.id.startsWith('spin') && (Number(tr.id.slice(4)) / 180) % 2 === 1) s.fakie = !s.fakie;
     s.doneDir = s.airTrick!.dir;
@@ -440,7 +480,8 @@ export class Sim {
   /** P-03: a trick within a few frames of finishing when you touch down counts as landed. */
   private graceLand(ev: SimEvent[]): void {
     const t = this.s.airTrick;
-    if (t && CFG.landGraceMs > 0 && t.timeLeft * 1000 <= CFG.landGraceMs + 1e-6) this.completeAirTrick(ev);
+    // P-25: a grab still being held is not nearly finished
+    if (t && !t.holding && CFG.landGraceMs > 0 && t.timeLeft * 1000 <= CFG.landGraceMs + 1e-6) this.completeAirTrick(ev);
   }
   private clearAir(): void { const s = this.s; s.dropFrom = -1; s.swipeDir = null; s.swipeAge = 99; s.doneDir = null; s.queuedDir = null; s.queuedTurn = false; s.coyote = 0; }
 
@@ -469,10 +510,11 @@ export class Sim {
   }
 
   private bank(ev: SimEvent[]): void {
-    const s = this.s, pts = comboValue(s.combo);
+    const s = this.s, pts = comboValue(s.combo), mult = comboMult(s.combo);
     s.score += pts;
     s.bestCombo = Math.max(s.bestCombo, pts);
-    ev.push({ type: 'bank', points: pts, count: s.combo.length });
+    s.bestMult = Math.max(s.bestMult, mult);
+    ev.push({ type: 'bank', points: pts, count: s.combo.length, mult });
     s.combo = [];
   }
 

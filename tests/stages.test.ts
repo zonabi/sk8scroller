@@ -4,8 +4,8 @@ import { botInput, climberInput, collectorInput } from '../src/core/bot';
 import { Recorder, analyse } from '../src/core/replay';
 import { SKATERS } from '../src/core/skaters';
 import { CFG, LEGACY, withTuning } from '../src/core/config';
-import { CITIES, STAGES, STAGES_V1, STAGES_V2, STAR_LABELS, stageById, stageNumber, stageStars, stages, stagesOf, starPickups } from '../src/core/stage';
-import { BODY_H, FLOOR3_H, FOOT_H, HILL_GRID, HILL_MAX, HILL_TOP, KICK_RAIL_H, Level, PATTERN_NAMES, PATTERN_SHARE, PICKUP_APART, TUB_W, isBuilding, isGrindable, railY, type Feature, type Pickup } from '../src/core/level';
+import { CITIES, STAGES, STAGES_V1, STAGES_V2, STAR_LABELS, stageById, stageNumber, stageStars, stages, stagesOf, starCombo, starPickups } from '../src/core/stage';
+import { BODY_H, FLOOR3_H, FOOT_H, HILL_GRID, HILL_MAX, HILL_TOP, KICK_RAIL_H, Level, PATTERN_NAMES, PATTERN_SHARE, PICKUP_APART, TUB_GAP, TUB_GROUPS, TUB_W, isBuilding, isGrindable, railY, type Feature, type Pickup } from '../src/core/level';
 import { botPlay, botRun, botStats, buildings, courseSubject, deckOf, hills, isStretch, layoutFindings, lineFindings, minPatterns, patternFindings, reach, review, risingFindings, secondStar, stageSubject, thirds, type Subject } from '../src/core/review';
 
 const press = (p: Partial<Input>): Input => ({ ...NO_INPUT, jumpHeld: true, ...p });
@@ -15,7 +15,9 @@ const bare = (id = 'stage1', seed = 1) => { const sim = stage(id, seed); sim.lev
 const pick = (sim: Sim, kind: Pickup['kind'], x: number, y: number): Pickup => { const p: Pickup = { id: sim.level.pickups.length + 1, kind, x, y, taken: false, on: 'deck' }; sim.level.pickups.push(p); return p; };
 const run = (sim: Sim, steps: number, input: Input = press({})) => { const ev: SimEvent[] = []; for (let i = 0; i < steps; i++) ev.push(...sim.step(input)); return ev; };
 /** Everything this session's switches added, off: the game as it was. */
-const before = <T>(fn: () => T): T => withTuning({ ...CFG, pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0 }, fn);
+/** The scoring and star rules the first set was built and played under (before P-25…P-28, T-27d, T-32d). */
+const RULES_1 = { starPickups: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 };
+const before = <T>(fn: () => T): T => withTuning({ ...CFG, pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, ...RULES_1 }, fn);
 const geometry = (fs: Feature[]) => fs.map(f => [f.id, f.kind, f.x, f.w, f.h, f.h2, f.base, f.skin, f.step, f.join]);
 
 /**
@@ -24,7 +26,7 @@ const geometry = (fs: Feature[]) => fs.map(f => [f.id, f.kind, f.x, f.w, f.h, f.
  * one of them says so.
  */
 for (const SET of [1, 2] as const) describe(`stage set ${SET}`, () => {
-const it1 = (name: string, fn: () => void) => it(name, () => withTuning({ ...CFG, stageSet: SET, starPickups: SET === 1 ? 0 : 1 }, fn), 30000);
+const it1 = (name: string, fn: () => void) => it(name, () => withTuning({ ...CFG, stageSet: SET, ...(SET === 1 ? RULES_1 : {}) }, fn), 30000);
 
 describe('T-26 pick-ups: the rule', () => {
   it1('one is collected when the skater\'s body touches it: event, taken, counted', () => {
@@ -477,7 +479,7 @@ describe('the switches added here', () => {
 
 // ---- T-27b / T-27c: the second set of stages, and the stars. Default tuning from here on. ----------------------------
 
-const set1 = <T>(fn: () => T): T => withTuning({ ...CFG, stageSet: 1, starPickups: 0 }, fn);
+const set1 = <T>(fn: () => T): T => withTuning({ ...CFG, stageSet: 1, ...RULES_1 }, fn);
 const level = (id: string): Level => stage(id).level;
 const pieces = (id: string) => level(id).pieces.filter(p => !p.name.startsWith('step-'));
 
@@ -697,7 +699,7 @@ describe('T-27b: the second set', () => {
     // and they are the second set's own: the first set names none of them
     for (const def of STAGES_V1) for (const [n] of def.pool ?? []) expect(['store', 'gap-rails', 'kicker-over-barrier', 'ledge-rail-above', 's-line', 'rail-over-barriers', 'row-houses']).not.toContain(n);
   });
-  it('planters start with their shop, and a row of tubs is still three or four short ledges — on Austin 1 and 2 only', () => {
+  it('planters start with their shop; T-32d: tub planters are one or two, set back, at one to three shops a stage in both cities', () => {
     for (const def of STAGES) {
       const fs = level(def.id).features, tubs = fs.filter(f => f.look === 'planter-tub');
       for (const f of fs) if (f.look && f.look !== 'planter-tub') {
@@ -705,12 +707,63 @@ describe('T-27b: the second set', () => {
         expect(shop, `${def.id} planter at ${f.x}`).toBeTruthy();
         expect(shop!.x - f.x, `${def.id} planter at ${f.x}`).toBeLessThanOrEqual(45);
       }
-      if (!def.acts!.some(a => a.pool.some(p => p[0] === 'shop-tubs'))) expect(tubs, def.id).toEqual([]);
-      for (const t of tubs) { expect(t.w).toBe(TUB_W); expect(t.h).toBe(16); }
+      // every tub: a short ledge at street level with no face to hit, under a shop's awning or just past its end
+      for (const t of tubs) {
+        expect([t.kind, t.w, t.h, t.step, t.base], `${def.id} tub at ${t.x}`).toEqual(['ledge', TUB_W, 16, 'setback', undefined]);
+        expect(fs.some(g => g.skin === 'awning' && g.x < t.x && g.x + g.w > t.x - 80), `${def.id} tub at ${t.x}`).toBe(true);
+        expect(fs.filter(g => g !== t && g.kind !== 'rail' && g.x < t.x + t.w + 20 && g.x + g.w > t.x - 20), `${def.id} tub at ${t.x}: clear street round it`).toEqual([]);
+      }
+      // groups: tubs a TUB_GAP apart are one group; never three in a row
+      const groups: number[] = [];
+      tubs.forEach((t, i) => { if (i && t.x - (tubs[i - 1].x + TUB_W) <= TUB_GAP + 1) groups[groups.length - 1]++; else groups.push(1); });
+      expect(groups.length, `${def.id}: ${groups.length} groups`).toBeGreaterThanOrEqual(1);
+      expect(groups.length, def.id).toBeLessThanOrEqual(TUB_GROUPS);
+      for (const g of groups) expect(g, def.id).toBeLessThanOrEqual(2);
     }
-    expect(STAGES.filter(d => d.acts!.some(a => a.pool.some(p => p[0] === 'shop-tubs'))).map(d => d.id)).toEqual(['atx1', 'atx2']);
     expect(STAGES.some(d => level(d.id).features.some(f => f.look && f.look !== 'planter-tub'))).toBe(true);
   });
+  it('T-32d: switched off the second set is exactly what it was, and switched on nothing else moves: features, ids, pick-ups', () => {
+    // the layouts as they stood before T-32d (count, a weighted sum of every feature's geometry and id, the pick-ups)
+    const was: Record<string, [number, number, string]> = {
+      stage1: [44, 377072.5, '2753:148,5828:98,6904:148,10359:98,11725:98,13970:250'], nyc2: [71, 782114.4, '2490:98,5587:148,7786:94,10865:250,13751:148,17333:148,18910:250'],
+      nyc3: [96, 1401823.8, '3514:250,7106:94,9198:92,12899:148,18180:140,19285:148,22437:148,24300:250'], atx1: [34, 335684.0, '2559:150,4196:98,7068:148,10287:148,12753:102,13910:250'],
+      atx2: [59, 690645.1, '3347:148,5587:148,7100:98,7706:140,11211:118,15387:148,18360:250'], atx3: [84, 1309339.9, '4183:112,7345:92,9108:112,11504:148,18924:148,22437:148,24300:250,24945:118'],
+    };
+    const sum = (fs: Feature[]) => fs.reduce((k, f) => k + f.id * 7 + f.x + f.w * 3 + f.h * 5, 0), pk = (lv: Level) => lv.pickups.map(p => `${p.x}:${p.y}`).join(',');
+    for (const def of STAGES) {
+      const on = level(def.id), rest = on.features.filter(f => f.look !== 'planter-tub');
+      expect([rest.length, pk(on)], def.id).toEqual([was[def.id][0], was[def.id][2]]);
+      expect(sum(rest), def.id).toBeCloseTo(was[def.id][1], 1);
+      expect(on.features.length, def.id).toBeGreaterThan(rest.length);
+      for (let i = 1; i < on.features.length; i++) expect(on.features[i].x, def.id).toBeGreaterThanOrEqual(on.features[i - 1].x);
+      expect(new Set(on.features.map(f => f.id)).size, `${def.id}: ids are unique`).toBe(on.features.length);
+      withTuning({ ...CFG, planterTubs: 0 }, () => {
+        const off = level(def.id);
+        expect(geometry(off.features), def.id).toEqual(geometry(rest));
+        expect(off.features.map(f => f.look), def.id).toEqual(rest.map(f => f.look));
+        expect(off.features.some(f => f.look === 'planter-tub'), def.id).toBe(false);
+      });
+      withTuning({ ...CFG, planters: 0 }, () => expect(level(def.id).features.some(f => f.look), def.id).toBe(false));
+    }
+  });
+  it('T-32d: a tub has no face: rolled past at street level, landed on it grinds, and the plain bot never slams on one', () => {
+    const tubAt = (sim: Sim) => { const t = sim.level.add('ledge', 400, TUB_W, 16); t.step = 'setback'; t.look = 'planter-tub'; return t; };
+    const a = bare(); tubAt(a);
+    expect(run(a, 240).filter(e => e.type === 'bail')).toEqual([]);
+    expect(a.s.x).toBeGreaterThan(500);
+    const b = bare(), t = tubAt(b); let ground = false;
+    for (let i = 0; i < 400 && !ground; i++) {
+      const lead = t.x + 6 - b.s.x, ev = b.step(press({ jumpPressed: b.s.mode === 'ground' && lead > 0 && lead <= b.s.speed * 0.72 }));
+      if (ev.some(e => e.type === 'grindStart')) { ground = true; expect(b.s.grind).toBe(t); }
+      expect(ev.some(e => e.type === 'bail')).toBe(false);
+    }
+    expect(ground).toBe(true);
+    for (const def of STAGES) for (const skater of SKATERS) {
+      const sim = stage(def.id, 3, skater); let slams = 0;
+      for (let i = 0; i < 240 * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) if (e.type === 'bail' && e.reason === 'obstacle') slams++;
+      expect([sim.s.finished, slams], `${def.id} ${skater.name}`).toEqual([true, 0]);
+    }
+  }, 30000);
 });
 
 describe('T-27c: all pick-ups is a star, so every skater has to be able to collect them all', () => {
@@ -736,16 +789,31 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     for (let i = 0; i < 60 * 60; i++) { a.step(collectorInput(a)); b.step(climberInput(b)); }
     expect(a.s.x).toBe(b.s.x); expect(a.s.score).toBe(b.s.score);
   });
-  it('the third star: every pick-up by the finish; the label names the number; no pick-ups, or the switch off, and it is "no restarts" again', () => {
+  it('the third star (T-27d): five pick-ups by the finish, or all of them where there are fewer; the label names the number; before T-27d every one; no pick-ups, or the switch off, and it is "no restarts" again', () => {
     for (const def of STAGES) {
-      const total = level(def.id).pickups.length, r = { finished: true, score: 0, bails: 0, continues: 2, seconds: 90 };
-      expect(starPickups(def)).toBe(total);
-      expect(STAR_LABELS(def)).toEqual(['finish', `${def.scoreTarget} points`, `all ${total} pick-ups`]);
-      expect(STAR_LABELS(def, total)[2].length).toBeLessThanOrEqual(15);
-      expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })).toEqual([true, false, true]);       // sent back twice, still got them all
-      expect(stageStars(def, { ...r, continues: 0, pickups: total - 1, pickupsTotal: total })).toEqual([true, false, false]);
+      const total = level(def.id).pickups.length, r = { finished: true, score: 0, bails: 0, continues: 2, seconds: 90, mult: 8 }, goal = `×${3 + stageNumber(def)} combo`;
+      expect(total).toBeGreaterThan(5);
+      expect(starPickups(def)).toBe(5);
+      expect(STAR_LABELS(def)).toEqual([goal, `${def.scoreTarget} points`, '5 pick-ups']);
+      for (const l of STAR_LABELS(def, total)) expect(l.length, l).toBeLessThanOrEqual(14);
+      expect(stageStars(def, { ...r, pickups: 5, pickupsTotal: total })).toEqual([true, false, true]);            // sent back twice, still got five
+      expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })).toEqual([true, false, true]);
+      expect(stageStars(def, { ...r, continues: 0, pickups: 4, pickupsTotal: total })).toEqual([true, false, false]);
       expect(stageStars(def, { ...r, continues: 0 })).toEqual([true, false, false]);                              // a view that does not say how many: never given away
       expect(stageStars(def, { ...r, finished: false, pickups: total, pickupsTotal: total })).toEqual([false, false, false]);
+      // a level that came out with fewer than five asks for all of its own
+      expect(starPickups(def, 3)).toBe(3); expect(STAR_LABELS(def, 3)[2]).toBe('all 3 pick-ups');
+      expect(stageStars(def, { ...r, pickups: 3, pickupsTotal: 3 })[2]).toBe(true);
+      expect(stageStars(def, { ...r, pickups: 2, pickupsTotal: 3 })[2]).toBe(false);
+      // as it was (T-27c, and what recordings from before T-27d carry): every one of them
+      withTuning({ ...CFG, starPickupsNeed: 0 }, () => {
+        expect(starPickups(def)).toBe(total);
+        expect(STAR_LABELS(def)[2]).toBe(`all ${total} pick-ups`);
+        expect(STAR_LABELS(def, total)[2].length).toBeLessThanOrEqual(15);
+        expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })[2]).toBe(true);
+        expect(stageStars(def, { ...r, continues: 0, pickups: total - 1, pickupsTotal: total })[2]).toBe(false);
+      });
+      expect(LEGACY.starPickupsNeed).toBe(0);
       withTuning({ ...CFG, starPickups: 0 }, () => {
         expect(STAR_LABELS(def)[2]).toBe('no restarts');
         expect(stageStars(def, { ...r, continues: 0, pickups: 0, pickupsTotal: total })[2]).toBe(true);
@@ -761,6 +829,38 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
       expect(stageStars(def, { ...r, continues: 0, pickups: 0, pickupsTotal: 0 })[2]).toBe(true);
       expect(STAR_LABELS(def, 0)[2]).toBe('no restarts');
     }
+  });
+  it('the first star (T-27d): bank a combo multiplied ×4, ×5, ×6 by stage number; the best multiplier is kept from before a checkpoint, like the score; switched off it is "finish"', () => {
+    expect(STAGES.map(starCombo)).toEqual([4, 5, 6, 4, 5, 6]);
+    expect(set1(() => STAGES.map(starCombo))).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(LEGACY.starCombo).toBe(0);
+    for (const def of STAGES) {
+      const goal = starCombo(def), r = { finished: true, score: 0, bails: 0, continues: 0, seconds: 90, pickups: 0, pickupsTotal: 6 };
+      expect(STAR_LABELS(def)[0]).toBe(`×${goal} combo`);
+      expect(stageStars(def, { ...r, mult: goal })[0]).toBe(true);
+      expect(stageStars(def, { ...r, mult: goal - 1 })[0]).toBe(false);
+      expect(stageStars(def, r)[0]).toBe(false);                                   // a view that does not say: never given away
+      expect(stageStars(def, { ...r, finished: false, mult: 8 })[0]).toBe(false);  // finishing is implied, not waived
+      withTuning({ ...CFG, starCombo: 0 }, () => { expect(STAR_LABELS(def)[0]).toBe('finish'); expect(stageStars(def, r)[0]).toBe(true); });
+    }
+    expect(starCombo({ ...STAGES[0], multGoal: 7 })).toBe(7);
+    // the rule in the sim: the biggest multiplier banked; a checkpoint remembers it; a restart goes back to what the checkpoint remembered
+    const sim = bare(), e = (id: string) => ({ trickId: id, name: id, points: 100 });
+    const bankNow = (ids: string[]) => { sim.s.combo = ids.map(e); sim.s.comboTimer = 0; return sim.step(press({})).find(x => x.type === 'bank'); };
+    expect(bankNow(['a', 'b', 'a', 'c'])).toEqual({ type: 'bank', points: Math.round((300 + 70) * 3), count: 4, mult: 3 });
+    expect(sim.s.bestMult).toBe(3);
+    bankNow(['a', 'b']); expect(sim.s.bestMult).toBe(3);
+    sim.s.x = STAGES[0].checkpoints[0] - 2; run(sim, 3);
+    expect([sim.s.checkpoint, sim.s.checkpointMult]).toEqual([0, 3]);
+    bankNow(['a', 'b', 'c', 'd', 'e']); expect(sim.s.bestMult).toBe(5);
+    sim.level.add('barrier', sim.s.x + 400, 12, 22); sim.level.add('barrier', sim.s.x + 900, 12, 22); sim.level.add('barrier', sim.s.x + 1400, 12, 22); sim.level.add('barrier', sim.s.x + 1900, 12, 22);
+    const ev = run(sim, 60 * 60, NO_INPUT);
+    expect(ev.some(x => x.type === 'respawn')).toBe(true);
+    expect(sim.s.bestMult).toBe(3);
+    // the finish banks the combo in hand, and that counts
+    const end = bare(); end.s.x = STAGES[0].length - 5; end.s.combo = ['a', 'b', 'c', 'd'].map(e); end.s.comboTimer = 5;
+    run(end, 4);
+    expect([end.s.finished, end.s.bestMult]).toEqual([true, 4]);
   });
   it('the second star is the climbing bot\'s median × 1.25 to the nearest 500, and the climbing bot does not reach it', () => {
     expect(secondStar(40000)).toBe(50000); expect(secondStar(39111)).toBe(49000); expect(secondStar(39500)).toBe(49500);
@@ -779,6 +879,22 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     }
     const pps = (id: string) => all.find(a => a.def.id === id)!.st.climber.perSecond;
     for (const [n, a] of [['stage1', 'atx1'], ['nyc2', 'atx2'], ['nyc3', 'atx3']]) expect(pps(a) / pps(n), `${a} against ${n}`).toBeGreaterThan(0.75);
+  }, 60000);
+  it('the second star follows the scoring: under the rules from before P-28 each stage has the target it had then, still the climbing bot × 1.25 under those rules', () => {
+    expect(STAGES.map(d => d.scoreTarget)).toEqual([22500, 26000, 34500, 17500, 23000, 29000]);
+    expect(STAGES.map(d => d.scoreTargetWas)).toEqual([47500, 64000, 82500, 37000, 52000, 74000]);
+    // a recording from before P-28 (it never heard of the switch) is judged against the old target
+    withTuning({ stageSet: 2 }, () => expect(STAGES.map(d => d.scoreTarget)).toEqual([47500, 64000, 82500, 37000, 52000, 74000]));
+    withTuning({ ...CFG, ...RULES_1, starPickups: 1 }, () => {
+      for (const def of STAGES) {
+        const c = botPlay(stageSubject(def), [1, 2, 3]).stats.climber;
+        expect(def.scoreTarget, `${def.id}: climbing bot median ${c.medScore} under the old scoring`).toBe(secondStar(c.medScore));
+        expect(STAR_LABELS(def)).toEqual(['finish', `${def.scoreTargetWas} points`, `all ${def.pickups} pick-ups`]);
+      }
+    });
+    // the first set's targets never moved
+    expect(set1(() => STAGES.map(d => d.scoreTarget))).toEqual([17500, 34500, 47000, 10500, 17500, 33000]);
+    expect(withTuning({ ...CFG, stageSet: 1 }, () => STAGES.map(d => d.scoreTarget))).toEqual([17500, 34500, 47000, 10500, 17500, 33000]);
   }, 60000);
 });
 

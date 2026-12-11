@@ -258,12 +258,18 @@ const STAGE_BLOCKS: typeof PATTERNS = [
  * Austin's are long and low (CITIES.md: "long, low, fast lines; kickers into long ledges"); the row of tubs is his planter C.
  */
 export const TUB_W = 40, TUB_GAP = 30, KICK_RAIL_H = 84;
+/** T-32d: the most shops on a stage that get tub planters, how far past the end of the shop's step the first tub stands, and where the ids of tubs added after the layout start (clear of every id the layout hands out, so none of those changes). */
+export const TUB_GROUPS = 3, TUB_AFTER = 30, TUB_ID0 = 9000;
+/** T-32d: dresses a short ledge as a tub planter set back against the wall — `kind: 'ledge', step: 'setback', look: 'planter-tub'`: no face to hit, still grindable. */
+const tub = (f: Feature): Feature => { f.step = 'setback'; f.look = 'planter-tub'; return f; };
 const STAGE_EXTRA: typeof PATTERNS = [
   // T-32c: a shop whose front step is a row of planter tubs: short ledges with gaps, hopped or ground one by one. The pop off the end
   // of one carries onto the next at any rolling speed (TUB_GAP is set from that). With planters off it is the plain long step.
   { name: 'shop-tubs', weight: 1, minD: 0, make: (lv, x) => {
       const n = lv.rng.int(3, 4), row = n * TUB_W + (n - 1) * TUB_GAP, aw = Math.max(300, row + 60);
-      if (CFG.planters) for (let i = 0; i < n; i++) lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16).look = 'planter-tub';
+      // T-32d: on the second set the row is one or two tubs, set back (nothing to hit); the dice and the shop are the same
+      if (CFG.planters && CFG.planterTubs && lv.stage?.acts) for (let i = 0; i < n - 2; i++) tub(lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16));
+      else if (CFG.planters) for (let i = 0; i < n; i++) lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16).look = 'planter-tub';
       else lv.add('ledge', x, row, 16);
       lv.add('rail', x + 40, aw, AWNING_H, undefined, 'awning');
       return 40 + aw + 60;
@@ -549,6 +555,7 @@ export class Level {
     if (this.stage) {
       if (this.stage.acts) this.layOutActs(this.stage, seed); else if (this.stage.pool) this.layOutPool(this.stage); else this.layOutStage(this.stage);
       if (CFG.pickups) { if (this.stage.acts) this.layPickups2(this.stage, seed); else this.layPickups(this.stage, seed); }
+      if (this.stage.acts) this.layTubs();
     }
   }
 
@@ -799,6 +806,36 @@ export class Level {
       const pick = (Math.imul(f.id, 0x9e3779b1) >>> 16) % 6;
       if (pick < 3) f.look = PLANTER_STEPS[pick];
     }
+  }
+
+  /**
+   * T-32d (his note, 2026-12-10: "keep some planters in the stages … just put one or two, not three. make the planters recessed
+   * and not a blocking obstacle"). Second set only, `CFG.planterTubs`. Up to `TUB_GROUPS` shops a stage ('store': a step that
+   * starts with its shopfront, awning 40 in and 60 longer) get one tub or a pair just past the end of the step, under the
+   * awning's tail: short ledges (`TUB_W`, a `TUB_GAP` apart, so the pop off the step's end carries onto them) set back against
+   * the wall. Nothing to hit: you roll past in front, or land on one and grind it.
+   * Laid last of all, after the pick-ups, from the features alone: no dice, no id from the layout's own run, nothing moved —
+   * with the switch at 0 the stage is exactly what it was. One or two is the ledge's id's choice. A spot that is not clear
+   * level street (something else stands there, or the ground slopes) is left out.
+   */
+  private layTubs(): void {
+    if (!CFG.planterTubs || !CFG.planters) return;
+    const fs = this.features, add: Feature[] = [];
+    let groups = 0;
+    for (const f of fs) {
+      if (groups >= TUB_GROUPS) break;
+      if (f.kind !== 'ledge' || f.step || !fs.some(g => g.skin === 'awning' && Math.abs(g.x - (f.x + 40)) < 0.5 && Math.abs(g.w - (f.w + 60)) < 0.5)) continue;
+      const n = 1 + ((Math.imul(f.id, 0x9e3779b1) >>> 20) & 1), x0 = f.x + f.w + TUB_AFTER, x1 = x0 + n * TUB_W + (n - 1) * TUB_GAP;
+      if (this.baseY(x0 - 20) !== this.baseY(f.x) || this.baseY(x1 + 20) !== this.baseY(f.x)) continue;
+      if (fs.some(g => g !== f && g.x < x1 + 20 && g.x + g.w > x0 - 20 && Math.min(g.h, g.h2 ?? g.h) < 50)) continue;
+      for (let i = 0; i < n; i++) {
+        const t = tub({ id: TUB_ID0 + add.length, kind: 'ledge', x: x0 + i * (TUB_W + TUB_GAP), w: TUB_W, h: f.h, h2: undefined });
+        if (f.base) t.base = f.base;
+        add.push(t);
+      }
+      groups++;
+    }
+    if (add.length) { fs.push(...add); fs.sort((a, b) => a.x - b.x); }
   }
 
   /** T-24d: lays straight stretches end to end from `x` and returns where they end. `elev` follows. */

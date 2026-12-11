@@ -16,7 +16,8 @@ export function lessonText(id: LessonId, kind: ControlKind, lefty: boolean): [st
     case 'grind': return ['GRIND THE RAIL', 'jump onto it'];
     case 'balance': return ['STAY ON!', by(`${move}: left and right keep the needle green`, 'LEFT and RIGHT arrows keep the needle green', 'hold the left side and drag to keep the needle green')];
     case 'switch': return ['SWITCH UP', by(`on the rail, press X, A, B or Y on the ${trick}`, 'on the rail, press W, A, S or D', 'on the rail, swipe on the right side')];
-    case 'trick': return ['AIR TRICK', by(`jump, then press X, A, B or Y on the ${trick}`, 'jump, then press W, A, S or D', 'jump, then swipe on the right side')];
+    // P-25: the lesson passes on any landed air trick (a tap still does); the prompt adds that a grab can be held. Kept short: it is one line, shrunk to fit
+    case 'trick': return ['AIR TRICK', by(`jump, then press X, A, B or Y on the ${trick} · hold for more, let go to land`, 'jump, then press W, A, S or D · hold for more, let go to land', 'jump, then swipe on the right side · keep the finger down for more')];
     case 'drop': return ['DROP OFF THE RAIL', by(`on the rail, ${move}: bottom button`, 'on the rail, DOWN arrow', '')];
     case 'push': return ['PUSH FOR SPEED', by(`${move}: right button`, 'RIGHT arrow', 'tap the right side of the screen')];
     case 'fakie': return ['GO FAKIE', by(`${move}: left button turns you round`, 'LEFT arrow turns you round', 'swipe left on the right side')];

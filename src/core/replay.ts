@@ -1,7 +1,7 @@
 import type { Course } from './level';
 import { CFG, DEFAULTS as DEFAULTS_NOW, recordedTuning, withTuning } from './config';
 import { isObstacle } from './level';
-import { Sim, type Dir, type Input, type Mode, type SimEvent } from './sim';
+import { HOLD_BIT, Sim, type Dir, type Input, type Mode, type SimEvent } from './sim';
 import { skaterById } from './skaters';
 import { TRICKS, trickForSlot } from './tricks';
 
@@ -50,9 +50,10 @@ export interface Recording {
 }
 
 const DIRS: (Dir | null)[] = [null, 'up', 'down', 'left', 'right'];
-// bit layout: 1 jumpPressed · 2 jumpHeld · 4-16 trick · 32 push · 64 turn · 128 drop  (new bits must be added above the old ones so old recordings still decode)
-const pack = (i: Input): number => (i.jumpPressed ? 1 : 0) | (i.jumpHeld ? 2 : 0) | (DIRS.indexOf(i.trick) << 2) | (i.push ? 32 : 0) | (i.turn ? 64 : 0) | (i.drop ? 128 : 0);
-const unpack = (flags: number, bal: number): Input => ({ jumpPressed: !!(flags & 1), jumpHeld: !!(flags & 2), trick: DIRS[(flags >> 2) & 7], balance: bal / 100, push: !!(flags & 32), turn: !!(flags & 64), drop: !!(flags & 128) });
+// bit layout: 1 jumpPressed · 2 jumpHeld · 4-16 trick · 32 push · 64 turn · 128 drop · 256-2048 trick buttons down (P-25: up, down, left, right)
+// (new bits must be added above the old ones so old recordings still decode: a recording from before P-25 has none of the top four, which is "no button held")
+const pack = (i: Input): number => (i.jumpPressed ? 1 : 0) | (i.jumpHeld ? 2 : 0) | (DIRS.indexOf(i.trick) << 2) | (i.push ? 32 : 0) | (i.turn ? 64 : 0) | (i.drop ? 128 : 0) | (((i.trickDown ?? 0) & 15) << 8);
+const unpack = (flags: number, bal: number): Input => ({ jumpPressed: !!(flags & 1), jumpHeld: !!(flags & 2), trick: DIRS[(flags >> 2) & 7], balance: bal / 100, push: !!(flags & 32), turn: !!(flags & 64), drop: !!(flags & 128), trickDown: (flags >> 8) & 15 });
 
 export class Recorder {
   private steps: number[] = [];
@@ -114,6 +115,7 @@ function analyseNow(rec: Recording): Analysis {
   const bump = (k: string) => { a.counts[k] = (a.counts[k] ?? 0) + 1; };
   const pendingJumps: { step: number; t: number; why: string }[] = [];
   const groundSwipes: { step: number; t: number; dir: Dir }[] = [];
+  let heldSecs = 0;
   let step = 0, leftGroundAt = -1, airByJump = false, grind: Analysis['grinds'][number] | null = null, lastBalIn = 0, balInSteps = 0;
 
   for (const input of inputsOf(rec)) {
@@ -141,6 +143,8 @@ function analyseNow(rec: Recording): Analysis {
     }
 
     const speed = s.speed, y = s.y, trickLeft = s.airTrick?.timeLeft ?? 0, trickId = s.airTrick?.id, gTime = s.grindTime;
+    // P-25: was a grab being held going into this step with its button still down? (then a sketchy landing on it is "held into the ground")
+    const holding = !!s.airTrick?.holding && !!((input.trickDown ?? 0) & HOLD_BIT[s.airTrick.dir]), heldFor = s.airTrick?.held ?? 0;
     const events: SimEvent[] = sim.step(input);
     step++;
 
@@ -155,7 +159,8 @@ function analyseNow(rec: Recording): Analysis {
     }
     for (const e of events) {
       bump(e.type);
-      const tag = 'trickId' in e ? ('fakie' in e && e.fakie ? 'Fakie ' : '') + TRICKS[e.trickId].name : e.type === 'turn' ? (e.fakie ? 'to fakie' : 'to forward') : e.type === 'bank' ? `+${e.points} (${e.count} tricks)` : e.type === 'bail' ? e.reason : '';
+      const tag = 'trickId' in e ? ('fakie' in e && e.fakie ? 'Fakie ' : '') + TRICKS[e.trickId].name + ('held' in e && e.held ? ` held ${e.held.toFixed(2)} s` : '') : e.type === 'turn' ? (e.fakie ? 'to fakie' : 'to forward') : e.type === 'bank' ? `+${e.points} (${e.count} tricks ×${e.mult})` : e.type === 'bail' ? e.reason : '';
+      if (e.type === 'airTrickDone' && e.held) { bump('grabs held'); heldSecs += e.held; }
       a.log.push({ t: s.t, kind: e.type, detail: tag });
       if (e.type === 'jump' || e.type === 'launch') { airByJump = true; }
       if (e.type === 'land') {
@@ -171,7 +176,7 @@ function analyseNow(rec: Recording): Analysis {
       if (e.type === 'switchUp' && grind) grind.tricks.push(TRICKS[e.trickId].name);
       if (e.type === 'bail') {
         let detail = '';
-        if (e.reason === 'sketchy') detail = `landed with ${TRICKS[trickId!]?.name ?? 'a trick'} ${Math.round(trickLeft * 1000)} ms from finished`;
+        if (e.reason === 'sketchy') detail = holding ? `landed still holding ${TRICKS[trickId!]?.name ?? 'a grab'} (held ${heldFor.toFixed(2)} s): let go before touching down` : `landed with ${TRICKS[trickId!]?.name ?? 'a trick'} ${Math.round(trickLeft * 1000)} ms from finished`;
         else if (e.reason === 'balance') detail = `fell off after ${gTime.toFixed(1)} s in ${TRICKS[grindTrick!]?.name}; balance input on ${balInSteps ? Math.round((lastBalIn / balInSteps) * 100) : 0}% of grind frames`;
         else {
           const f = sim.level.near(s.x, 30).find(o => isObstacle(o) || o.kind === 'ledge');
@@ -190,6 +195,7 @@ function analyseNow(rec: Recording): Analysis {
     if ((before === 'ground' || before === 'grind') && s.mode === 'air') { leftGroundAt = step; airByJump = events.some(e => e.type === 'jump' || e.type === 'launch'); }
   }
 
+  if (heldSecs > 0) a.counts['seconds of grab held'] = Math.round(heldSecs * 10) / 10;
   a.seconds = s.t; a.distance = sim.distance; a.score = sim.totalScore;
   a.exact = step === rec.result.steps && sim.totalScore === rec.result.score && sim.distance === rec.result.distance && s.lives === rec.result.lives;
   for (const m of rec.marks) {

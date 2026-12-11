@@ -30,8 +30,10 @@ export interface StageDef {
   maxD: number;
   /** Extra clear street after every pattern, world px, on top of the endless courses' spacing. */
   gap: number;
-  /** Score for the second star. */
+  /** Score for the second star. On the second set it follows the scoring in force (see `v2`): read it at use, do not copy it. */
   scoreTarget: number;
+  /** The second set's target under the scoring from before P-28 (`CFG.comboDistinct` 0). */
+  scoreTargetWas?: number;
   /** One line for the stage picker. */
   blurb?: string;
   /**
@@ -55,6 +57,8 @@ export interface StageDef {
   finale?: readonly string[];
   /** T-27b: how high this stage's raised stretches may be, world px (each from 24, 36, 48, 60). Default 36 and 48. */
   hillTops?: readonly number[];
+  /** T-27d: the first star's goal — bank a combo multiplied by at least this (`CFG.starCombo`). Default: 3 + the stage's number in its city (×4, ×5, ×6). */
+  multGoal?: number;
 }
 /**
  * T-27b: one act of a stage. `to` is where it ends (0..1 of the stage's length); `pool` its patterns as [name, weight];
@@ -123,7 +127,7 @@ export const STAGES_V1: readonly StageDef[] = [
  *    three levels to ride at once ('triple-decker', and the stacked fire escape with a rail along its foot).
  * Seeds are picked by search and checked by `npm run review` (0 ERROR, no street-level gap over 900 px, every skater can collect
  * every pick-up in one run). `scoreTarget` is the second star: the climbing bot's median × 1.25 to the nearest 500 (`secondStar`
- * in core/review.ts; a test holds it there). `pickups` is exact on this set: the third star names the number.
+ * in core/review.ts; a test holds it there, for the scoring before P-28 and the scoring since). `pickups` is exact on this set: the third star names the number.
  */
 const NYC1_ACTS: readonly Act[] = [
   { to: 0.14, d: 0.05, gap: 40, pool: [['rail', 3], ['ledge', 3], ['cone', 2], ['kicker', 2], ['store', 2], ['long-rail', 1.5]] },
@@ -162,13 +166,23 @@ const ATX3_ACTS: readonly Act[] = [
   { to: 0.66, d: 0.8, gap: 5, hills: 0.5, pool: [['cones', 3.5], ['barrier', 3.5], ['rail-over-cones', 2], ['rail-over-barriers', 2], ['rail-over-cones-high', 1.5], ['triple-decker', 2.5], ['steps-down', 2], ['kicker-over-barrier', 2], ['kicker-to-high-rail', 1.5], ['ledge-rail-above', 1.5], ['s-line', 1.5], ['long-ledge', 1.5], ['store', 1.5], ['apartment', 1.5], ['apartment-tall', 1.2], ['apartment-tower', 1], ['kicker-to-rail', 1.5], ['double-decker', 1.5]] },
   { to: 1, d: 1, gap: 0, hills: 0.3, pool: [['cones', 5], ['barrier', 5], ['rail-over-barriers', 2.5], ['rail-over-cones', 2], ['rail-over-cones-high', 2], ['triple-decker', 2.5], ['kicker-over-barrier', 2], ['steps-down', 2], ['gap-rails', 1.5], ['kicker-to-high-rail', 1.5], ['store', 3], ['apartment', 2], ['apartment-tall', 2.5], ['apartment-tower', 3], ['row-houses', 3], ['steps-up', 1.5]] },
 ];
+/**
+ * P-28 changed what a combo is multiplied by, and with it every score: the second-star targets of this set were worked out
+ * again the same way (the climbing bot's median × 1.25) under the new scoring. `scoreTargetWas` is the target from before, and
+ * `scoreTarget` reads as that one whenever `CFG.comboDistinct` is off — so a recording made before P-28, replayed under its
+ * own tuning, is judged against the target it was played for.
+ */
+const v2 = (d: StageDef & { scoreTargetWas: number }): StageDef => {
+  const now = d.scoreTarget, was = d.scoreTargetWas;
+  return Object.defineProperty(d, 'scoreTarget', { enumerable: true, get: () => (CFG.comboDistinct ? now : was) });
+};
 export const STAGES_V2: readonly StageDef[] = [
-  { id: 'stage1', name: 'NEW YORK 1', city: 'nyc', layoutSeed: 98, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, gap: 25, scoreTarget: 47500, acts: NYC1_ACTS, finale: ['double-decker', 'apartment-tall'], pickups: 6, blurb: 'shops · stacked rails · fire-escape finale' },
-  { id: 'nyc2', name: 'NEW YORK 2', city: 'nyc', layoutSeed: 67, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, gap: 10, scoreTarget: 64000, acts: NYC2_ACTS, finale: ['steps-up', 'apartment', 'cones', 'apartment-tower'], pickups: 7, blurb: 'three-storey blocks · rails over cones' },
-  { id: 'nyc3', name: 'NEW YORK 3', city: 'nyc', layoutSeed: 257, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, gap: 0, scoreTarget: 82500, acts: NYC3_ACTS, finale: ['triple-decker', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], pickups: 8, blurb: 'three decks · barriers under rails · tight' },
-  { id: 'atx1', name: 'AUSTIN 1', city: 'atx', layoutSeed: 213, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, gap: 15, scoreTarget: 37000, acts: ATX1_ACTS, finale: ['triple-decker', 'apartment-tower'], hillTops: [24, 36], pickups: 6, blurb: 'long ledges · low hills · a triple line' },
-  { id: 'atx2', name: 'AUSTIN 2', city: 'atx', layoutSeed: 805, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, gap: 5, scoreTarget: 52000, acts: ATX2_ACTS, finale: ['ledge-rail-above', 'cones', 'apartment-tall', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 7, blurb: 'rolling hills · planters · fire escapes' },
-  { id: 'atx3', name: 'AUSTIN 3', city: 'atx', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, gap: 0, scoreTarget: 74000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' },
+  v2({ id: 'stage1', name: 'NEW YORK 1', city: 'nyc', layoutSeed: 98, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, gap: 25, scoreTarget: 22500, scoreTargetWas: 47500, acts: NYC1_ACTS, finale: ['double-decker', 'apartment-tall'], pickups: 6, blurb: 'shops · stacked rails · fire-escape finale' }),
+  v2({ id: 'nyc2', name: 'NEW YORK 2', city: 'nyc', layoutSeed: 67, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, gap: 10, scoreTarget: 26000, scoreTargetWas: 64000, acts: NYC2_ACTS, finale: ['steps-up', 'apartment', 'cones', 'apartment-tower'], pickups: 7, blurb: 'three-storey blocks · rails over cones' }),
+  v2({ id: 'nyc3', name: 'NEW YORK 3', city: 'nyc', layoutSeed: 257, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, gap: 0, scoreTarget: 34500, scoreTargetWas: 82500, acts: NYC3_ACTS, finale: ['triple-decker', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], pickups: 8, blurb: 'three decks · barriers under rails · tight' }),
+  v2({ id: 'atx1', name: 'AUSTIN 1', city: 'atx', layoutSeed: 213, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, gap: 15, scoreTarget: 17500, scoreTargetWas: 37000, acts: ATX1_ACTS, finale: ['triple-decker', 'apartment-tower'], hillTops: [24, 36], pickups: 6, blurb: 'long ledges · low hills · a triple line' }),
+  v2({ id: 'atx2', name: 'AUSTIN 2', city: 'atx', layoutSeed: 805, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, gap: 5, scoreTarget: 23000, scoreTargetWas: 52000, acts: ATX2_ACTS, finale: ['ledge-rail-above', 'cones', 'apartment-tall', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 7, blurb: 'rolling hills · planters · fire escapes' }),
+  v2({ id: 'atx3', name: 'AUSTIN 3', city: 'atx', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, gap: 0, scoreTarget: 29000, scoreTargetWas: 74000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' }),
 ];
 /** The stages being played: the second set, or the first under `CFG.stageSet` 1 (which is what recordings from before it carry). */
 export const stages = (): readonly StageDef[] => (CFG.stageSet >= 2 ? STAGES_V2 : STAGES_V1);
@@ -186,22 +200,34 @@ export const stageNumber = (def: StageDef): number => stagesOf(def.city).findInd
 export const stageById = (id: string | undefined): StageDef => stages().find(s => s.id === id) ?? stages()[0];
 
 /**
+ * What the results screen hands to `stageStars`.
  * `pickups` / `pickupsTotal` (T-26): how many were collected, of how many the stage has. Since T-27c the third star reads them:
  * pass both (`sim.s.picked`, `sim.level.pickups.length`). Without `pickupsTotal` the stage's own count (`StageDef.pickups`) is assumed.
+ * `mult` (T-27d): the biggest multiplier a banked combo was given this run (`sim.s.bestMult`). The first star reads it; absent counts as 0.
  */
-export interface StageResult { finished: boolean; score: number; bails: number; continues: number; seconds: number; pickups?: number; pickupsTotal?: number }
-/** T-27c: how many pick-ups the third star asks for on this stage, or 0 when it is still "no restarts" (`starPickups` off, pick-ups off, or a stage with none). */
-export const starPickups = (def: StageDef, total?: number): number => (CFG.starPickups && CFG.pickups ? Math.max(0, total ?? def.pickups ?? 5) : 0);
+export interface StageResult { finished: boolean; score: number; bails: number; continues: number; seconds: number; pickups?: number; pickupsTotal?: number; mult?: number }
+/** How many pick-ups the stage has for the stars' purposes, or 0 when the third star is still "no restarts" (`starPickups` off, pick-ups off, or a stage with none). */
+const pickupsOf = (def: StageDef, total?: number): number => (CFG.starPickups && CFG.pickups ? Math.max(0, total ?? def.pickups ?? 5) : 0);
 /**
- * The three stars: reach the finish · beat the score target · collect every pick-up (T-27c; before it, and on a stage with no
- * pick-ups: get there without being sent back to a checkpoint).
+ * T-27c / T-27d: how many pick-ups the third star asks for on this stage — `CFG.starPickupsNeed` (5), or all of them on a stage
+ * with fewer, or when that knob is 0 (as it was at first) — or 0 when the third star is still "no restarts".
+ */
+export const starPickups = (def: StageDef, total?: number): number => { const all = pickupsOf(def, total); return CFG.starPickupsNeed > 0 ? Math.min(all, CFG.starPickupsNeed) : all; };
+/** T-27d: the multiplier the first star asks a banked combo to reach on this stage (×4, ×5, ×6 by its number in its city, or `multGoal`), or 0 when the first star is still "finish" (`CFG.starCombo` off). */
+export const starCombo = (def: StageDef): number => (CFG.starCombo ? def.multGoal ?? 3 + Math.max(1, stageNumber(def)) : 0);
+/**
+ * The three stars, each only for a run that reaches the finish:
+ *  1. bank a combo multiplied by the stage's goal or more (T-27d; before it: just reach the finish);
+ *  2. beat the score target;
+ *  3. collect five pick-ups, or all of them on a stage with fewer (T-27d; T-27c: every one; before that, and on a stage with
+ *     none: get there without being sent back to a checkpoint).
  */
 export const stageStars = (def: StageDef, r: StageResult): [boolean, boolean, boolean] => {
-  const all = starPickups(def, r.pickupsTotal);
-  return [r.finished, r.finished && r.score >= def.scoreTarget, r.finished && (all ? (r.pickups ?? 0) >= all : r.continues === 0)];
+  const need = starPickups(def, r.pickupsTotal), goal = starCombo(def);
+  return [r.finished && (!goal || (r.mult ?? 0) >= goal), r.finished && r.score >= def.scoreTarget, r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0)];
 };
 /** What each star is for, as the view prints it. `total`: the stage's real pick-up count when a level is at hand (otherwise the stage's own number). */
 export const STAR_LABELS = (def: StageDef, total?: number): [string, string, string] => {
-  const all = starPickups(def, total);
-  return ['finish', `${def.scoreTarget} points`, all ? `all ${all} pick-ups` : 'no restarts'];
+  const all = pickupsOf(def, total), need = starPickups(def, total), goal = starCombo(def);
+  return [goal ? `×${goal} combo` : 'finish', `${def.scoreTarget} points`, need ? (need < all ? `${need} pick-ups` : `all ${all} pick-ups`) : 'no restarts'];
 };
