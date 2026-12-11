@@ -3,6 +3,13 @@
  *   npm run board -- intro              → docs/story/boards/intro.png  +  docs/story/boards/intro.shots.md
  *   npm run board -- intro --at 12.5    → docs/story/boards/intro@12.50.png   (one full-size frame, for checking a note)
  *   npm run board -- intro --shot S09   → docs/story/boards/intro-S09.png     (8 frames across one shot)
+<<<<<<< Updated upstream
+=======
+ *   npm run board -- intro --shot S09 --every 0.25 → docs/story/boards/intro-S09-strip-1.png, -2, …  (a frame every 0.25 s, 20 to a page:
+ *                                          for what eight frames cannot show — a pass, a weave, a turn. `--from 2 --to 9` (seconds into the shot) narrows it,
+ *                                          `--full` paints the frames full size, 6 to a page)
+ *   npm run board -- intro --dir /tmp/x → write anywhere else than docs/story/boards (throwaway checks)
+>>>>>>> Stashed changes
  *   npm run board -- intro --midlayer → docs/story/boards/intro-midlayer-review.png  (before / after the block behind the street, for review)
  *   npm run board -- --skates           → docs/story/boards/skates.png        (every skater's skate, side by side)
  */
@@ -19,7 +26,7 @@ const args = process.argv.slice(2), id = args.find(a => !a.startsWith('--')) ?? 
 const opt = (k: string): string | undefined => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args[i + 1]; };
 const scene: Scene | undefined = SCENES[id];
 if (!scene) { console.error(`No scene "${id}". Have: ${Object.keys(SCENES).join(', ')}`); process.exit(1); }
-const dir = 'docs/story/boards';
+const dir = opt('dir') ?? 'docs/story/boards';
 fs.mkdirSync(dir, { recursive: true });
 
 const full = new Pix(SW, SH);
@@ -68,6 +75,23 @@ if (args.includes('--skates')) {
 } else if (opt('shot')) {
   let start = 0; const shot = scene.shots.find(s => { if (s.id === opt('shot')) return true; start += s.dur; return false; });
   if (!shot) { console.error(`No shot ${opt('shot')}`); process.exit(1); }
+  if (opt('every')) {
+    // dense strip: one frame every so often, in pages a person (or a model) can read at a glance
+    const step = Number(opt('every')), big = args.includes('--full'), k = big ? 1 : 2, cols = big ? 2 : 4, per = big ? 6 : 20;
+    const a = Number(opt('from') ?? 0), b = Math.min(shot.dur - 0.001, Number(opt('to') ?? shot.dur));
+    const times: number[] = []; for (let s = a; s <= b + 1e-6; s += step) times.push(s);
+    for (let page = 0; page * per < times.length; page++) {
+      const part = times.slice(page * per, (page + 1) * per), rows = Math.ceil(part.length / cols);
+      const sheet = new Pix((SW / k + 4) * cols + 4, (SH / k + 14) * rows + 4); sheet.d.fill(INK);
+      part.forEach((s, i) => {
+        const x = 4 + (i % cols) * (SW / k + 4), y = 4 + Math.floor(i / cols) * (SH / k + 14), f = grab(start + s);
+        if (big) sheet.blit(f, x, y); else thumb(sheet, f, x, y);
+        text(sheet, x + 2, y + SH / k + 3, `${shot.id} +${s.toFixed(2)}S  @ ${tc(start + s)}`, 1, 0xffd23f);
+      });
+      const file = `${dir}/${id}-${shot.id}-strip-${page + 1}.png`; writePng(file, sheet, 1); console.log(file);
+    }
+    process.exit(0);
+  }
   const N = 8, sheet = new Pix((SW / 2 + 4) * 4 + 4, (SH / 2 + 14) * 2 + 4); sheet.d.fill(INK);
   for (let i = 0; i < N; i++) {
     const t = start + (shot.dur * (i + 0.02)) / (N - 1) * 0.995, x = 4 + (i % 4) * (SW / 2 + 4), y = 4 + Math.floor(i / 4) * (SH / 2 + 14);

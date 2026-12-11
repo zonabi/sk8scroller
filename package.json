@@ -16,6 +16,7 @@
     "block": "tsx tools/block.ts",
     "cities": "tsx tools/cities.ts",
     "mockups": "tsx tools/mockups.ts",
+    "film": "tsx tools/film.ts",
     "review": "tsx tools/review.ts",
     "stageshots": "npm run build && node tools/stageshots.mjs",
     "board": "tsx tools/board.ts",

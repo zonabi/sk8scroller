@@ -392,6 +392,30 @@ export function rail(p: Pix, x: number, w: number, h: number, dy = 0): void {
   p.blit(f.pix, x - f.ox, GROUND + dy - f.oy);
 }
 
+/**
+ * Street furniture from the game, for dressing a street shot (S09's roll-out): the same painters and the same sizes the levels
+ * use, so the cutscene shows the street the player skates. Sizes are art pixels; the game's features are in world units (×0.75).
+ * `prop()` is the sprite itself, with `ox`/`oy` from its left edge and top down to the line it stands on.
+ */
+export type Prop = { pix: Pix; ox: number; oy: number };
+type PropLook = 'planter-box' | 'planter-brick' | 'planter-tub' | 'planter-bench';
+export function prop(kind: 'rail' | 'ledge' | 'kicker' | 'cone', w: number, h: number, opts: { id?: number; skin?: 'awning'; look?: PropLook } = {}): Prop {
+  return onceProp(`${kind}|${w}|${h}|${opts.id}|${opts.skin}|${opts.look}`, () => {
+    const f = { id: opts.id ?? 0, kind, x: 0, w: w * 0.75, h: h * 0.75, skin: opts.skin };
+    // a planter look the game does not (or no longer) paint falls back to the plain ledge rather than stopping the film
+    if (opts.look) try { return featureSprite({ ...f, look: opts.look }); } catch { /* plain ledge below */ }
+    return featureSprite(f);
+  });
+}
+const props = new Map<string, Prop>();
+const onceProp = (key: string, make: () => Prop): Prop => { let p = props.get(key); if (!p) props.set(key, (p = make())); return p; };
+/** Stand a prop on a street layer with its left edge at x. `lane` moves its foot up (−) or down (+) the pavement from the skating line. */
+export function stand(p: Pix, f: Prop, x: number, lane = 0, dy = 0): void { p.blit(f.pix, x - f.ox, GROUND + dy + lane - f.oy); }
+/** How high an awning's bar is above the skating line (the game's `AWNING_H`, 64 world units), and a planter's edge (16). */
+export const AWNING_UP = 85, PLANTER_UP = 21;
+/** Where a planter stands in a cutscene: back against the shop, two rows out from the wall's foot — the pavement in front stays open. */
+export const BACK_LANE = -5;
+
 /** Pointer line + caption plate for anatomy callouts, as one sprite anchored on the pointed-at spot. */
 export function callout(s: string, dx: number, dy: number, c: number): { pix: Pix; ax: number; ay: number } {
   const tw = s.length * 12 + 8, w = Math.abs(dx) + tw + 6, h = Math.abs(dy) + 24;
