@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Dir, Input, Mode } from '../core/sim';
+import { HOLD_BIT, type Dir, type Input, type Mode } from '../core/sim';
 import { AW } from './view';
 import { CFG } from '../core/config';
 import { PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP, PadView, padChord, padHit, padsActive, setPadsLefty } from './pads';
@@ -7,6 +7,8 @@ import { PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP, PadView, padChord, padHit, padsA
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 const SWIPE_PX = 16, TAP_MS = 220, BALANCE_PX = 38; // art units (640 wide)
 const PAD_TRICK: Dir[] = ['up', 'right', 'down', 'left'];
+/** P-25: the same four buttons as bits of `Input.trickDown`. */
+const PAD_HOLD: number[] = PAD_TRICK.map(d => HOLD_BIT[d]);
 
 /**
  * Turns touch / keyboard / tilt into core `Input`.
@@ -18,6 +20,9 @@ const PAD_TRICK: Dir[] = ['up', 'right', 'down', 'left'];
  *   Left thumb  = body:   press to jump (hold = higher). While grinding: hold + drag sideways
  *                         to balance, quick tap to jump off.
  *   Right thumb = tricks: swipe a direction (tap = up). On the ground a tap is a push and a left swipe turns you round (fakie).
+ *   P-25, holding a grab: `Input.trickDown` says which trick buttons are down right now — a W A S D key, a trick-pad button
+ *   under a finger (every button that touch has pressed, until it lifts), or with thumb zones the finger still down after its swipe
+ *   (a tap is not a hold: it only fires when the finger lifts).
  *   Keyboard: SPACE jump, WASD tricks, ←/→ balance; on the ground → pushes and ← turns you round; in the air ← (or a right-thumb tap) is a 180; ↓ on a rail drops you off it.
  */
 export class InputController {
@@ -31,7 +36,7 @@ export class InputController {
   private touchBalance = 0;
   private tilt = 0;
   private left: { id: number; x: number; t: number; moved: boolean } | null = null;
-  private right: { id: number; x: number; y: number; fired: boolean } | null = null;
+  private right: { id: number; x: number; y: number; fired: boolean; dir: Dir | null } | null = null;
   private pads: PadView | null = null;
   private padL = { id: -1, btn: -1 };
   private padR = { id: -1, fired: 0 };   // fired: bitmask of the trick buttons this touch has pressed
@@ -156,7 +161,7 @@ export class InputController {
       this.jumpHeld = true;
       if (this.getMode() !== 'grind') this.jumpQueued = true;
     } else {
-      this.right = { id: p.id, x: p.worldX, y: p.worldY, fired: false };
+      this.right = { id: p.id, x: p.worldX, y: p.worldY, fired: false, dir: null };
     }
   }
   private move(p: Phaser.Input.Pointer): void {
@@ -171,7 +176,7 @@ export class InputController {
         this.trickQueued = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
         // on the ground a left swipe turns you round (the sim undoes it if a jump follows at once: then it was a trick)
         if (this.trickQueued === 'left' && this.getMode() === 'ground') this.turnQueued = true;
-        this.right.fired = true;
+        this.right.fired = true; this.right.dir = this.trickQueued;
       }
     }
   }
@@ -196,6 +201,10 @@ export class InputController {
   sample(): Input {
     const k = this.keys;
     const kb = (k.RIGHT?.isDown ? 1 : 0) - (k.LEFT?.isDown ? 1 : 0);
+    // P-25: the trick buttons that are down right now (keys, the pad buttons under the trick thumb, or the swipe still held)
+    let down = (k.W?.isDown ? HOLD_BIT.up : 0) | (k.S?.isDown ? HOLD_BIT.down : 0) | (k.A?.isDown ? HOLD_BIT.left : 0) | (k.D?.isDown ? HOLD_BIT.right : 0);
+    if (this.padR.fired) for (let b = 0; b < 4; b++) if (this.padR.fired & (1 << b)) down |= PAD_HOLD[b];
+    if (this.right?.dir) down |= HOLD_BIT[this.right.dir];
     const input: Input = {
       jumpPressed: this.jumpQueued,
       jumpHeld: this.jumpHeld || !!k.SPACE?.isDown || !!k.UP?.isDown,
@@ -204,6 +213,7 @@ export class InputController {
       push: this.pushQueued,
       turn: this.turnQueued,
       drop: this.dropQueued,
+      trickDown: down,
     };
     this.jumpQueued = false; this.trickQueued = this.trickNext; this.trickNext = null; this.pushQueued = false; this.turnQueued = false; this.dropQueued = false;
     return input;

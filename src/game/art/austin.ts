@@ -102,17 +102,59 @@ function oak(p: Pix, cx: number, base: number, rx: number, col: number): void {
       p.set(bx + x, by + y, y < -rr * 0.3 && x > -rr * 0.2 && bayer(Math.round(bx + x), Math.round(by + y)) < 0.5 ? lt : (Math.round(bx + x) * 5 + Math.round(by + y) * 9) % 11 === 0 ? dk : col);
   }
 }
-function palm(p: Pix, cx: number, base: number, hgt: number, col: number): void {
-  for (let y = 0; y < hgt; y++) p.rect(cx + Math.round(Math.sin(y / 14) * 2), base - y, 2, 1, mix(col, INK, 0.2));
-  const tx = cx + Math.round(Math.sin(hgt / 14) * 2), ty = base - hgt;
-  for (const [dx, dy] of [[-11, -1], [-9, -7], [-3, -10], [5, -9], [11, -4], [12, 3], [-12, 4]]) { p.line(tx, ty, tx + dx, ty + dy, col); p.line(tx, ty + 1, tx + dx, ty + dy + 2, col); }
+/** One clump of leaves: a flattened blob, lit on its upper right like the oak's, with a few dark flecks. */
+function clump(p: Pix, bx: number, by: number, rx: number, ry: number, col: number): void {
+  const dk = mix(col, INK, 0.3), lt = mix(col, 0xffb060, 0.28);
+  for (let y = Math.floor(-ry); y <= ry; y++) for (let x = Math.floor(-rx); x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
+    const px = Math.round(bx + x), py = Math.round(by + y);
+    p.set(px, py, y < -ry * 0.35 && x > -rx * 0.2 && bayer(px, py) < 0.5 ? lt : (px * 5 + py * 9) % 11 === 0 ? dk : col);
+  }
 }
+/** A pecan: the tall tree of an Austin yard — a straight trunk and a high, full crown, taller than it is wide. */
+function pecan(p: Pix, cx: number, base: number, hgt: number, col: number): void {
+  const dk = mix(col, INK, 0.3), top = base - hgt;
+  p.rect(cx - 1, top + 14, 3, hgt - 14, dk);
+  p.line(cx, top + 30, cx - 9, top + 20, dk); p.line(cx + 1, top + 28, cx + 10, top + 19, dk);
+  for (const [dx, dy, rx, ry] of [[-9, 24, 10, 7], [10, 22, 10, 7], [-11, 14, 9, 7], [11, 12, 9, 7], [0, 18, 12, 9], [-4, 6, 10, 7], [6, 4, 8, 6], [1, -1, 7, 5]]) clump(p, cx + dx, top + 6 + dy, rx, ry, col);
+}
+/** A cedar elm: slimmer than the pecan, its crown in loose tiers with the trunk showing between them. */
+function cedarElm(p: Pix, cx: number, base: number, hgt: number, col: number): void {
+  const dk = mix(col, INK, 0.3), top = base - hgt;
+  p.rect(cx, top + 8, 2, hgt - 8, dk);
+  for (const [dx, dy, rx, ry] of [[-6, 32, 9, 5], [7, 30, 8, 5], [-5, 22, 8, 5], [6, 19, 8, 5], [-3, 12, 7, 5], [4, 8, 6, 4], [0, 2, 5, 4]]) clump(p, cx + dx, top + 4 + dy, rx, ry, col);
+}
+/** A neighbourhood water tower: a round tank with a low cone of a roof, up on braced legs. */
+function waterTower(p: Pix, cx: number, base: number, hgt: number, col: number): void {
+  const dk = mix(col, INK, 0.3), lt = mix(col, 0xffb060, 0.34), top = base - hgt, tw = 13, th = 16;
+  for (const s of [-1, 1]) { p.line(cx + s * (tw - 3), top + th + 5, cx + s * (tw + 3), base, dk); p.rect(cx + s * 4, top + th + 5, 1, hgt - th - 5, dk); }
+  for (let y = top + th + 14, k = 0; y < base - 4; y += 14, k++) { p.rect(cx - tw - 1, y, 2 * tw + 3, 1, dk); p.line(cx - tw + 2, y, cx + tw - 2, y + 13, dk); p.line(cx + tw - 2, y, cx - tw + 2, y + 13, dk); }
+  p.rect(cx - 1, top + th + 5, 2, hgt - th - 5, dk);                                                     // the riser pipe
+  p.rect(cx - tw, top + 5, 2 * tw + 1, th, col);
+  for (let y = 0; y < 5; y++) p.rect(cx - Math.round((tw + 1) * (y + 1) / 5), top + y, 2 * Math.round((tw + 1) * (y + 1) / 5) + 1, 1, y === 0 ? lt : col);   // the roof
+  for (let y = 0; y < 4; y++) p.rect(cx - tw + y * 2, top + 5 + th + y, 2 * (tw - y * 2) + 1, 1, dk);     // the tank's rounded belly
+  p.rect(cx + tw - 3, top + 5, 3, th, lt); p.rect(cx - tw, top + 5, 2, th, dk);                           // last light on one side, shade on the other
+  p.rect(cx - tw, top + 11, 2 * tw + 1, 1, dk); p.rect(cx - tw - 2, top + th + 4, 2 * tw + 5, 1, dk);     // a band, and the walkway round it
+  p.rect(cx, top - 4, 1, 4, dk);
+}
+/** A radio mast: a thin lattice needle held by guy wires, a red lamp at the tip and one half-way up. */
+function radioMast(p: Pix, cx: number, base: number, hgt: number, col: number): void {
+  const dk = mix(col, INK, 0.2), top = base - hgt;
+  for (const s of [-1, 1]) { p.line(cx, top + 10, cx + s * 30, base, mix(col, HAZE, 0.5)); p.line(cx, top + Math.round(hgt * 0.45), cx + s * 17, base, mix(col, HAZE, 0.5)); }
+  p.rect(cx - 1, top, 1, hgt, dk); p.rect(cx + 1, top, 1, hgt, dk);
+  for (let y = top + 2; y < base; y += 4) p.set(cx, y + ((y >> 2) & 1), dk);
+  for (let y = top + 9; y < base; y += 18) p.rect(cx - 2, y, 5, 1, dk);
+  p.rect(cx, top - 6, 1, 6, dk); p.rect(cx - 1, top - 8, 3, 2, 0xff5a4a); p.set(cx, top - 8, 0xffc0a0);
+  p.rect(cx - 2, top + Math.round(hgt * 0.45), 1, 2, 0xff5a4a); p.rect(cx + 2, top + Math.round(hgt * 0.45), 1, 2, 0xff5a4a);
+}
+/** What stands tall over the mid-town roofs, in turn. No palms: they do not belong in Austin (his note, 2026-12-10). */
+const TALL = [pecan, waterTower, cedarElm, radioMast];
 
-/** Mid: low stucco blocks with flat roofs, oaks and palms standing between and over them. */
+/** Mid: low stucco blocks with flat roofs; live oaks between them, and pecans, cedar elms, a water tower and a radio mast standing over them. */
 export function atxMid(w: number, h: number, below = 0): Pix {
   const p = new Pix(w, h + below), r = new Rng(223), r2 = new Rng(1223), H = h + below, tree = 0x3a3a56;
   // trees first: the buildings stand in front of their trunks
-  for (let x = r.int(20, 60); x < w - 30; x += r.int(90, 170)) { if (r.next() < 0.6) oak(p, x, 76, r.int(20, 30), tree); else palm(p, x, 80, r.int(48, 66), tree); }
+  // (the dice are thrown exactly as they were when the tall ones were palms, so every roof behind them is where it was)
+  for (let x = r.int(20, 60), tall = 0; x < w - 30; x += r.int(90, 170)) { if (r.next() < 0.6) oak(p, x, 76, r.int(20, 30), tree); else TALL[tall++ % TALL.length](p, x, 80, r.int(48, 66), tree); }
   for (let x = 0; x < w;) {
     const bw = Math.min(w - x, r.int(50, 96)), top = r.int(40, 64), col = mix(r.pick([0xb0826e, 0xa06e70, 0xb8906e, 0x8e6078, 0x7e8a8e]), HAZE, 0.22), right = x + bw;
     p.rect(x, top, bw, H - top, col);

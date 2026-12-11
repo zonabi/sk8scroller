@@ -4,9 +4,9 @@
  * the bot can't reliably survive, which means generation or tuning became unfair.
  */
 import { Sim } from '../src/core/sim';
-import { botInput, climberInput, collectorInput, runBot } from '../src/core/bot';
+import { botInput, climberInput, collectorInput, runBot, varietyInput } from '../src/core/bot';
 import { CFG } from '../src/core/config';
-import { STAGES, stageNumber } from '../src/core/stage';
+import { STAGES, stageNumber, starCombo } from '../src/core/stage';
 import { FLOOR3_H } from '../src/core/level';
 import { SKATERS } from '../src/core/skaters';
 
@@ -110,5 +110,25 @@ for (const stage of STAGES) {
     if (stage.acts && total && all < tries * 0.5) { console.log(`${stage.id.padEnd(6)} ${skater.name} cannot reliably collect every pick-up in one run`); fail = true; }
   }
   if (got.size < total) { console.log(`${stage.id.padEnd(6)} pick-ups nobody collected: ${total - got.size} of ${total}`); fail = true; }
+}
+// P-28 / T-27d: what a repertoire reaches. The bots above press one trick button, so their multiplier stops at ×2 or ×3; the
+// variety bot (the climbing bot doing a different grab each jump and switching stance on the rail) shows what the first star
+// asks and what variety pays. A report only: it is a measure, not a fairness check, and nothing here fails the run.
+for (const stage of STAGES) {
+  const goal = starCombo(stage), tries = Math.min(runs, 20);
+  for (const skater of SKATERS) {
+    const score: number[] = [], best: number[] = [];
+    let finished = 0, clean = 0, slams = 0, first = 0, plainFirst = 0;
+    for (let seed = 1; seed <= tries; seed++) {
+      const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
+      for (let i = 0; i < STAGE_SECS * 60 && !sim.s.finished; i++) for (const e of sim.step(varietyInput(sim))) if (e.type === 'bail') slams++;
+      if (sim.s.finished) { finished++; score.push(sim.totalScore); best.push(sim.s.bestMult); if (!sim.s.continues) clean++; if (goal && sim.s.bestMult >= goal) first++; }
+      const climb = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
+      for (let i = 0; i < STAGE_SECS * 60 && !climb.s.finished; i++) climb.step(climberInput(climb));
+      if (climb.s.finished && goal && climb.s.bestMult >= goal) plainFirst++;
+    }
+    score.sort((a, b) => a - b); best.sort((a, b) => a - b);
+    console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} variety: finished ${finished}/${tries}  no restarts ${clean}/${tries}  slams ${slams}  median score ${score[Math.floor(score.length / 2)] ?? 0}  biggest multiplier ×${best[0] ?? 0}–×${best[best.length - 1] ?? 0}${goal ? `  ·  1st star (×${goal} combo): variety ${first}/${tries}, climbing ${plainFirst}/${tries}` : ''}`);
+  }
 }
 if (fail) { console.error('FAIL: bot median distance below threshold, a stage a bot cannot finish cleanly, a slam hotspot on a stage, a pick-up no bot collects (or a skater who cannot collect them all in one run), or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }

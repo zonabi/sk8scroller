@@ -2,7 +2,7 @@
  * Stage review: layout anomalies, rail lines, pacing and bot play, from the rules alone (no browser).
  * Usage:  npx tsx tools/review.ts [stageId … | --all] [--set 1] [--course street --seeds 20] [--runs 3] [--lines] [--info]
  *   --all            every stage (the default when nothing is named)
- *   --set <n>        which set of stages: 2 (the default, `CFG.stageSet`) or 1, the stages as first laid out, under the star rules they had
+ *   --set <n>        which set of stages: 2 (the default, `CFG.stageSet`) or 1, the stages as first laid out, under the star and scoring rules they had
  *   --course <c>     an endless course instead (street, stacks, slopes, steps): the first 20,000 px of seeds 1…N (--seeds, default 5)
  *   --runs <n>       run seeds per skater and bot (default 3)
  *   --lines          list every line, not just the ones that leave the street
@@ -17,7 +17,8 @@ import type { Course } from '../src/core/level';
 const argv = process.argv.slice(2), flag = (n: string) => argv.includes(`--${n}`);
 const opt = (n: string): string | undefined => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
 const named = argv.filter((a, i) => !a.startsWith('--') && !['--course', '--seeds', '--runs', '--set'].includes(argv[i - 1]));
-if (opt('set') === '1') setTuning({ stageSet: 1, starPickups: 0 });
+// the first set is reviewed as it was played: its own star rules, and the scoring its second-star targets were set against
+if (opt('set') === '1') setTuning({ stageSet: 1, starPickups: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 });
 const runs = Array.from({ length: Number(opt('runs') ?? 3) }, (_, i) => i + 1);
 const course = opt('course') as Course | undefined;
 
@@ -32,7 +33,7 @@ const rising = risingFindings(reviews);
 const n = (rv: Review, l: Finding['level']) => rv.findings.filter(f => f.level === l).length;
 const pad = (s: string | number, w: number) => String(s).padEnd(w);
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(x < 10 ? 2 : 0) : '–');
-console.log(`STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : `stages of set ${CFG.stageSet}`}, bots: plain, climber and collector × 4 skaters × ${runs.length} run seeds\n`);
+console.log(`STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : `stages of set ${CFG.stageSet}`}, bots: plain, climber, collector and variety × 4 skaters × ${runs.length} run seeds\n`);
 const W = [9, 7, 5, 9, 6, 6, 5, 9, 8, 6, 9, 9, 13, 13, 12, 5, 5];
 console.log(['subject', 'length', 'cps', 'pieces', 'kinds', 'bldg', 'hill', 'pick-ups', 'stretch', 'load', 'min warn', 'bot time', 'plain pts/s', 'climb pts/s', '2nd star', 'ERR', 'WARN'].map((h, i) => pad(h, W[i])).join(''));
 for (const rv of reviews) {
@@ -74,14 +75,19 @@ for (const rv of reviews) {
   if (d?.finale) console.log(`  FINALE  ${fin.length === d.finale.length ? fin.map(q => `${q.name} at ${Math.round(q.x)}`).join(' → ') + ` (ends ${Math.round(d.length - fin[fin.length - 1].end)} before the line)` : `MISSING: asked for ${d.finale.join(' → ')}, laid ${fin.length}`}`);
   // bots
   if (rv.play) {
-    for (const bot of ['plain', 'climber', 'collector'] as const) {
+    for (const bot of ['plain', 'climber', 'collector', 'variety'] as const) {
       const mine = rv.play.runs.filter(r => r.bot === bot), st = rv.play.stats[bot];
       if (!mine.length) continue;
       const why: Record<string, number> = {}; for (const r of mine) for (const b of r.bails) why[b.reason] = (why[b.reason] ?? 0) + 1;
       console.log(`  BOT     ${pad(bot, 10)}${d ? 'finished' : 'survived'} ${st.finished}/${st.runs} · restarts ${st.restarts} · slams ${st.slams}${st.slams ? ` (${Object.entries(why).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''} · score ${st.minScore}–${st.maxScore}, median ${st.medScore} · ${st.medSeconds.toFixed(0)} s · ${st.perSecond.toFixed(0)} pts/s · top combo ${(st.top1 * 100).toFixed(0)}% of the score, top three ${(st.top3 * 100).toFixed(0)}%`);
-      console.log(`          ${pad('', 10)}grinds a run: street ${st.grinds.street.toFixed(1)}, awning ${st.grinds.awning.toFixed(1)}, 2nd floor ${st.grinds['2nd'].toFixed(1)}, 3rd floor ${st.grinds['3rd'].toFixed(1)} · pick-ups ${Math.min(...mine.map(r => r.picked.length))}–${Math.max(...mine.map(r => r.picked.length))} of ${lv.pickups.length}, all of them in ${st.allPickups}/${st.runs} runs${d ? ` · 2nd star ${d.scoreTarget}: ${mine.filter(r => r.score >= d.scoreTarget).length}/${st.runs} runs` : ''}`);
+      console.log(`          ${pad('', 10)}grinds a run: street ${st.grinds.street.toFixed(1)}, awning ${st.grinds.awning.toFixed(1)}, 2nd floor ${st.grinds['2nd'].toFixed(1)}, 3rd floor ${st.grinds['3rd'].toFixed(1)} · pick-ups ${Math.min(...mine.map(r => r.picked.length))}–${Math.max(...mine.map(r => r.picked.length))} of ${lv.pickups.length}, all of them in ${st.allPickups}/${st.runs} runs`);
+      // P-28: the multiplier as it was applied (different tricks, capped), not the trick count. P-25: no bot holds a grab, so held grabs add nothing to any of these scores
+      console.log(`          ${pad('', 10)}combos: ${st.comboSize.toFixed(1)} tricks each, multiplied ×${st.comboMult.toFixed(2)} on average (${CFG.comboDistinct ? 'different tricks' : 'every trick'}, cap ${CFG.comboMultCap || 'none'}) · biggest multiplier of a run ×${st.minBestMult}–×${st.maxBestMult}, median ×${st.bestMult}${d ? ` · stars earned: ${st.stars.map((k, i) => `${i + 1}st ${k}/${st.runs}`.replace('2st', '2nd').replace('3st', '3rd')).join(', ')}` : ''}`);
     }
-    if (d) { const c = rv.play.stats.climber, want = secondStar(c.medScore); console.log(`  STARS   2nd: ${d.scoreTarget}${d.acts ? ` (climbing bot's median ${c.medScore} × 1.25 → ${want}${want === d.scoreTarget ? '' : ' — THE TABLE IS STALE'}; its best run ${c.maxScore} is ${Math.round((1 - c.maxScore / d.scoreTarget) * 100)}% short)` : ''} · 3rd: ${STAR_LABELS(d, lv.pickups.length)[2]}`); }
+    if (d) { const c = rv.play.stats.climber, want = secondStar(c.medScore); console.log(`  STARS   1st: ${STAR_LABELS(d, lv.pickups.length)[0]} · 2nd: ${d.scoreTarget}${d.acts ? ` (climbing bot's median ${c.medScore} × 1.25 → ${want}${want === d.scoreTarget ? '' : ' — THE TABLE IS STALE'}; its best run ${c.maxScore} is ${Math.round((1 - c.maxScore / d.scoreTarget) * 100)}% short)` : ''} · 3rd: ${STAR_LABELS(d, lv.pickups.length)[2]}`);
+      // T-27d: how many bot runs earned each star (the plain, climbing and collecting bots know two or three tricks; the variety bot is the one that says what a repertoire reaches)
+      const lab = STAR_LABELS(d, lv.pickups.length), share = (bot: 'plain' | 'climber' | 'collector' | 'variety') => { const st = rv.play!.stats[bot]; return st.runs ? `${bot} ${st.stars.map(k => `${Math.round((100 * k) / st.runs)}%`).join(' · ')}` : ''; };
+      console.log(`  STARS   earned, share of runs (1st "${lab[0]}" · 2nd "${lab[1]}" · 3rd "${lab[2]}"): ${(['plain', 'climber', 'collector', 'variety'] as const).map(share).filter(Boolean).join('  |  ')}`); }
     for (const pk of lv.pickups) console.log(`  PICK-UP #${pk.id} ${pad(pk.kind, 8)}x ${pad(pk.x, 7)}y ${pad(pk.y, 5)}${pad(pk.on, 8)}collected by: ${rv.play.collected[pk.id].join(' ') || 'NOBODY'}   (↑ = the climbing bot, ★ = the collecting bot)`);
   }
 }

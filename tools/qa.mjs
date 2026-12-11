@@ -18,6 +18,17 @@ const throughCard = async (page, stage) => {
   if (!up[0] || up[1] !== 0 || up[2] !== stage || up[3]) throw new Error(`expected the title card for ${stage} with the run not started (card up, run time, stage, pause button: ${up})`);
   await page.waitForFunction(() => { const g = window.__sk8.scene.getScene('game'); return !g.card && g.sim.s.t > 0; }, { timeout: 30000 });
 };
+/** With the title card up: leave it by its "back" sticker (a real tap or click on it) or by ESC, and check that the menu is back and no run was begun, recorded or left bound. */
+const backFromCard = async (page, how) => {
+  const before = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), z = g.card?.root?.list.find(o => o.type === 'Zone'), r = window.__sk8.canvas.getBoundingClientRect(), wv = g.cameras.main.worldView; return { card: !!g.card, x: z ? r.left + (z.x / wv.width) * r.width : -1, y: z ? r.top + (z.y / wv.height) * r.height : -1, pads: g.children.list.filter(o => o.texture?.key?.startsWith('pad-') && o.visible).length }; });
+  if (!before.card || before.x < 0) throw new Error(`expected the title card with its back sticker (${JSON.stringify(before)})`);
+  if (before.pads) throw new Error(`${before.pads} touch pads are showing behind the title card`);
+  if (how === 'esc') await page.keyboard.press('Escape'); else if (how === 'tap') await page.touchscreen.tap(before.x, before.y); else await page.mouse.click(before.x, before.y);
+  await page.waitForFunction(() => window.__sk8.scene.isActive('menu') && !window.__sk8.scene.isActive('game'), { timeout: 10000 });
+  await wait(400);
+  const after = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return { t: g.sim.s.t, card: !!g.card, rec: g.rec?.length ?? 0, bound: document.body.classList.contains('can-pause') || document.body.classList.contains('in-game'), kept: !!localStorage.getItem('sk8scroller.lastRun'), sheet: !!document.querySelector('.panel') }; });
+  if (after.t !== 0 || after.card || after.rec || after.bound || after.kept || after.sheet) throw new Error(`back from the title card left something behind (run time, card, steps recorded, pause or flag button, a kept run, a sheet open: ${JSON.stringify(after)})`);
+};
 /** name, url query, seconds to watch, optional driver run once the game scene is up, optional viewport (default: a 1280×720 desktop), optional save to start from (localStorage, cleared afterwards) */
 const SCENARIOS = [
   ['street, bot', '?bot&seed=7', 25],
@@ -73,6 +84,26 @@ const SCENARIOS = [
     await page.waitForFunction(() => !!window.__sk8.scene.getScene('game').card, { timeout: 10000 });
     await throughCard(page, 'atx1');
   }, PHONE, { v: 2, xp: 0, best: 0, skaterId: 'rio', seenHow: true, course: 'stage', stage: 'nyc3', stages: {} }],
+  // "back" on the title card (his note, 2026-12-10): the menu again, no run started, nothing recorded, nothing stale — then the same stage
+  // started again plays as if it had never been left. Once by ESC before the run was even built, once by a tap on the sticker with the street standing ready
+  ['title card: ESC while the city is still being painted, back to the menu', '?seed=7&course=stage&stage=atx1&card=hold&nointro', 8, async page => {
+    await page.waitForFunction(() => { const g = window.__sk8.scene.getScene('game'); return !!g.card && g.prep.length === g.prepN - 3; }, { timeout: 30000 });
+    if (await page.evaluate(() => window.__sk8.scene.getScene('game').built)) throw new Error('the run was built already: this was meant to leave the card before that');
+    await backFromCard(page, 'esc');
+  }],
+  ['title card: phone sideways, tap back, then start the stage again', '?seed=7&course=stage&stage=atx2&card=stay&nointro', 24, async page => {
+    await page.waitForFunction(() => window.__sk8.scene.getScene('game').cardReadyAt >= 0, { timeout: 30000 });
+    await wait(500);
+    await backFromCard(page, 'tap');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => window.__sk8.scene.isActive('game') && window.__sk8.scene.getScene('game').cardReadyAt >= 0, { timeout: 30000 });
+    await wait(500);
+    await page.touchscreen.tap(422, 220);   // "tap to skate"
+    await page.waitForFunction(() => { const g = window.__sk8.scene.getScene('game'); return !g.card && g.sim.s.t > 0; }, { timeout: 10000 });
+    // not recorded: a tool's run must not land in runs/
+    const pads = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); g.rec = null; return g.children.list.filter(o => o.texture?.key?.startsWith('pad-') && o.visible).length; });
+    if (pads !== 2) throw new Error(`${pads} touch pads are showing once the run has started, not 2`);
+  }, PHONE],
   // turning the phone mid-run lays the picture out again; nothing may be left where the old layout had it
   ['phone turned upright and back mid-run', '?bot&seed=7', 20, async page => {
     await wait(4000); await page.setViewport(UPRIGHT);

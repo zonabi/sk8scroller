@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Sim, comboValue, NO_INPUT, type Input } from '../src/core/sim';
-import { botInput, climberInput, runBot } from '../src/core/bot';
+import { HOLD_BIT, Sim, comboKinds, comboMult, comboValue, grabBonus, NO_INPUT, type Input } from '../src/core/sim';
+import { botInput, climberInput, runBot, varietyInput } from '../src/core/bot';
 import { Recorder, analyse, inputsOf, report } from '../src/core/replay';
 import { SKATERS } from '../src/core/skaters';
 import { MAX_LEVEL, legacyLevelForXp, levelForXp, xpForLevel, xpFromRun } from '../src/core/progression';
-import { trickForSlot } from '../src/core/tricks';
+import { TRICKS, trickForSlot } from '../src/core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../src/core/tutorial';
 import { CFG, withTuning } from '../src/core/config';
 import { STAGES, stageStars } from '../src/core/stage';
@@ -77,10 +77,11 @@ describe('sim', () => {
     expect(sim.s.lives).toBe(CFG.lives - 1);
   });
 
-  it('combo value multiplies by count and decays repeats', () => {
+  it('combo value multiplies by the different tricks in it and decays repeats (before P-28: by the trick count)', () => {
     const e = (id: string, points: number) => ({ trickId: id, name: id, points });
     expect(comboValue([e('a', 100), e('b', 100)])).toBe(400);
-    expect(comboValue([e('a', 100), e('a', 100)])).toBe(Math.round(170 * 2));
+    expect(comboValue([e('a', 100), e('a', 100)])).toBe(170);
+    withTuning({ ...CFG, comboDistinct: 0 }, () => expect(comboValue([e('a', 100), e('a', 100)])).toBe(Math.round(170 * 2)));
   });
 });
 
@@ -231,7 +232,8 @@ describe('P-06 fakie', () => {
     sim.step(press({ turn: true }));
     for (let i = 0; i < 30; i++) sim.step(press({}));
     air(sim); sim.step(press({ trick: 'up' })); land(sim);
-    expect(sim.s.combo[0]).toEqual({ trickId: 'fakie-mute', name: 'Fakie Mute Grab', points: 150 * 1.25 });
+    expect(sim.s.combo[0]).toEqual({ trickId: 'fakie-mute', name: 'Fakie Mute Grab', points: 150 * (1 + CFG.fakieBonus) });
+    expect(CFG.fakieBonus).toBe(0.15);   // P-26
   });
   it('a left swipe that turns you, then an immediate jump, is a trick — the turn is undone', () => {
     const sim = mk(1, 2);
@@ -593,7 +595,12 @@ describe('stages (T-23)', () => {
     expect(types(sim, 300, press({ jumpPressed: true }))).toEqual([]);   // rolling on past the line: no input, no events
     expect(sim.totalScore).toBe(score);
     expect(sim.s.mode).toBe('ground');
-    expect(stageStars(STAGES[0], { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t })[0]).toBe(true);
+    // the first star: before T-27d just the finish; since, a banked combo multiplied by the stage's goal (this bot's best is short of it)
+    const r = { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t, mult: sim.s.bestMult };
+    withTuning({ ...CFG, starCombo: 0 }, () => expect(stageStars(STAGES[0], r)[0]).toBe(true));
+    expect(sim.s.bestMult).toBeGreaterThanOrEqual(2); expect(sim.s.bestMult).toBeLessThan(4);
+    expect(stageStars(STAGES[0], r)[0]).toBe(false);
+    expect(stageStars(STAGES[0], { ...r, mult: 4 })[0]).toBe(true);
   });
   it('out of lives before any checkpoint: back to the start with every life, not game over', () => {
     const sim = stage();
@@ -1035,7 +1042,7 @@ describe('T-32: trial ledges', () => {
     const ledges = lv.features.filter(f => f.kind === 'ledge'), shop = (f: typeof ledges[number]) => lv.features.some(g => g.skin === 'awning' && g.x < f.x + f.w && g.x + g.w > f.x);
     expect(ledges.slice(0, 8).map(f => f.step)).toEqual(['raised', 'setback', 'raised', 'setback', 'raised', 'setback', 'raised', 'setback']);
     expect(ledges.slice(0, 4).map(shop)).toEqual([true, true, false, false]);
-    for (const course of ['street', 'stacks', 'stage', 'slopes'] as const) { const o = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course }).level; o.ensure(9000); expect(o.features.some(f => f.step)).toBe(false); }
+    for (const course of ['street', 'stacks', 'stage', 'slopes'] as const) { const o = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course }).level; o.ensure(9000); expect(o.features.some(f => f.step && f.look !== 'planter-tub')).toBe(false); }   // (T-32d: a stage's tub planters are set back too)
   });
 });
 
@@ -1077,5 +1084,199 @@ describe('T-23b: buildings on a stage', () => {
       expect(sim.s.finished).toBe(true);
       expect(sim.s.lives).toBe(CFG.lives);
     }
+  });
+});
+
+describe('P-25: held grabs', () => {
+  type Ev = ReturnType<Sim['step']>[number];
+  const UP = HOLD_BIT.up;
+  /** Jump, press the up grab on the first air step, keep its button down for `down` steps from the press (0 = a tap), then let go and play to the ground. */
+  const grab = (down: number, opts: { dir?: 'up' | 'left' | 'right' | 'down'; level?: number; vy?: number } = {}) => {
+    const sim = mk(1, opts.level ?? 1), dir = opts.dir ?? 'up', bit = HOLD_BIT[dir], ev: Ev[] = [];
+    sim.step(press({ jumpPressed: true }));
+    if (opts.vy) sim.s.vy = opts.vy;
+    let n = 0;
+    ev.push(...sim.step(press({ trick: dir, trickDown: down > 0 ? bit : 0 }))); n++;
+    while (sim.s.mode === 'air') { ev.push(...sim.step(press({ trickDown: n < down ? bit : 0 }))); n++; }
+    return { sim, ev, steps: n, done: ev.find(e => e.type === 'airTrickDone') as Extract<Ev, { type: 'airTrickDone' }> | undefined, bail: ev.find(e => e.type === 'bail') };
+  };
+  it('the grabs are the five air tricks with a hand on a skate; spins and flips are not', () => {
+    expect(Object.values(TRICKS).filter(t => t.grab).map(t => t.id).sort()).toEqual(['liukang', 'mute', 'rocket', 'safety', 'stale']);
+    for (const t of Object.values(TRICKS)) if (t.grab) expect(t.type).toBe('air');
+  });
+  it('a tap is exactly the trick it always was, switch on or off, and so is a button let go before the trick ends', () => {
+    const tap = grab(0), short = grab(10), off = withTuning({ ...CFG, grabHold: 0 }, () => grab(0)), heldOff = withTuning({ ...CFG, grabHold: 0 }, () => grab(30));
+    expect(tap.done).toEqual({ type: 'airTrickDone', trickId: 'mute', fakie: false });
+    expect(tap.sim.s.combo).toEqual([{ trickId: 'mute', name: 'Mute Grab', points: 150 }]);
+    expect(short.sim.s).toEqual(tap.sim.s); expect(off.sim.s).toEqual(tap.sim.s);
+    expect(heldOff.sim.s).toEqual(tap.sim.s);                      // switched off, the button staying down means nothing
+    expect(withTuning({}, () => grab(30)).sim.s.combo[0].points).toBe(150);   // nor to a recording from before P-25
+  });
+  it('held past its length the grab stays, and earns grabHoldRate of its points per second held', () => {
+    const tap = grab(0), a = grab(26), b = grab(34);
+    for (const g of [a, b]) { expect(g.bail).toBeUndefined(); expect(g.sim.s.mode).toBe('ground'); }
+    // mute lasts 0.3 s: it would end on the 19th step after the press, and every step from that one with the button down is a step held
+    expect(a.done!.held).toBeCloseTo(7 * CFG.dt, 5); expect(b.done!.held).toBeCloseTo(15 * CFG.dt, 5);
+    expect(a.sim.s.combo[0].points).toBeCloseTo(150 * (1 + CFG.grabHoldRate * 7 * CFG.dt), 5);
+    expect(b.sim.s.combo[0].points).toBeCloseTo(150 * grabBonus(15 * CFG.dt), 5);
+    expect(b.sim.s.combo[0].points).toBeGreaterThan(a.sim.s.combo[0].points); expect(a.sim.s.combo[0].points).toBeGreaterThan(tap.sim.s.combo[0].points);
+    expect(a.sim.s.combo.length).toBe(1);
+    // while it is held the trick is still there, in its pose, with nothing left to run
+    const mid = mk(); mid.step(press({ jumpPressed: true })); mid.step(press({ trick: 'up', trickDown: UP })); run(mid, 24, press({ trickDown: UP }));
+    expect(mid.s.airTrick).toMatchObject({ id: 'mute', holding: true, timeLeft: 0 });
+    expect(mid.s.airTrick!.held).toBeCloseTo(6 * CFG.dt, 5);
+    expect(mid.s.combo).toEqual([]);
+    // a third of a second held is a good half again; a long hold off something high is a few times the trick, not tens
+    expect(grabBonus(0.4)).toBeCloseTo(1.6, 6); expect(grabBonus(1.5)).toBeLessThan(4);
+    // fakie pays its bonus on the whole of it
+    const f = mk(); f.step(press({ turn: true })); run(f, 30); f.step(press({ jumpPressed: true })); f.step(press({ trick: 'up', trickDown: UP })); run(f, 25, press({ trickDown: UP })); while (f.s.mode === 'air') f.step(press({}));
+    expect(f.s.combo[0].points).toBeCloseTo(150 * (1 + CFG.fakieBonus) * grabBonus(7 * CFG.dt), 5);
+  });
+  it('let go before the ground — even on the step you touch down — and it lands clean; still holding at touchdown is a slam', () => {
+    const tap = grab(0), L = tap.steps;                             // the jump is the same length whatever the hands do
+    const into = grab(999);
+    expect(into.steps).toBe(L);
+    expect(into.bail).toEqual({ type: 'bail', reason: 'sketchy' });
+    expect(into.sim.s.combo).toEqual([]);
+    for (const early of [1, 2, 3, 6, 10]) {
+      const g = grab(L - early);                                    // early 1: the button comes up on the touchdown step itself
+      expect(g.bail, `released ${early} step(s) before`).toBeUndefined();
+      expect(g.ev.some(e => e.type === 'land'), `released ${early}`).toBe(true);
+      expect(g.done!.held, `released ${early}`).toBeGreaterThan(0.2);
+    }
+    // the knob: a longer tuck-out means letting go that much sooner (120 ms against 100 ms of landing forgiveness: two steps before, not one)
+    withTuning({ ...CFG, grabTuckMs: 120 }, () => { expect(grab(L - 1).bail).toBeTruthy(); expect(grab(L - 2).bail).toBeTruthy(); expect(grab(L - 3).bail).toBeUndefined(); });
+    // holding a grab onto a rail slams too
+    const r = mk(); r.level.add('rail', 60, 400, 24);
+    r.step(press({ jumpPressed: true })); r.step(press({ trick: 'up', trickDown: UP }));
+    const ev: Ev[] = []; for (let i = 0; i < 80 && r.s.mode === 'air'; i++) ev.push(...r.step(press({ trickDown: UP })));
+    expect(ev.find(e => e.type === 'bail')).toEqual({ type: 'bail', reason: 'sketchy' });
+    expect(ev.some(e => e.type === 'grindStart')).toBe(false);
+  });
+  it('only grabs hold, only their own button holds them, and a grab is held once', () => {
+    const spin = grab(40, { dir: 'left' });                          // the 180 at level 1
+    expect(spin.done).toEqual({ type: 'airTrickDone', trickId: 'spin180', fakie: false });
+    expect(spin.sim.s.combo[0].points).toBe(120);
+    // another trick button being down does not hold the up grab
+    const other = mk(); other.step(press({ jumpPressed: true })); other.step(press({ trick: 'up', trickDown: HOLD_BIT.right })); run(other, 25, press({ trickDown: HOLD_BIT.right }));
+    expect(other.s.airTrick).toBeNull(); expect(other.s.combo[0].points).toBe(150);
+    // let go and pressed again in the tuck-out: it finishes all the same
+    const again = mk(); again.step(press({ jumpPressed: true })); again.s.vy = 520; again.step(press({ trick: 'up', trickDown: UP }));
+    run(again, 24, press({ trickDown: UP })); run(again, 1, press({})); run(again, 10, press({ trickDown: UP }));
+    expect(again.s.airTrick).toBeNull(); expect(again.s.combo.length).toBe(1);
+    expect(again.s.combo[0].points).toBeCloseTo(150 * grabBonus(6 * CFG.dt), 5);
+    // higher grabs hold as well (Rocket Air is the up slot from level 3)
+    const rocket = grab(44, { level: 3, vy: 520 });
+    expect(rocket.done!.trickId).toBe('rocket'); expect(rocket.done!.held).toBeCloseTo(19 * CFG.dt, 5);
+  });
+  it('a trick pressed while a grab is held waits for the release, then follows the tuck-out', () => {
+    const sim = mk(), ev: Ev[] = [];
+    sim.step(press({ jumpPressed: true })); sim.s.vy = 640;          // plenty of air
+    sim.step(press({ trick: 'up', trickDown: UP }));
+    for (let i = 0; i < 22; i++) ev.push(...sim.step(press({ trickDown: UP })));
+    ev.push(...sim.step(press({ trick: 'right', trickDown: UP | HOLD_BIT.right })));
+    for (let i = 0; i < 20; i++) ev.push(...sim.step(press({ trickDown: UP })));   // far longer than the 150 ms queue
+    expect(ev.some(e => e.type === 'airTrickDone')).toBe(false);
+    for (let i = 0; i < 8; i++) ev.push(...sim.step(press({})));
+    expect(ev.filter(e => e.type === 'airTrickDone' || e.type === 'airTrickStart').map(e => (e as { trickId: string }).trickId)).toEqual(['mute', 'stale']);
+    while (sim.s.mode === 'air') ev.push(...sim.step(press({})));
+    expect(ev.some(e => e.type === 'bail')).toBe(false);
+    expect(sim.s.combo.map(c => c.trickId)).toEqual(['mute', 'stale']);
+  });
+  it('a recording carries the held button: it round-trips, replays exactly, and one from before P-25 decodes as nothing held', () => {
+    const sim = mk(1, 1), rec = new Recorder(), go = (p: Partial<Input>) => sim.step(rec.push({ ...NO_INPUT, jumpHeld: true, ...p }));
+    for (let i = 0; i < 20; i++) go({});
+    go({ jumpPressed: true }); go({ trick: 'up', trickDown: UP });
+    for (let i = 0; i < 26; i++) go({ trickDown: UP | HOLD_BIT.right });
+    for (let i = 0; i < 60; i++) go({});
+    const saved = JSON.parse(JSON.stringify(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, sim)));
+    const back = [...inputsOf(saved)];
+    expect(back.length).toBe(108);
+    expect(back[21]).toEqual({ ...NO_INPUT, jumpHeld: true, trick: 'up', trickDown: UP });
+    expect(back.filter(i => i.trickDown === (UP | HOLD_BIT.right)).length).toBe(26);
+    expect(back.filter(i => i.trickDown).length).toBe(27);
+    expect(sim.s.score).toBeGreaterThan(150);                       // banked: the held grab alone, ×1
+    const a = analyse(saved);
+    expect(a.exact).toBe(true);
+    expect(a.counts['grabs held']).toBe(1);
+    expect(a.log.find(e => e.kind === 'airTrickDone')!.detail).toMatch(/^Mute Grab held 0\.\d\d s$/);
+    // an old recording: flags below 256 only, so no button is ever held — and with the switch on by default it still replays as a tap
+    const old = { ...saved, steps: saved.steps.map((v: number, k: number) => (k % 3 === 1 ? v & 255 : v)) };
+    expect([...inputsOf(old)].every(i => !i.trickDown)).toBe(true);
+    const tapSim = mk(1, 1); for (const i of inputsOf(old)) tapSim.step(i);
+    expect(tapSim.s.score).toBe(150);
+    // held into the ground, the report says so
+    const s2 = mk(1, 1), r2 = new Recorder(), go2 = (p: Partial<Input>) => s2.step(r2.push({ ...NO_INPUT, jumpHeld: true, ...p }));
+    go2({ jumpPressed: true }); go2({ trick: 'up', trickDown: UP }); for (let i = 0; i < 70; i++) go2({ trickDown: UP });
+    const a2 = analyse(r2.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, s2));
+    expect(a2.bails.length).toBe(1); expect(a2.bails[0].detail).toMatch(/still holding Mute Grab/);
+  });
+  it('no bot holds a grab', () => {
+    for (const play of [botInput, climberInput, varietyInput]) {
+      const sim = new Sim({ seed: 5, skater: SKATERS[0], playerLevel: 1 });
+      for (let i = 0; i < 40 * 60; i++) { const input = play(sim); expect(input.trickDown ?? 0).toBe(0); for (const e of sim.step(input)) if (e.type === 'airTrickDone') expect(e.held).toBeUndefined(); }
+    }
+  });
+});
+
+describe('P-26, P-27, P-28: fakie pays 15%, a combo banks after 0.4 s, and only different tricks build the multiplier', () => {
+  const e = (id: string, points = 100) => ({ trickId: id, name: id, points });
+  it('P-27: the combo banks 0.4 s after landing (0.9 s before, which recordings carry)', () => {
+    expect(CFG.comboGrace).toBe(0.4);
+    const steps = (): number => {
+      const sim = mk(); sim.step(press({ jumpPressed: true })); sim.step(press({ trick: 'up' }));
+      let landed = -1;
+      for (let i = 0; i < 300; i++) { const ev = sim.step(press({})); if (ev.some(x => x.type === 'land')) landed = i; if (ev.some(x => x.type === 'bank')) return i - landed; }
+      return -1;
+    };
+    expect(steps()).toBe(25);                                       // 0.4 s, and the step that lands
+    withTuning({ ...CFG, comboGrace: 0.9 }, () => expect(steps()).toBe(54));
+    // inside the window the next trick joins the combo; past it, it starts a new one
+    const chain = (wait: number) => { const sim = mk(); const hop = () => { sim.step(press({ jumpPressed: true })); sim.step(press({ trick: 'up' })); while (sim.s.mode === 'air') sim.step(press({})); }; hop(); run(sim, wait); hop(); return sim.s.combo.length; };
+    expect(chain(20)).toBe(2); expect(chain(26)).toBe(1);
+  });
+  it('P-28: the multiplier is the number of different tricks, capped; repeats add their (decayed) points and nothing to it', () => {
+    expect(comboKinds([])).toBe(0); expect(comboMult([])).toBe(0);
+    expect(comboMult([e('a'), e('a'), e('a')])).toBe(1);
+    expect(comboMult([e('a'), e('b'), e('a'), e('c'), e('b')])).toBe(3);
+    expect(comboValue([e('a'), e('b'), e('a')])).toBe(Math.round((100 + 100 + 70) * 2));
+    expect(comboValue([e('a'), e('a'), e('a')])).toBe(Math.round(100 + 70 + 49));
+    const ten = Array.from({ length: 10 }, (_, i) => e(`t${i}`));
+    expect(comboMult(ten)).toBe(CFG.comboMultCap); expect(comboMult(ten.slice(0, 5))).toBe(5);
+    // the same trick done fakie is a different trick
+    expect(comboMult([e('soul'), e('fakie-soul')])).toBe(2);
+    // a number is a count already worked out (the old call)
+    expect(comboMult(3)).toBe(3); expect(comboMult(12)).toBe(8);
+    // as before, and for a recording that never heard of the switch: every trick counts
+    withTuning({ ...CFG, comboDistinct: 0 }, () => { expect(comboMult([e('a'), e('a'), e('a')])).toBe(3); expect(comboValue([e('a'), e('a')])).toBe(340); });
+    withTuning({}, () => expect(comboMult([e('a'), e('a'), e('a')])).toBe(3));
+  });
+  it('P-28 in play: mashing one grind and one grab stays at ×2 while four different tricks reach ×4; the bank event says what was applied; sim.mult is the live one', () => {
+    const play = (switches: ('up' | 'down' | 'left' | 'right')[]) => {
+      const sim = mk(3); sim.level.add('rail', 120, 900, 24);
+      const ev: ReturnType<Sim['step']> = []; let i = 0, mult = 0;
+      for (let n = 0; n < 900 && !ev.some(x => x.type === 'bank' || x.type === 'bail'); n++) {
+        const s = sim.s, input = press({ balance: Math.max(-1, Math.min(1, -(s.balance * 6 + s.balanceVel * 2))) });
+        if (s.mode === 'ground' && s.x < 120 && 120 - s.x <= s.speed * 0.3) input.jumpPressed = true;
+        if (s.mode === 'air' && !s.airTrick && s.vy > 180 && s.x < 120) input.trick = 'up';
+        if (s.mode === 'grind' && s.switchAge > 0.4 && s.stanceTime > 0.4 && i < switches.length) input.trick = switches[i++];
+        ev.push(...sim.step(input)); mult = Math.max(mult, sim.mult);
+      }
+      return { bank: ev.find(x => x.type === 'bank') as Extract<ReturnType<Sim['step']>[number], { type: 'bank' }>, mult, sim };
+    };
+    const mash = play(['down', 'up', 'down', 'up']), vary = play(['down', 'left', 'right']);
+    expect(mash.bank.count).toBe(6); expect(mash.bank.mult).toBe(3);      // mute, soul (the grab picks the stance), makio — then the same two again
+    expect(vary.bank.count).toBe(5); expect(vary.bank.mult).toBe(5);      // mute, soul, makio, royale, mizou
+    expect(vary.mult).toBe(5); expect(vary.sim.mult).toBe(0);             // live while it builds; nothing in hand once banked
+    expect(vary.sim.s.bestMult).toBe(5); expect(mash.sim.s.bestMult).toBe(3);
+    withTuning({ ...CFG, comboDistinct: 0 }, () => expect(play(['down', 'up', 'down', 'up']).bank.mult).toBe(6));
+  });
+  it('the variety bot is the climbing bot with more tricks: same jumps, a bigger multiplier, and the other bots are untouched', () => {
+    const best = (play: (s: Sim) => Input) => { const sim = new Sim({ seed: 2, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: 'stage1' }); for (let i = 0; i < 240 * 60 && !sim.s.finished; i++) sim.step(play(sim)); return sim; };
+    const c = best(climberInput), v = best(varietyInput);
+    expect(v.s.finished).toBe(true);
+    expect(c.s.bestMult).toBeLessThan(4); expect(v.s.bestMult).toBeGreaterThanOrEqual(4);
+    expect(v.totalScore).toBeGreaterThan(c.totalScore * 2);
+    expect(stageStars(STAGES[0], { finished: true, score: v.totalScore, bails: 0, continues: v.s.continues, seconds: v.s.t, mult: v.s.bestMult })[0]).toBe(true);
   });
 });

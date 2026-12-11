@@ -32,7 +32,7 @@ const DEF = {
   balanceDamp: 6, // was 4 before P-01 (recordings carry their own value)
   grindPointsRate: 1.0, // fraction of a trick's points earned per second held
   // combos
-  comboGrace: 0.9, // seconds on the ground before a combo banks
+  comboGrace: 0.4, // seconds on the ground before a combo banks (0.9 until P-27; recordings carry their own value)
   repeatPenalty: 0.7,
   // bails
   lives: 3,
@@ -62,7 +62,7 @@ const DEF = {
   pushCooldown: 4,          // seconds from one push to the next (P-05b: 2.2 → 4, so the P-23 jump bonus, which lasts 2.5 s, cannot be kept up by pushing non-stop)
   // P-06 fakie: roll backwards, same direction
   fakieEnabled: 1,          // turning round, and 180s/540s leaving you fakie
-  fakieBonus: 0.25,         // extra points for anything done fakie, as a fraction
+  fakieBonus: 0.15,         // extra points for anything done fakie, as a fraction (0.25 until P-26; recordings carry their own value)
   fakieBalance: 0.15,       // how much faster a lean runs away when grinding fakie
   // P-12 turn round in the air; jump on the very last frame of a rail
   airTurn: 1,               // the turn input in the air does a 180 (always available, whatever the left trick slot holds)
@@ -158,6 +158,17 @@ const DEF = {
   stageSet: 2,              // 2 = the six stages as rebuilt after S15: longer, harder toward the end, a finale, tall lines in Austin. 1 = the six stages as first laid out (0.25.0), which is what earlier recordings were played on
   // T-27c the third star is for the pick-ups
   starPickups: 1,           // 1 = the third star is every pick-up collected by the finish. 0 = it is "no restarts", as before (also what a stage with no pick-ups falls back to)
+  // P-25 held grabs: keep the trick button down and the grab is held, earning more the longer it is
+  grabHold: 1,              // 1 = a grab (TrickDef.grab) whose button is still down when it would finish is held instead, until the button is let go. 0 = every air trick ends on its own, as before
+  grabHoldRate: 1.5,        // share of the grab's own points earned per second held past its normal length (like grindPointsRate for grinds)
+  grabTuckMs: 100,          // letting go ends the grab this long afterwards (the tuck-out). With landGraceMs at 100 a release on any step up to the touchdown itself lands clean; still holding at touchdown is a slam
+  // P-28 only different tricks build the multiplier
+  comboDistinct: 1,         // 1 = a combo is multiplied by the number of DIFFERENT tricks in it (a fakie version counts as its own trick), up to comboMultCap. 0 = by the number of tricks, as before
+  // T-27d stars: the first is a combo goal, the third is five pick-ups
+  starCombo: 1,             // 1 = the first star is "bank a ×N combo" (StageDef.multGoal: ×4, ×5, ×6 by stage number). 0 = it is "finish", as before
+  starPickupsNeed: 5,       // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
+  // T-32d tub planters come back: one or two, set back against the wall, nothing to hit
+  planterTubs: 1,           // 1 = on the second set some shops have one or two tub planters you roll past (and can grind); 'shop-tubs' lays one or two set-back tubs instead of a row of 3–4 blocking ones. 0 = the layouts as before
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
@@ -167,6 +178,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
+  grabHold: 0, comboDistinct: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
   pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
@@ -183,6 +195,13 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'grabHold', group: 'P-25 Held grabs', label: 'Hold a grab for more points', kind: 'toggle', hint: 'Keep the trick button down and the grab is held; let go before you land. Still holding at touchdown is a slam. Off = every grab ends on its own (before)' },
+  { key: 'grabHoldRate', group: 'P-25 Held grabs', label: 'Points per second held', kind: 'slider', min: 0, max: 4, step: 0.1, hint: 'As a share of the grab\'s own points. 1.5 = half a second held is worth three quarters of the trick again' },
+  { key: 'grabTuckMs', group: 'P-25 Held grabs', label: 'Tuck-out after letting go (ms)', kind: 'slider', min: 0, max: 300, step: 10, hint: 'The grab ends this long after the button is released. At or under the landing forgiveness (100) a release at any moment before touchdown lands clean; higher = you must let go that much earlier' },
+  { key: 'comboDistinct', group: 'P-28 Variety builds the multiplier', label: 'Only different tricks count', kind: 'toggle', hint: 'On = the multiplier is the number of different tricks in the combo (fakie versions count as their own), up to the cap. Off = every trick adds one (before)' },
+  { key: 'starCombo', group: 'T-27d Stars', label: 'First star: bank a ×N combo', kind: 'toggle', hint: 'On = ×4 on a city\'s first stage, ×5 on its second, ×6 on its third. Off = the first star is for finishing (before)' },
+  { key: 'starPickupsNeed', group: 'T-27d Stars', label: 'Third star: how many pick-ups', kind: 'slider', min: 0, max: 8, step: 1, hint: '0 = every pick-up on the stage (before). A stage with fewer asks for all of its own' },
+  { key: 'planterTubs', group: 'T-32 Ledges', label: 'Tub planters you roll past', kind: 'toggle', hint: 'On = one or two tubs set back against the wall at some shops on the second set: nothing to hit, still grindable. Off = rows of 3–4 tubs in the way on Austin 1 and 2 (before). Applies to the next run' },
   { key: 'stageSet', group: 'T-27 Stages, second set', label: 'Which set of stages', kind: 'slider', min: 1, max: 2, step: 1, hint: '2 = the longer, harder stages built after his first play of all six. 1 = the stages as first laid out. Applies to the next run' },
   { key: 'starPickups', group: 'T-27 Stages, second set', label: 'Third star: every pick-up', kind: 'toggle', hint: 'On = the third star is for collecting every pick-up on the stage. Off = it is for finishing with no restarts (before)' },
   { key: 'pickups', group: 'T-26 Pick-ups', label: 'Pick-ups on stages', kind: 'toggle', hint: 'Balance, air and an extra life, on the harder lines. They last until the stage ends. Off = none. Applies to the next run' },
@@ -270,7 +289,7 @@ export const KNOBS: Knob[] = [
   { key: 'balanceInstability', group: 'Base feel', label: 'How fast a lean runs away', kind: 'slider', min: 3, max: 20, step: 0.5, hint: '8 before P-16, 12 until P-20' },
   { key: 'balanceTimeRamp', group: 'Base feel', label: 'Harder the longer you grind', kind: 'slider', min: 0, max: 0.6, step: 0.05, hint: 'Was 0.25 before P-20' },
   { key: 'balanceNoise', group: 'Base feel', label: 'Random wobble', kind: 'slider', min: 0, max: 30, step: 0.5, hint: '8 before P-16, 20 until P-20' },
-  { key: 'comboGrace', group: 'Base feel', label: 'Seconds before a combo banks', kind: 'slider', min: 0.3, max: 2, step: 0.1 },
+  { key: 'comboGrace', group: 'Base feel', label: 'Seconds before a combo banks', kind: 'slider', min: 0.2, max: 2, step: 0.1, hint: '0.9 until P-27' },
 ];
 
 const known = (k: string): k is CfgKey => k in DEF && k !== 'dt';

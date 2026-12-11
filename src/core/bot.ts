@@ -1,4 +1,5 @@
-import type { Input, Sim } from './sim';
+import type { Dir, Input, Sim } from './sim';
+import { trickForSlot } from './tricks';
 import { CFG } from './config';
 import { BODY_H, isGrindable, railY, type Feature } from './level';
 
@@ -144,6 +145,37 @@ export function collectorInput(sim: Sim): Input {
   if (!input.jumpPressed && target.on === 'gap' && target.x <= s.x + 300) {
     const t = (target.x - s.x) / s.speed, y = s.y + vy * t - (g * t * t) / 2, reach = CFG.pickupReach - 5;
     if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && target.y > y - reach && target.y < y + BODY_H + reach) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; }
+  }
+  return input;
+}
+
+/**
+ * P-28 / T-27d: the climbing bot with a repertoire. The other bots only ever press one trick button, so since P-28 (only
+ * different tricks build the multiplier) their combos stop at ×2 or ×3 — they say nothing about what variety pays, or about
+ * the first star ("bank a ×N combo"). This one rides the same lines and presses the same jumps as `climberInput`, but:
+ *  - in the air, where the plain bot would do its one grab, it does the first of three grabs (up, right, down) the combo does not have yet;
+ *  - on a rail it switches stance every `VARIETY_GAP` seconds (well clear of P-15's rush window) to the first stance the combo
+ *    does not have yet, while its balance is in hand, and stops switching when it has none left.
+ * It never turns fakie and never holds a grab, so a player has more to draw on than it does. It is a measure, not a baseline:
+ * nothing is tuned to keep it alive, and the fairness numbers stay with `botInput`.
+ */
+export const VARIETY_GAP = 0.35;
+const AIR_DIRS: readonly Dir[] = ['up', 'right', 'down'], GRIND_DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+export function varietyInput(sim: Sim): Input {
+  const input = climberInput(sim), s = sim.s;
+  const fresh = (type: 'grind' | 'air', dirs: readonly Dir[], fakie: boolean): Dir | null => {
+    for (const d of dirs) {
+      const tr = trickForSlot(type, d, sim.playerLevel);
+      if (!tr || tr.id === s.grindTrick) continue;
+      const id = fakie ? `fakie-${tr.id}` : tr.id;
+      if (!s.combo.some(e => e.trickId === id)) return d;
+    }
+    return null;
+  };
+  if (s.mode === 'air') { if (input.trick) input.trick = fresh('air', AIR_DIRS, s.fakie) ?? input.trick; }
+  else if (s.mode === 'grind') {
+    input.trick = null;
+    if (s.stanceTime >= VARIETY_GAP && s.switchAge >= VARIETY_GAP && Math.abs(s.balance) < 0.35) input.trick = fresh('grind', GRIND_DIRS, s.grindFakie);
   }
   return input;
 }

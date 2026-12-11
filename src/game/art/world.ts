@@ -453,9 +453,21 @@ const PLANT_ROOM = 40;
  * T-32c: a ledge dressed as a planter — his four mock-ups (`docs/concept/ledge-planters.png`). Looks only: the footprint and
  * the height are the ledge's, and the grind line is the same four bright steel rows every ledge's coping has, drawn last and
  * over everything, so no leaf ever covers it. The plants stand behind that line (the skater is drawn in front of them).
+ *
+ * Set back (`step: 'setback'`, his note of 2026-12-10: "make the planters recessed and not a blocking obstacle"): the same
+ * planter standing at the wall's foot, not out on the skating line — it stops where the pavement starts, so the whole
+ * pavement runs clear in front of it; it is hazed like the wall, the shops and the plain set-back ledge, its outline is
+ * softer than the ink of things that stand in your way, and it throws a little shade on the slabs at its foot. Only the
+ * grind line is as bright, and exactly where, it would be on any ledge. A tub also loses its feet and tapers to its base.
  */
 function planter(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number; oy: number } {
-  const LH = Math.round(f.h * K), p = new Pix(w + 4, PLANT_ROOM + LH + 3), x0 = 2, E = PLANT_ROOM + 1, G = E + LH, n = f.id;
+  const sb = f.step === 'setback', FULL = Math.round(f.h * K), LH = sb ? Math.max(6, FULL - CURB - 1) : FULL;   // LH: rows of the planter's front that show
+  const p = new Pix(w + 4, PLANT_ROOM + LH + (sb ? 4 : 3)), x0 = 2, E = PLANT_ROOM + 1, G = E + LH, n = f.id;
+  /** Set back: knock a finished part back into the wall's haze (`k` of the way: the box more than what grows in it). */
+  const haze = (q: Pix, k = 0.28): void => { if (sb) q.each((_x, _y, c) => c === -1 ? -1 : mix(c, look.haze, k * look.hazeK)); };
+  const line = sb ? mix(INK, look.haze, 0.3 * look.hazeK) : INK;
+  // its shade on the first slabs of the pavement, falling a little to the right (the light is from the upper left)
+  if (sb) for (let y = G; y < G + 3; y++) for (let x = x0 + (y - G); x < x0 + w + 2; x++) if (y === G || bayer(x, y) < (y === G + 1 ? 0.6 : 0.25)) p.set(x, y, mix(look.street.slab, INK, 0.45));
   const edge = (q: Pix, x: number, ww: number) => { for (let i = 0; i < 4; i++) q.rect(x, E + i, ww, 1, STEEL[i]); };
   /** Soil seen over the front edge, with the box's back rim behind it. */
   const bed = (q: Pix, x: number, ww: number, rim: number, y = E) => { q.rect(x, y - 4, ww, 1, rim); q.rect(x, y - 3, ww, 3, SOIL[1]); for (let i = 0; i < ww; i++) { if ((i * 7) % 5 === 0) q.set(x + i, y - 2, SOIL[0]); if ((i * 3) % 11 === 0) q.set(x + i, y - 3, SOIL[2]); } };
@@ -472,32 +484,43 @@ function planter(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number;
       q.rect(x0, E + 5, w, 1, mix(paint, INK, 0.7));                                                   // the cap's shadow on the brick
       q.rect(x0, E, w, 5, stone[1]); q.rect(x0, E + 4, w, 1, stone[0]);
       for (let x = x0 + 43; x < x0 + w - 10; x += 44) q.rect(x, E + 1, 1, 4, stone[0]);                // the cap's joints
-    });
+      haze(q);
+    }, line);
     p.part(q => {
       const k = Math.max(1, Math.round(w / 120));
       for (let i = 0; i < k; i++) sapling(q, Math.round(x0 + (w * (i + 0.5)) / k), E - 2, 20);
       for (let x = x0 + 12, i = n; x < x0 + w - 8; x += 17, i++) { if (Math.abs(((x - x0) % (w / k)) - w / k / 2) < 12) continue; grass(q, x, E - 2, 11 + (i % 3) * 3, i % 2 ? LEAF3 : LEAF); }
-    });
+      haze(q, 0.18);
+    }, line);
     edge(p, x0, w); p.rect(x0, E, w, 1, 0xfffaf0);
   } else if (f.look === 'planter-tub') {
     // C: one clay tub standing on the pavement on its feet (a row of them is a row of short ledges)
     const clay = ramp([0xc8643a, 0xb8553a, 0xc87a3a][n % 3]);
     p.part(q => {
       bed(q, x0 + 2, w - 4, clay[0]);
-      for (let y = E + 4; y < G - 2; y++) for (let x = x0 + 2; x < x0 + w - 2; x++) {
-        const t = (x - x0 - 2) / (w - 4);
-        q.set(x, y, t < 0.1 ? clay[2] : t > 0.86 ? clay[0] : t > 0.6 && bayer(x, y) < (t - 0.6) * 2.4 ? clay[0] : y >= G - 5 && bayer(x, y) < 0.5 ? clay[0] : clay[1]);
+      // set back, it stands on the wall's foot (no feet, no daylight) and draws in toward its base, as a tub does
+      const bot = sb ? G : G - 2;
+      for (let y = E + 4; y < bot; y++) {
+        const inset = sb ? 2 + Math.round(((y - E - 4) * 4) / Math.max(1, bot - E - 5)) : 2;
+        for (let x = x0 + inset; x < x0 + w - inset; x++) {
+          const t = (x - x0 - inset) / (w - 2 * inset);
+          q.set(x, y, t < 0.1 ? clay[2] : t > 0.86 ? clay[0] : t > 0.6 && bayer(x, y) < (t - 0.6) * 2.4 ? clay[0] : y >= bot - (sb ? 3 : 5) && bayer(x, y) < 0.5 ? clay[0] : clay[1]);
+        }
       }
       q.rect(x0 + 2, E + 4, w - 4, 1, mix(clay[0], INK, 0.4));                                          // shadow under the rim
-      q.rect(x0 + 8, E + 9, w - 16, 1, clay[0]); q.rect(x0 + 8, E + 10, w - 16, 1, clay[2]);           // a pressed band
-      q.rect(x0 + 5, G - 2, 6, 2, mix(clay[0], INK, 0.5)); q.rect(x0 + w - 11, G - 2, 6, 2, mix(clay[0], INK, 0.5));   // feet: daylight under it
+      if (!sb) {
+        q.rect(x0 + 8, E + 9, w - 16, 1, clay[0]); q.rect(x0 + 8, E + 10, w - 16, 1, clay[2]);         // a pressed band
+        q.rect(x0 + 5, G - 2, 6, 2, mix(clay[0], INK, 0.5)); q.rect(x0 + w - 11, G - 2, 6, 2, mix(clay[0], INK, 0.5));   // feet: daylight under it
+      } else if (LH >= 12) { q.rect(x0 + 7, E + 7, w - 14, 1, clay[0]); q.rect(x0 + 7, E + 8, w - 14, 1, clay[2]); }
+      haze(q);
       edge(q, x0, w);
-    });
+    }, line);
     p.part(q => {
       const cx = x0 + (w >> 1), s = Math.min(1, w / 50);
       if (n % 2) { bush(q, cx - Math.round(9 * s), E - 2, Math.round(8 * s), 5, LEAF2, FLOWERS[1]); bush(q, cx + Math.round(9 * s), E - 2, Math.round(8 * s), 5, LEAF2, FLOWERS[0]); bush(q, cx, E - 3, Math.round(10 * s), 7, LEAF, FLOWERS[2]); }
       else { q.rect(cx - 1, E - 9, 2, 8, ramp(0x6b4a3a)[1]); bush(q, cx, E - 7, Math.round(11 * s), 10, LEAF); bush(q, cx - Math.round(13 * s), E - 2, 6, 3, LEAF3); bush(q, cx + Math.round(13 * s), E - 2, 6, 3, LEAF3); }
-    });
+      haze(q, 0.18);
+    }, line);
     edge(p, x0, w);
   } else if (f.look === 'planter-bench') {
     // D: a slatted bench along the front of a raised bed. The seat's front edge is the grind line; the bed's wall stands behind and above it
@@ -513,16 +536,19 @@ function planter(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number;
       q.rect(x0, E - 3, w, 3, wood[2]); q.rect(x0, E - 2, w, 1, wood[1]);                               // the seat's slats from above
       for (const y of [E + 5, E + 10]) { q.rect(x0, y, w, 4, wood[1]); q.rect(x0, y, w, 1, wood[2]); q.rect(x0, y + 3, w, 1, wood[0]); for (let x = x0; x < x0 + w; x++) if ((x * 5 + y * 3) % 17 === 0) q.set(x, y + 1 + ((x >> 2) & 1), wood[0]); }
       q.rect(x0, E + 4, w, 1, mix(wood[0], INK, 0.45)); q.rect(x0, E + 9, w, 1, mix(wood[0], INK, 0.55));
-      for (let x = x0 + 80; x < x0 + w - 20; x += 80) q.rect(x, E - 3, 1, 17, mix(wood[0], INK, 0.4));   // where two boards butt
+      for (let x = x0 + 80; x < x0 + w - 20; x += 80) q.rect(x, E - 3, 1, Math.min(17, LH + 3), mix(wood[0], INK, 0.4));   // where two boards butt
+      if (sb) q.each((_x, y, c) => y >= G ? -1 : c);                                                   // set back and low: the second slat may not hang below the wall's foot
+      haze(q);
       edge(q, x0, w);
-    });
+    }, line);
     p.part(q => {
       for (let x = x0 + 14, i = n; x < x0 + w - 10; x += 19, i++) {
         if (i % 5 === 2) grass(q, x, E - BACK - 2, 10, LEAF3);
         else bush(q, x, E - BACK - 2, 10, 4 + (i % 2), i % 2 ? LEAF : LEAF2, i % 3 === 0 ? FLOWERS[0] : -1);
       }
-    });
-    p.rect(x0, E - 3, w, 1, wood[2]); edge(p, x0, w);
+      haze(q, 0.18);
+    }, line);
+    p.rect(x0, E - 3, w, 1, sb ? mix(wood[2], look.haze, 0.28 * look.hazeK) : wood[2]); edge(p, x0, w);
   } else {
     // A: a poured concrete box with a steel angle iron along its front edge, low bushes and flowers on top
     const conc = ramp(look.ledge);
@@ -536,18 +562,20 @@ function planter(f: Feature, w: number, look: CityLook): { pix: Pix; ox: number;
       q.rect(x0, E + 4, w, 1, mix(conc[0], INK, 0.35));                                                // shadow under the angle iron
       for (let x = x0 + 58; x < x0 + w - 20; x += 58) q.rect(x, E + 5, 1, LH - 5, mix(conc[0], INK, 0.2));   // pour joints
       q.rect(x0, E + 5, 2, LH - 5, conc[2]); q.rect(x0 + w - 2, E + 5, 2, LH - 5, conc[0]);
-      for (let x = x0 + 29; x < x0 + w - 8; x += 58) { q.rect(x, G - 7, 3, 2, INK); q.rect(x + 1, G - 5, 1, 4, mix(conc[0], 0x3a5a4a, 0.5)); }   // weep holes and their stains
-    });
+      if (!sb || LH >= 14) for (let x = x0 + 29; x < x0 + w - 8; x += 58) { q.rect(x, G - 7, 3, 2, INK); q.rect(x + 1, G - 5, 1, 4, mix(conc[0], 0x3a5a4a, 0.5)); }   // weep holes and their stains
+      haze(q);
+    }, line);
     p.part(q => {
       for (let x = x0 + 14, i = n; x < x0 + w - 10; x += 21, i++) {
         if (i % 4 === 3) grass(q, x, E - 2, 9, LEAF3);
         else bush(q, x, E - 2, 9 + (i % 3), 4 + (i % 2), i % 2 ? LEAF2 : LEAF, FLOWERS[i % 3]);
       }
-    });
+      haze(q, 0.18);
+    }, line);
     edge(p, x0, w);
     for (let x = x0 + 10; x < x0 + w - 4; x += 29) p.set(x, E + 2, STEEL[3]);                           // the angle iron's fixings
   }
-  return { pix: p, ox: x0, oy: PLANT_ROOM + LH + 1 };
+  return { pix: p, ox: x0, oy: PLANT_ROOM + FULL + 1 };
 }
 
 // ---- pick-ups (T-26) ----------------------------------------------------------

@@ -45,6 +45,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | To change… | Edit |
 |---|---|
 | Feel / tuning numbers | `src/core/config.ts` (never inline magic numbers). `CFG` is live and mutable — the tuning panel overrides it — so read `CFG.x` at use, never cache it |
+| Combo scoring | `comboValue` / `comboMult` in `src/core/sim.ts`: tricks add their points (repeats decay), times the number of DIFFERENT tricks in the combo up to `comboMultCap`; a combo banks after `comboGrace` on the street. A held grab (`grab: true` in `tricks.ts`, `Input.trickDown`) earns per second held. Scoring switches do not change a run's path, so a recording can be rescored under new values to compare (see S16 in `PLAYTEST.md`) |
 | Add a trick | `src/core/tricks.ts` (+ row in `docs/TRICKS.md`) |
 | Add a skater | `src/core/skaters.ts` |
 | Tutorial lessons | `src/core/tutorial.ts` (what each lesson lays out and what passes it) + `src/game/tutorialText.ts` (the prompt for pads / keys / zones) |

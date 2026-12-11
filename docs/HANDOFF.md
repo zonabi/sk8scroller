@@ -6,6 +6,15 @@ Updated 2026-12-10, version 0.24.0. Read after `CLAUDE.md`. Keep this file curre
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **It plays on a phone held either way and on a tablet** (0.22.0–0.23.1): the picture fills the screen sideways, a phone or tablet held upright gets the game on top and a deck with the pads below, and the layout follows the window mid-run. **60 fps on his Mac, and on his iPhone at Z3 upright** (2026-12-09, tall blocks included); sideways on the new layout is unmeasured, and every recording now carries its own performance numbers.
 
+## 2026-12-11: "v26 feedback" — 0.27.0
+
+S16 read (set 2: harder, as asked — first restart, 1.2 bails a minute). Built by three agents: rows P-25…P-28, T-27d, T-32d, T-39a, T-18a in `PLAYTEST.md`. **Bot-played and stills only.**
+
+- **Scoring changed:** held grabs, fakie 15%, 0.4 s grace, multiplier from different tricks. Bot scores roughly halved; second-star targets were recomputed and will need re-basing on his next recordings (a recording can be rescored under new scoring switches: the path does not change — see S16).
+- **Stars:** ×N combo · score · 5 pick-ups.
+- **Intro revision 5** is on `intro-midlayer` with videos, waiting for his word. `tools/film.ts` (on that branch) films any scene to mp4.
+- **Open with him:** does fakie count as a different trick; the first star's goal; intro approval.
+
 ## 2026-12-10 (night): his first play of the stages, set 2 — 0.26.0
 
 S15 read (one run per stage, all three stars everywhere: too easy). His notes built by three agents side by side; rows T-27b, T-27c, T-39 in `PLAYTEST.md`. **Bot-played and seen in stills only.**

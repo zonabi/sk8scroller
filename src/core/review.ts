@@ -7,11 +7,11 @@
  * Every finding carries the world x to go and look at (`?course=stage&stage=<id>` and skate there, or `&bot`).
  */
 import { CFG } from './config';
-import { botInput, climberInput, collectorInput } from './bot';
+import { botInput, climberInput, collectorInput, varietyInput } from './bot';
 import { ALLEY, BLOCK_EDGE, DROP_FROM, HILL_GRID, HILL_MAX, HILL_TOP, Level, PATTERN_SHARE, PICKUP_APART, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
 import { Sim, type Input } from './sim';
 import { SKATERS, type SkaterDef } from './skaters';
-import { stageNumber, type StageDef } from './stage';
+import { stageNumber, stageStars, type StageDef } from './stage';
 
 export type Severity = 'ERROR' | 'WARN' | 'INFO';
 export interface Finding { level: Severity; check: string; x?: number; text: string }
@@ -402,39 +402,49 @@ export function patternFindings(sub: Subject): Finding[] {
 
 // ---- bot play -----------------------------------------------------------------------------------------------------
 
-export type Bot = 'plain' | 'climber' | 'collector';
+/** 'variety' (P-28): the climbing bot with a repertoire (`varietyInput`). It is a measure of what variety pays and of the first star, not a fairness check: its slams are reported, never findings. */
+export type Bot = 'plain' | 'climber' | 'collector' | 'variety';
 const DECKS: readonly Deck[] = ['street', 'awning', '2nd', '3rd'];
-/** One bot run. `combos`: every banked combo's points; `grinds`: grinds started, by the level of the rail or ledge. */
-export interface BotRun { bot: Bot; skater: string; seed: number; finished: boolean; restarts: number; seconds: number; score: number; bails: { x: number; reason: string }[]; picked: number[]; combos: number[]; grinds: Record<Deck, number> }
-const PLAYERS: Record<Bot, (s: Sim) => Input> = { plain: botInput, climber: climberInput, collector: collectorInput };
+/**
+ * One bot run. `combos`: every banked combo's points; `sizes` and `mults` (P-28): how many tricks each had and what it was
+ * multiplied by; `mult`: the biggest multiplier banked (what the first star reads); `stars` (T-27d): the three stars the run
+ * earned (a stage only); `grinds`: grinds started, by the level of the rail or ledge.
+ */
+export interface BotRun { bot: Bot; skater: string; seed: number; finished: boolean; restarts: number; seconds: number; score: number; bails: { x: number; reason: string }[]; picked: number[]; combos: number[]; sizes?: number[]; mults?: number[]; mult?: number; stars?: [boolean, boolean, boolean]; grinds: Record<Deck, number> }
+const PLAYERS: Record<Bot, (s: Sim) => Input> = { plain: botInput, climber: climberInput, collector: collectorInput, variety: varietyInput };
 export function botRun(sub: Subject, bot: Bot, skater: SkaterDef, seed: number, maxSeconds = 300): BotRun {
   const sim = sub.def ? new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: sub.def.id }) : new Sim({ seed: sub.seed, skater, playerLevel: 1, course: sub.course });
-  const play = PLAYERS[bot], bails: BotRun['bails'] = [], picked: number[] = [], combos: number[] = [], grinds: Record<Deck, number> = { street: 0, awning: 0, '2nd': 0, '3rd': 0 };
+  const play = PLAYERS[bot], bails: BotRun['bails'] = [], picked: number[] = [], combos: number[] = [], sizes: number[] = [], mults: number[] = [], grinds: Record<Deck, number> = { street: 0, awning: 0, '2nd': 0, '3rd': 0 };
   for (let i = 0; i < maxSeconds * 60 && !sim.s.finished && sim.s.mode !== 'over' && (sub.def || sim.s.x < sub.length); i++) {
     for (const e of sim.step(play(sim))) {
       if (e.type === 'bail') bails.push({ x: R(sim.s.x), reason: e.reason });
       else if (e.type === 'pickup') picked.push(e.id);
-      else if (e.type === 'bank') combos.push(e.points);
+      else if (e.type === 'bank') { combos.push(e.points); sizes.push(e.count); mults.push(e.mult); }
       else if (e.type === 'grindStart' && sim.s.grind) grinds[deckOf(sim.s.grind)]++;
     }
   }
-  return { bot, skater: skater.name, seed, finished: sub.def ? sim.s.finished : sim.s.mode !== 'over', restarts: sim.s.continues, seconds: sim.s.t, score: sim.totalScore, bails, picked, combos, grinds };
+  const stars = sub.def ? stageStars(sub.def, { finished: sim.s.finished, score: sim.totalScore, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t, pickups: sim.s.picked, pickupsTotal: sim.level.pickups.length, mult: sim.s.bestMult }) : undefined;
+  return { bot, skater: skater.name, seed, finished: sub.def ? sim.s.finished : sim.s.mode !== 'over', restarts: sim.s.continues, seconds: sim.s.t, score: sim.totalScore, bails, picked, combos, sizes, mults, mult: sim.s.bestMult, stars, grinds };
 }
 /**
  * What one bot's runs add up to (the numbers S15 was read by hand for): median score and time, points a second, how much of a
  * score is its biggest combo and its biggest three (medians across the runs), grinds per run by level, slams, and in how many
- * runs every pick-up was collected.
+ * runs every pick-up was collected. Since P-28 / T-27d also: tricks per banked combo and the multiplier it was given (means over
+ * every combo), the biggest multiplier of a run (median, least and most across the runs), and how many runs earned each star.
  */
-export interface BotStats { runs: number; finished: number; restarts: number; slams: number; medScore: number; minScore: number; maxScore: number; medSeconds: number; perSecond: number; top1: number; top3: number; grinds: Record<Deck, number>; allPickups: number }
+export interface BotStats { runs: number; finished: number; restarts: number; slams: number; medScore: number; minScore: number; maxScore: number; medSeconds: number; perSecond: number; top1: number; top3: number; grinds: Record<Deck, number>; allPickups: number; comboSize: number; comboMult: number; bestMult: number; minBestMult: number; maxBestMult: number; stars: [number, number, number] }
 const median = (a: number[]): number => a.slice().sort((x, y) => x - y)[a.length >> 1] ?? 0;
 export function botStats(runs: readonly BotRun[], pickups: number): BotStats {
   const sc = runs.map(r => r.score), share = (r: BotRun, k: number) => (r.score > 0 ? r.combos.slice().sort((a, b) => b - a).slice(0, k).reduce((n, v) => n + v, 0) / r.score : 0);
-  const grinds = { street: 0, awning: 0, '2nd': 0, '3rd': 0 } as Record<Deck, number>;
+  const grinds = { street: 0, awning: 0, '2nd': 0, '3rd': 0 } as Record<Deck, number>, best = runs.map(r => r.mult ?? 0), mean = (a: number[]): number => (a.length ? a.reduce((n, v) => n + v, 0) / a.length : 0);
   for (const d of DECKS) grinds[d] = runs.reduce((n, r) => n + r.grinds[d], 0) / Math.max(1, runs.length);
   return {
     runs: runs.length, finished: runs.filter(r => r.finished).length, restarts: runs.reduce((n, r) => n + r.restarts, 0), slams: runs.reduce((n, r) => n + r.bails.length, 0),
     medScore: median(sc), minScore: Math.min(...sc), maxScore: Math.max(...sc), medSeconds: median(runs.map(r => r.seconds)), perSecond: median(runs.map(r => r.score / Math.max(1, r.seconds))),
     top1: median(runs.map(r => share(r, 1))), top3: median(runs.map(r => share(r, 3))), grinds, allPickups: runs.filter(r => pickups > 0 && r.picked.length >= pickups).length,
+    comboSize: mean(runs.flatMap(r => r.sizes ?? [])), comboMult: mean(runs.flatMap(r => r.mults ?? [])),
+    bestMult: median(best), minBestMult: best.length ? Math.min(...best) : 0, maxBestMult: best.length ? Math.max(...best) : 0,
+    stars: [0, 1, 2].map(k => runs.filter(r => r.stars?.[k]).length) as [number, number, number],
   };
 }
 /** T-27c: the second star of the second set — a quarter above the climbing bot's median score, to the nearest 500 (his call, 2026-12-10). */
@@ -442,9 +452,10 @@ export const secondStar = (climberMedian: number): number => Math.round((climber
 export interface Play { runs: BotRun[]; findings: Finding[]; medScore: number; medSeconds: number; collected: Record<number, string[]>; stats: Record<Bot, BotStats> }
 export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Play {
   const runs: BotRun[] = [], findings: Finding[] = [], set2 = !!sub.def?.acts, first = !!sub.def && stageNumber(sub.def) === 1;
-  const bots: readonly Bot[] = sub.level.pickups.length ? ['plain', 'climber', 'collector'] : ['plain', 'climber'];
+  const bots: readonly Bot[] = sub.level.pickups.length ? ['plain', 'climber', 'collector', 'variety'] : ['plain', 'climber', 'variety'];
   for (const bot of bots) for (const sk of SKATERS) for (const seed of seeds) runs.push(botRun(sub, bot, sk, seed));
   for (const bot of bots) {
+    if (bot === 'variety') continue;   // a measure, not a check (see `Bot`)
     const mine = runs.filter(r => r.bot === bot), unfinished = mine.filter(r => !r.finished), sent = mine.filter(r => r.restarts > 0);
     if (unfinished.length) findings.push({ level: bot === 'collector' ? 'WARN' : 'ERROR', check: 'bot', text: `the ${bot} bot did not ${sub.def ? 'finish' : 'survive'} ${unfinished.length} of ${mine.length} runs (${unfinished.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
     if (sent.length) findings.push({ level: bot === 'plain' ? 'ERROR' : 'WARN', check: 'bot', text: `the ${bot} bot was sent back to a checkpoint in ${sent.length} of ${mine.length} runs (${sent.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
@@ -465,7 +476,7 @@ export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Pla
   // pick-ups: each must be collected by somebody
   const collected: Record<number, string[]> = {};
   for (const p of sub.level.pickups) collected[p.id] = [];
-  for (const r of runs) for (const id of r.picked) { const tag = `${r.skater}${r.bot === 'climber' ? '↑' : r.bot === 'collector' ? '★' : ''}`; if (!collected[id].includes(tag)) collected[id].push(tag); }
+  for (const r of runs) if (r.bot !== 'variety') for (const id of r.picked) { const tag = `${r.skater}${r.bot === 'climber' ? '↑' : r.bot === 'collector' ? '★' : ''}`; if (!collected[id].includes(tag)) collected[id].push(tag); }
   for (const p of sub.level.pickups) if (!collected[p.id].length) findings.push({ level: 'ERROR', check: 'pickup', x: p.x, text: `no bot on any skater collected pick-up #${p.id} (${p.kind}, ${p.on}) at ${p.x},${p.y}` });
   // T-27c: "all pick-ups" is a star, so every skater must be able to get all of them in one run: the collecting bot has to have done it
   const total = sub.level.pickups.length;
@@ -477,7 +488,7 @@ export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Pla
     }
   }
   const stats = {} as Record<Bot, BotStats>;
-  for (const bot of ['plain', 'climber', 'collector'] as const) stats[bot] = botStats(runs.filter(r => r.bot === bot), total);
+  for (const bot of ['plain', 'climber', 'collector', 'variety'] as const) stats[bot] = botStats(runs.filter(r => r.bot === bot), total);
   const plain = runs.filter(r => r.bot === 'plain' && r.finished);
   return { runs, findings, medScore: median(plain.map(r => r.score)), medSeconds: median(plain.map(r => r.seconds)), collected, stats };
 }
