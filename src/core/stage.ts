@@ -224,10 +224,12 @@ export const starCombo = (def: StageDef): number => (CFG.starCombo ? def.multGoa
  */
 export const stageStars = (def: StageDef, r: StageResult): [boolean, boolean, boolean] => {
   const need = starPickups(def, r.pickupsTotal), goal = starCombo(def);
+  // T-27e (his pick, 2026-12-11): the first star is a flawless run — the finish with no bails at all. It takes the combo goal's place.
+  if (CFG.starFlawless) return [r.finished && r.bails === 0, r.finished && r.score >= def.scoreTarget, r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0)];
   return [r.finished && (!goal || (r.mult ?? 0) >= goal), r.finished && r.score >= def.scoreTarget, r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0)];
 };
 /** What each star is for, as the view prints it. `total`: the stage's real pick-up count when a level is at hand (otherwise the stage's own number). */
 export const STAR_LABELS = (def: StageDef, total?: number): [string, string, string] => {
   const all = pickupsOf(def, total), need = starPickups(def, total), goal = starCombo(def);
-  return [goal ? `×${goal} combo` : 'finish', `${def.scoreTarget} points`, need ? (need < all ? `${need} pick-ups` : `all ${all} pick-ups`) : 'no restarts'];
+  return [CFG.starFlawless ? 'no bails' : goal ? `×${goal} combo` : 'finish', `${def.scoreTarget} points`, need ? (need < all ? `${need} pick-ups` : `all ${all} pick-ups`) : 'no restarts'];
 };

@@ -18,7 +18,7 @@ const argv = process.argv.slice(2), flag = (n: string) => argv.includes(`--${n}`
 const opt = (n: string): string | undefined => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
 const named = argv.filter((a, i) => !a.startsWith('--') && !['--course', '--seeds', '--runs', '--set'].includes(argv[i - 1]));
 // the first set is reviewed as it was played: its own star rules, and the scoring its second-star targets were set against
-if (opt('set') === '1') setTuning({ stageSet: 1, starPickups: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 });
+if (opt('set') === '1') setTuning({ stageSet: 1, starPickups: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 });
 const runs = Array.from({ length: Number(opt('runs') ?? 3) }, (_, i) => i + 1);
 const course = opt('course') as Course | undefined;
 

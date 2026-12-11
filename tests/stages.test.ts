@@ -16,7 +16,7 @@ const pick = (sim: Sim, kind: Pickup['kind'], x: number, y: number): Pickup => {
 const run = (sim: Sim, steps: number, input: Input = press({})) => { const ev: SimEvent[] = []; for (let i = 0; i < steps; i++) ev.push(...sim.step(input)); return ev; };
 /** Everything this session's switches added, off: the game as it was. */
 /** The scoring and star rules the first set was built and played under (before P-25…P-28, T-27d, T-32d). */
-const RULES_1 = { starPickups: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 };
+const RULES_1 = { starPickups: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, comboDistinct: 0, comboGrace: 0.9, fakieBonus: 0.25, grabHold: 0, planterTubs: 0 };
 const before = <T>(fn: () => T): T => withTuning({ ...CFG, pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, ...RULES_1 }, fn);
 const geometry = (fs: Feature[]) => fs.map(f => [f.id, f.kind, f.x, f.w, f.h, f.h2, f.base, f.skin, f.step, f.join]);
 
@@ -789,7 +789,7 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     for (let i = 0; i < 60 * 60; i++) { a.step(collectorInput(a)); b.step(climberInput(b)); }
     expect(a.s.x).toBe(b.s.x); expect(a.s.score).toBe(b.s.score);
   });
-  it('the third star (T-27d): five pick-ups by the finish, or all of them where there are fewer; the label names the number; before T-27d every one; no pick-ups, or the switch off, and it is "no restarts" again', () => {
+  it('the third star (T-27d): five pick-ups by the finish, or all of them where there are fewer; the label names the number; before T-27d every one; no pick-ups, or the switch off, and it is "no restarts" again', () => withTuning({ ...CFG, starFlawless: 0 }, () => {
     for (const def of STAGES) {
       const total = level(def.id).pickups.length, r = { finished: true, score: 0, bails: 0, continues: 2, seconds: 90, mult: 8 }, goal = `×${3 + stageNumber(def)} combo`;
       expect(total).toBeGreaterThan(5);
@@ -829,8 +829,8 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
       expect(stageStars(def, { ...r, continues: 0, pickups: 0, pickupsTotal: 0 })[2]).toBe(true);
       expect(STAR_LABELS(def, 0)[2]).toBe('no restarts');
     }
-  });
-  it('the first star (T-27d): bank a combo multiplied ×4, ×5, ×6 by stage number; the best multiplier is kept from before a checkpoint, like the score; switched off it is "finish"', () => {
+  }));
+  it('the first star (T-27d): bank a combo multiplied ×4, ×5, ×6 by stage number; the best multiplier is kept from before a checkpoint, like the score; switched off it is "finish"', () => withTuning({ ...CFG, starFlawless: 0 }, () => {
     expect(STAGES.map(starCombo)).toEqual([4, 5, 6, 4, 5, 6]);
     expect(set1(() => STAGES.map(starCombo))).toEqual([0, 0, 0, 0, 0, 0]);
     expect(LEGACY.starCombo).toBe(0);
@@ -861,7 +861,7 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     const end = bare(); end.s.x = STAGES[0].length - 5; end.s.combo = ['a', 'b', 'c', 'd'].map(e); end.s.comboTimer = 5;
     run(end, 4);
     expect([end.s.finished, end.s.bestMult]).toEqual([true, 4]);
-  });
+  }));
   it('the second star is the climbing bot\'s median × 1.25 to the nearest 500, and the climbing bot does not reach it', () => {
     expect(secondStar(40000)).toBe(50000); expect(secondStar(39111)).toBe(49000); expect(secondStar(39500)).toBe(49500);
     const all = STAGES.map(def => ({ def, st: botPlay(stageSubject(def), [1, 2, 3]).stats }));
@@ -943,5 +943,21 @@ describe('the review, second helping', () => {
     const sub = stageSubject(stageById('nyc2'));
     sub.level.pickups[1].x = sub.level.pickups[0].x + 200;
     expect(layoutFindings(sub).filter(f => f.level === 'ERROR').map(f => f.check)).toContain('pickup');
+  });
+});
+
+describe('T-27e: the first star is a flawless run', () => {
+  const r = { finished: true, score: 0, bails: 0, continues: 0, seconds: 90, pickups: 0, pickupsTotal: 6, mult: 0 };
+  it('is earned by finishing with no bails, whatever the combo', () => {
+    for (const def of STAGES) {
+      expect(STAR_LABELS(def)[0]).toBe('no bails');
+      expect(stageStars(def, r)[0]).toBe(true);
+      expect(stageStars(def, { ...r, bails: 1, mult: 8 })[0]).toBe(false);
+      expect(stageStars(def, { ...r, finished: false })[0]).toBe(false);
+    }
+  });
+  it('switched off, the combo goal is back', () => {
+    withTuning({ ...CFG, starFlawless: 0 }, () => { expect(STAR_LABELS(STAGES[1])[0]).toBe('×5 combo'); expect(stageStars(STAGES[1], r)[0]).toBe(false); expect(stageStars(STAGES[1], { ...r, mult: 5 })[0]).toBe(true); });
+    expect(LEGACY.starFlawless).toBe(0);
   });
 });

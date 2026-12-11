@@ -584,7 +584,7 @@ describe('stages (T-23)', () => {
       expect(f.x + f.w).toBeLessThan(st.length - 300);
     }
   });
-  it('the bot reaches the finish line, passing every checkpoint, and the stage then stops scoring', () => {
+  it('the bot reaches the finish line, passing every checkpoint, and the stage then stops scoring', () => withTuning({ ...CFG, starFlawless: 0 }, () => {
     const sim = stage(3), seen: string[] = [];
     for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) seen.push(e.type);
     expect(sim.s.finished).toBe(true);
@@ -601,7 +601,7 @@ describe('stages (T-23)', () => {
     expect(sim.s.bestMult).toBeGreaterThanOrEqual(2); expect(sim.s.bestMult).toBeLessThan(4);
     expect(stageStars(STAGES[0], r)[0]).toBe(false);
     expect(stageStars(STAGES[0], { ...r, mult: 4 })[0]).toBe(true);
-  });
+  }));
   it('out of lives before any checkpoint: back to the start with every life, not game over', () => {
     const sim = stage();
     const seen = types(sim, 60 * 60, NO_INPUT);   // no input: slams into things until the lives run out

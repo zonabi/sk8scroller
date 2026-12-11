@@ -11,9 +11,9 @@ A playable browser build of the whole core loop: run, jump, grind with balance, 
 S16 read (set 2: harder, as asked — first restart, 1.2 bails a minute). Built by three agents: rows P-25…P-28, T-27d, T-32d, T-39a, T-18a in `PLAYTEST.md`. **Bot-played and stills only.**
 
 - **Scoring changed:** held grabs, fakie 15%, 0.4 s grace, multiplier from different tricks. Bot scores roughly halved; second-star targets were recomputed and will need re-basing on his next recordings (a recording can be rescored under new scoring switches: the path does not change — see S16).
-- **Stars:** ×N combo · score · 5 pick-ups.
+- **Stars:** no bails · score · 5 pick-ups.
 - **Intro revision 5** is on `intro-midlayer` with videos, waiting for his word. `tools/film.ts` (on that branch) films any scene to mp4.
-- **Open with him:** does fakie count as a different trick; the first star's goal; intro approval.
+- **Settled 2026-12-11:** fakie counts as a different trick; the first star is a flawless run, no bails (T-27e, `starFlawless`). **Open with him:** intro approval (he is reviewing the videos).
 
 ## 2026-12-10 (night): his first play of the stages, set 2 — 0.26.0
 

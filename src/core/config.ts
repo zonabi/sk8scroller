@@ -165,6 +165,7 @@ const DEF = {
   // P-28 only different tricks build the multiplier
   comboDistinct: 1,         // 1 = a combo is multiplied by the number of DIFFERENT tricks in it (a fakie version counts as its own trick), up to comboMultCap. 0 = by the number of tricks, as before
   // T-27d stars: the first is a combo goal, the third is five pick-ups
+  starFlawless: 1,          // T-27e: 1 = the first star is a flawless run: finish with no bails (his pick). 0 = whatever starCombo says
   starCombo: 1,             // 1 = the first star is "bank a ×N combo" (StageDef.multGoal: ×4, ×5, ×6 by stage number). 0 = it is "finish", as before
   starPickupsNeed: 5,       // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
   // T-32d tub planters come back: one or two, set back against the wall, nothing to hit
@@ -178,7 +179,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  grabHold: 0, comboDistinct: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
+  grabHold: 0, comboDistinct: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
   pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
@@ -199,6 +200,7 @@ export const KNOBS: Knob[] = [
   { key: 'grabHoldRate', group: 'P-25 Held grabs', label: 'Points per second held', kind: 'slider', min: 0, max: 4, step: 0.1, hint: 'As a share of the grab\'s own points. 1.5 = half a second held is worth three quarters of the trick again' },
   { key: 'grabTuckMs', group: 'P-25 Held grabs', label: 'Tuck-out after letting go (ms)', kind: 'slider', min: 0, max: 300, step: 10, hint: 'The grab ends this long after the button is released. At or under the landing forgiveness (100) a release at any moment before touchdown lands clean; higher = you must let go that much earlier' },
   { key: 'comboDistinct', group: 'P-28 Variety builds the multiplier', label: 'Only different tricks count', kind: 'toggle', hint: 'On = the multiplier is the number of different tricks in the combo (fakie versions count as their own), up to the cap. Off = every trick adds one (before)' },
+  { key: 'starFlawless', group: 'T-27d Stars', label: 'First star: no bails', kind: 'toggle', hint: 'On = finish without a single bail. Off = the ×N combo goal below' },
   { key: 'starCombo', group: 'T-27d Stars', label: 'First star: bank a ×N combo', kind: 'toggle', hint: 'On = ×4 on a city\'s first stage, ×5 on its second, ×6 on its third. Off = the first star is for finishing (before)' },
   { key: 'starPickupsNeed', group: 'T-27d Stars', label: 'Third star: how many pick-ups', kind: 'slider', min: 0, max: 8, step: 1, hint: '0 = every pick-up on the stage (before). A stage with fewer asks for all of its own' },
   { key: 'planterTubs', group: 'T-32 Ledges', label: 'Tub planters you roll past', kind: 'toggle', hint: 'On = one or two tubs set back against the wall at some shops on the second set: nothing to hit, still grindable. Off = rows of 3–4 tubs in the way on Austin 1 and 2 (before). Applies to the next run' },
