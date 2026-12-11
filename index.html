@@ -137,8 +137,12 @@
   #courses button b { display: block; font: 400 21px/1.05 "Permanent Marker", system-ui; } #courses button small { display: block; margin-top: 3px; font: 600 12px/1.2 system-ui, sans-serif; color: #54406a; }
   #courses button span:not(.stars) { flex: 1; min-width: 0; }
   #courses button em { font: 400 30px/1 "Rubik Spray Paint", system-ui; color: #c2255c; font-style: normal; width: 24px; text-align: center; }
-  #courses .stars { font-size: 22px; letter-spacing: 1px; white-space: nowrap; } #courses .stars i { font-style: normal; color: #b9ad94; } #courses .stars i.on { color: #ff7b00; text-shadow: 1px 1px 0 #1a1026; }
+  #courses .stars { font: 400 17px/1 system-ui, sans-serif; white-space: nowrap; flex: none; } #courses .stars i { font-style: normal; color: #b9ad94; } #courses .stars i.on { color: #ff7b00; text-shadow: 1px 1px 0 #1a1026; }
+  #courses button.stage b { display: flex; align-items: center; justify-content: space-between; gap: 8px; } #courses button.stage b > i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #courses .goals { display: flex; flex-wrap: wrap; gap: 1px 10px; margin-top: 4px; font-weight: 700; } #courses .goals u { text-decoration: none; white-space: nowrap; color: #7a6c8c; } #courses .goals u.on { color: #b04a00; }
   #courses button.on { background: #3dff8f; outline: 3px solid #fff; }
+  /* a tablet held upright (and any window that size) is too narrow for the sheets' own zoom above, and the course sheet's rows were small on it */
+  @media (min-width: 700px) and (max-width: 999.98px) and (min-height: 600px) { #courses .box { zoom: 1.25; } #courses .cities { gap: 8px; } #courses .city { padding: 8px 7px 10px; } #courses button.stage { padding: 8px 9px; gap: 8px; } }
   #courses .others { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 9px; } #courses button.course { min-height: 50px; background: #00d9ff; } #courses button.course b { font-size: 18px; }
   #courses button.course.on { background: #3dff8f; }
   #settings-sheet, #how { z-index: 9; background: rgba(10,6,18,.97); }   /* these can sit on top of the pause sheet */

@@ -12,7 +12,13 @@ const server = await preview({ preview: { port: PORT } });
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 const PHONE = { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, UPRIGHT = { ...PHONE, width: 390, height: 750 };
-/** name, url query, seconds to watch, optional driver run once the game scene is up, optional viewport (default: a 1280×720 desktop) */
+/** The stage title card must be up, with the run not yet under way; resolves once it has gone and the run has begun. */
+const throughCard = async (page, stage) => {
+  const up = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return [!!g.card, g.sim.s.t, g.sim.stage?.id, document.body.classList.contains('can-pause')]; });
+  if (!up[0] || up[1] !== 0 || up[2] !== stage || up[3]) throw new Error(`expected the title card for ${stage} with the run not started (card up, run time, stage, pause button: ${up})`);
+  await page.waitForFunction(() => { const g = window.__sk8.scene.getScene('game'); return !g.card && g.sim.s.t > 0; }, { timeout: 30000 });
+};
+/** name, url query, seconds to watch, optional driver run once the game scene is up, optional viewport (default: a 1280×720 desktop), optional save to start from (localStorage, cleared afterwards) */
 const SCENARIOS = [
   ['street, bot', '?bot&seed=7', 25],
   ['street, no input (slams, game over)', '?seed=7', 14],
@@ -53,6 +59,20 @@ const SCENARIOS = [
   // T-33c: Safari sideways with both bars showing (the widest picture); T-34a: a tablet upright
   ['phone sideways, squat window: slopes, bot', '?bot&seed=7&course=slopes&z=3', 25, null, { ...PHONE, width: 852, height: 283 }],
   ['tablet upright: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, { width: 768, height: 1024, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
+  // the stage title card: a stage started through it (the city painted behind the card), and NEXT on the results into the next city's first stage
+  ['title card: austin 1 from the menu, bot', '?bot&seed=7&course=stage&stage=atx1&card', 22, page => throughCard(page, 'atx1')],
+  ['title card: phone upright, austin 2, climbing bot', '?bot=climb&seed=7&course=stage&stage=atx2&card', 22, page => throughCard(page, 'atx2'), UPRIGHT],
+  ['title card: NEXT from new york 3 into austin 1 (no input)', '?nointro', 26, async page => {
+    await throughCard(page, 'nyc3');
+    // tools only: put the skater just short of the finish line, so the results and their NEXT come up. Not recorded: a run that was moved by hand does not replay, and must not land in runs/
+    await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); g.rec = null; g.sim.s.x = g.sim.stage.length - 40; });
+    await page.waitForFunction(() => window.__sk8.scene.getScene('game').sim.s.finished, { timeout: 20000 });
+    let n = 0;
+    for (let i = 0; i < 150 && n !== 3; i++) { await wait(100); n = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'), b = g.children.list.filter(o => o.type === 'Image' && o.input?.enabled).sort((a, b) => a.x - b.x); if (b.length === 3) b[1].emit('pointerdown'); return b.length; }); }
+    if (n !== 3) throw new Error(`the results show ${n} buttons, not AGAIN · NEXT · menu`);
+    await page.waitForFunction(() => !!window.__sk8.scene.getScene('game').card, { timeout: 10000 });
+    await throughCard(page, 'atx1');
+  }, PHONE, { v: 2, xp: 0, best: 0, skaterId: 'rio', seenHow: true, course: 'stage', stage: 'nyc3', stages: {} }],
   // turning the phone mid-run lays the picture out again; nothing may be left where the old layout had it
   ['phone turned upright and back mid-run', '?bot&seed=7', 20, async page => {
     await wait(4000); await page.setViewport(UPRIGHT);
@@ -64,13 +84,14 @@ const SCENARIOS = [
 ];
 
 let failed = 0;
-for (const [name, query, secs, drive, view] of SCENARIOS) {
+for (const [name, query, secs, drive, view, save] of SCENARIOS) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;   // ONLY="phone turned" npm run qa plays just the scenarios whose name has that in it
   const page = await browser.newPage();
   await page.setViewport(view ?? { width: 1280, height: 720 });
   const errors = [], found = new Map();
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  if (save) await page.evaluateOnNewDocument(sv => { if (!sessionStorage.getItem('qa-save')) { sessionStorage.setItem('qa-save', '1'); localStorage.setItem('sk8scroller.save.v1', sv); } }, JSON.stringify(save));
   await page.goto(base + query);
   await wait(1200);
   await page.keyboard.press('Space');
@@ -90,6 +111,7 @@ for (const [name, query, secs, drive, view] of SCENARIOS) {
   for (const f of found.values()) console.log(`        ${f}`);
   for (const e of errors.slice(0, 5)) console.log(`        console: ${e}`);
   if (!ok) failed++;
+  if (save) await page.evaluate(() => localStorage.removeItem('sk8scroller.save.v1'));
   await page.close();
 }
 

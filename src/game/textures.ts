@@ -76,7 +76,8 @@ export function cityKey(name: string, city: CityArt = NYC): string {
 /**
  * A city's backdrop, split into labelled steps so a loading screen can show real progress (one step per frame). Each step
  * is safe to run twice. New York's run at boot (BootScene); another city's the first time a stage there is started,
- * behind the menu's own loading line (MenuScene), never during a run.
+ * behind that stage's title card (GameScene.cardFrame, game/card.ts), never during a run. A run started without a card
+ * (the tools, the bot) paints whatever is missing in one go as its world is built (`makeTextures`), still before it starts.
  */
 export function textureSteps(scene: Phaser.Scene, city: CityArt = NYC): [label: string, run: () => void][] {
   const has = (k: string) => scene.textures.exists(cityKey(k, city)), put = (k: string, p: Pix) => pixTex(scene, cityKey(k, city), p);

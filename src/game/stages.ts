@@ -1,8 +1,8 @@
 import { COURSES } from '../core/level';
-import { STAGES, stageById, type StageDef } from '../core/stage';
+import { STAGES, STAR_LABELS, stageById, type StageDef } from '../core/stage';
 import { cityArt } from './art/cities';
 import { actionOf, openPanel } from './panels';
-import type { Save } from './storage';
+import { starsGot, type Save } from './storage';
 
 /** What SKATE starts: an endless or test course, or one stage. */
 export interface Pick { course: Save['course']; stage: string }
@@ -46,8 +46,10 @@ export function openCoursePicker(save: Save, onClose: (pick?: Pick) => void): vo
   const p = openPanel('courses', e => { if (e.key === 'Escape' || e.key === 'c' || e.key === 'C') { e.preventDefault(); close(); } });
   const cur = save.course === 'stage' ? stageById(save.stage).id : '';
   const stageRow = (s: StageDef, i: number): string => {
-    const got = save.stages[s.id], blurb = (s as { blurb?: string }).blurb ?? `finish line · ${s.checkpoints.length} checkpoint${s.checkpoints.length === 1 ? '' : 's'}`;
-    return `<button class="stage${s.id === cur ? ' on' : ''}" data-a="stage:${esc(s.id)}"><em>${i + 1}</em><span><b>${esc(s.name)}</b><small>${esc(blurb)}${got?.best ? ` · best ${got.best}` : ''}</small></span>${stars(got?.stars ?? 0)}</button>`;
+    const got = save.stages[s.id], lit = starsGot(got), blurb = (s as { blurb?: string }).blurb ?? `finish line · ${s.checkpoints.length} checkpoint${s.checkpoints.length === 1 ? '' : 's'}`;
+    // what each star is for, lit when earned: each label keeps to one line and the three wrap as the row's width allows, whatever they say
+    const goals = STAR_LABELS(s).map((l, k) => `<u class="${lit[k] ? 'on' : ''}">★ ${esc(String(l))}</u>`).join('');
+    return `<button class="stage${s.id === cur ? ' on' : ''}" data-a="stage:${esc(s.id)}"><em>${i + 1}</em><span><b><i>${esc(s.name)}</i>${stars(got?.stars ?? 0)}</b><small>${esc(blurb)}${got?.best ? ` · best ${got.best}` : ''}</small><small class="goals">${goals}</small></span></button>`;
   };
   const cities = citiesWithStages().map(c => `<section class="city city-${esc(c.id)}"><h3>${esc(c.name)}<small>${c.stages.reduce((n, s) => n + (save.stages[s.id]?.stars ?? 0), 0)} / ${c.stages.length * 3} ★</small></h3>${c.stages.map(stageRow).join('')}</section>`).join('');
   const others = COURSES.filter(c => c.id !== 'stage').map(c => `<button class="course${save.course === c.id ? ' on' : ''}" data-a="course:${esc(c.id)}"><b>${esc(c.name)}</b><small>${esc(c.blurb)}</small></button>`).join('');

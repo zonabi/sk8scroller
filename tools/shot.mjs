@@ -98,6 +98,29 @@ for (const [name, x] of [['austin-1', 700], ['austin-hill', 1150], ['austin-2', 
   for (let i = 0; i < 1200 && (await stageX()) < x; i++) await wait(50);
   await page.screenshot({ path: `${out}/${name}.png` });
 }
+// the stage title card. The tools' URLs get none unless they ask with &card (&card=stay keeps it up until a key, &card=hold stops it part-way
+// through the painting): New York (painted at boot), then Austin — being painted behind the card, standing ready, and the first moment of the run
+const cardReady = () => page.waitForFunction(() => window.__sk8.scene.getScene('game').cardReadyAt >= 0, { timeout: 60000 });
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=nyc2&card=stay');
+await wait(1500);
+await page.keyboard.press('Space');
+await cardReady(); await wait(600);
+await page.screenshot({ path: `${out}/card-newyork.png` });
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=atx2&card=hold');
+await wait(1500);
+await page.keyboard.press('Space');
+await page.waitForFunction(() => { const g = window.__sk8.scene.getScene('game'); return !!g.card && g.prep.length === g.prepN - 3; }, { timeout: 60000 });
+await wait(300);
+await page.screenshot({ path: `${out}/card-austin-painting.png` });
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=atx2&card=stay');
+await wait(1500);
+await page.keyboard.press('Space');
+await cardReady(); await wait(600);
+await page.screenshot({ path: `${out}/card-austin.png` });
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => !window.__sk8.scene.getScene('game').card, { timeout: 60000 });
+await wait(250);
+await page.screenshot({ path: `${out}/card-go.png` });
 // no input on a stage: slams until the lives run out, and is sent back to the start instead of ending
 await page.goto('http://localhost:4179/?seed=7&course=stage');
 await wait(1200);

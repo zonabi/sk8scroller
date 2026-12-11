@@ -11,14 +11,15 @@ import { TRICKS, TRICK_LIST } from '../core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
 import { cityArt, type CityArt } from './art/cities';
+import { CARD_MIN_MS, StageCard, stageOf, star, wrap2 } from './card';
 import { PICKUP_COLOR, checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
 import { CAM_MAX, World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
-import { loadSave, writeSave } from './storage';
-import { PICKUP_KEYS, SPRITE, WALL_H, artTexture, cityKey, dropFeatureTexture, featureTexture, hasFakieVersion, pickupTextures, skaterTex, slopeArt, streetHighKey, terrainTextures, warmSkater, type SkaterFrame } from './textures';
+import { loadSave, starsGot, writeSave } from './storage';
+import { PICKUP_KEYS, SPRITE, WALL_H, artTexture, cityKey, cityReady, dropFeatureTexture, featureTexture, hasFakieVersion, pickupTextures, skaterTex, slopeArt, streetHighKey, terrainTextures, textureSteps, warmSkater, type SkaterFrame } from './textures';
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
@@ -125,18 +126,58 @@ export class GameScene extends Phaser.Scene {
   private tutKind: ControlKind = 'keys';
   private tutLefty = false;
   private tutTitle!: Graf; private tutHow!: Graf; private tutStep!: Graf;
+  /**
+   * The stage title card, while it is up (game/card.ts). Until it has gone nothing runs: `update` only does the work
+   * queued in `prep` (the city's art, then this run's own, one step a frame) and keeps the card's clock.
+   */
+  private card: StageCard | null = null;
+  private prep: (() => void)[] = [];
+  private prepN = 0;
+  /** ms the card has been up, ms of that when the street stood ready behind it (-1 = not yet), and a tap or key asking to get going. */
+  private cardMs = 0; private cardT = 0; private cardReadyAt = -1; private cardSkip = false; private cardFrames = 0;
+  /** For looking at the card (tools): `?card=hold` stops it part-way through the painting, `?card=stay` keeps it up until a tap or a key. */
+  private cardMode: string | null = null;
+  /** `build()` has run: the world, HUD and controls of this run exist. */
+  private built = false;
+  private wantTutorial = false;
 
   constructor() { super('game'); }
 
-  create(data?: { tutorial?: boolean }): void {
+  /**
+   * `card`: this is a fresh start of whatever SKATE starts (from the menu, or NEXT on the results) — a stage then opens with
+   * its title card. A restart of the same run does not pass it.
+   */
+  create(data?: { tutorial?: boolean; card?: boolean }): void {
     setupCamera(this);
+    this.card = null; this.built = false; this.prep.length = 0;
+    this.makeSim(!!data?.tutorial);
+    const q = new URLSearchParams(location.search), st = this.sim.stage;
+    // the title card: for a stage started fresh by a person. A URL that drives the game (the tools, the bot, a replay) gets none unless it asks with ?card
+    if (data?.card && st && !this.wantTutorial && (q.has('card') || !(q.has('bot') || q.has('replay') || q.has('seed') || q.has('course') || q.has('stage')))) {
+      const fresh = !cityReady(this, this.city), got = loadSave().stages[st.id];
+      this.card = new StageCard(this, st, this.city, starsGot(got), got?.best ?? 0, fresh);
+      // behind it, a step a frame: the city's art (already there unless this is the first stage played in it), this skater's frames, the lettering, the hills — then the run itself
+      for (const step of textureSteps(this, this.city)) this.prep.push(step[1]);
+      this.prep.push(() => warmSkater(this, this.skater.id), () => this.warmCalls(), () => { if (this.sim.level.terrain.length) terrainTextures(this, this.sim.level.terrain, this.city, false); }, () => this.build());
+      this.prepN = this.prep.length; this.cardMs = 0; this.cardT = performance.now(); this.cardReadyAt = -1; this.cardSkip = false; this.cardFrames = 0; this.cardMode = q.get('card');
+      // a tap or a key gets going once the street is ready (not the press that brought the card up, nor a key held down)
+      const skip = (): void => { if (this.card && this.cardReadyAt >= 0 && this.cardMs > 350) this.cardSkip = true; };
+      this.input.on('pointerdown', skip);
+      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { if (!e.repeat) skip(); });
+      return;
+    }
+    this.build();
+  }
+
+  /** The run's rules, before anything is drawn: which skater, course and stage, the recorder or the replay. */
+  private makeSim(tutorial: boolean): void {
     const save = loadSave(), q = new URLSearchParams(location.search);
     this.skater = skaterById(save.skaterId);
     this.bot = q.has('bot');
     this.botClimbs = q.get('bot') === 'climb';   // ?bot=climb: the autoplayer that goes up every line it can (T-29a)
     const seed = q.has('seed') ? Number(q.get('seed')) : (Math.random() * 2 ** 32) >>> 0;
     this.seed = seed; this.frozen = false;
-    const wantTutorial = !!data?.tutorial && !this.bot && !playback;
+    const wantTutorial = this.wantTutorial = tutorial && !this.bot && !playback;
     this.tut = null;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
     const asked = q.get('course'), picked = asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' || asked === 'steps' ? asked : save.course;
@@ -156,12 +197,25 @@ export class GameScene extends Phaser.Scene {
       if (at > 0) { while (this.sim.s.t < at) { const n = this.replayIn.next(); if (n.done) break; this.sim.step(n.value); } this.frozen = true; }
     }
     this.acc = 0; this.sparks = []; this.finished = false; this.lives = []; this.feats = new Map(); this.featList = []; this.landT = 0; this.lastCombo = 0;
+    this.markers = []; this.pickImgs = []; this.pickAt = []; this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.wallSlopes = [];
 
     // tools only (T-24d's test): a page may hand the scene a terrain to draw in place of the level's own, before anything is built from it
     const hill = (window as unknown as { __sk8terrain?: Slope[] }).__sk8terrain;
     if (hill) this.sim.level.terrain = hill;
     // the stage's city decides the art; ?city=atx (tools) dresses any course in a city's art
     this.city = cityArt(q.get('city') ?? this.sim.stage?.city); this.camFix = -1;
+  }
+
+  /** Every call-out this run can show, drawn now so that showing one mid-run only swaps a texture. */
+  private warmCalls(): void {
+    for (const t of TRICK_LIST) { warm(this, t.name.toUpperCase(), CALL[t.type]); warm(this, `FAKIE ${t.name.toUpperCase()}`, CALL[t.type]); }
+    for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
+    warm(this, 'GO!', CALL.air);
+  }
+
+  /** Everything this run draws and listens with: the world, the HUD, the controls. Nothing is made after this. */
+  private build(): void {
+    const save = loadSave(), q = new URLSearchParams(location.search), wantTutorial = this.wantTutorial;
     this.bg = new World(this, this.city);
     this.shadow = this.bg.add(this.add.image(PLAYER_X, GROUND, 'shadow').setAlpha(0.45).setDepth(15));
     warmSkater(this, this.skater.id);
@@ -177,7 +231,7 @@ export class GameScene extends Phaser.Scene {
     // T-26: a life picked up shows as one more wheel, so there are wheels enough for every life this stage can hand out
     const lv = this.sim.level, spare = lv.pickups.reduce((n, p) => n + (p.kind === 'life' ? 1 : 0), 0);
     for (let i = 0; i < Math.min(10, Math.max(CFG.lives + spare, lv.pickups.length ? 5 : 0)); i++) this.lives.push(this.add.image(0, 0, 'wheel').setDepth(100));
-    this.pickImgs = []; this.pickAt = []; this.boostIcons = []; this.boostNums = [];
+    this.boostIcons = []; this.boostNums = [];
     if (lv.pickups.length) {
       pickupTextures(this);
       for (let i = 0; i < PICKUP_POOL; i++) { this.pickImgs.push(this.bg.add(this.add.image(0, 0, PICKUP_KEYS.life[0]).setDepth(12).setVisible(false))); this.pickAt.push(null); }
@@ -193,13 +247,12 @@ export class GameScene extends Phaser.Scene {
     this.frameHist.fill(0); this.worstMs = 0; this.perfFrames = 0; this.hitches.length = 0; this.cpu0 = uiPerf.cpuMs; this.cpuF0 = uiPerf.frames;
     this.fpsEl = q.has('fps') ? document.getElementById('fps') : null;
 
-    for (const t of TRICK_LIST) { warm(this, t.name.toUpperCase(), CALL[t.type]); warm(this, `FAKIE ${t.name.toUpperCase()}`, CALL[t.type]); }
+    this.warmCalls();
     this.fakieTag = graf(this, 0, 0, 'FAKIE', { font: 'piece', size: 14, fill: [PAL.cyan, PAL.green], block: PAL.ink, angle: -5 });
     this.fakieTag.img.setVisible(false);
-    for (const t of Object.values(BAIL_TEXT)) warm(this, t, CALL.bail);
     this.markers = [];
     if (this.sim.stage) this.buildStage();
-    this.slopeImgs = []; this.highTiles = []; this.wallTiles = []; this.wallSlopes = []; this.camY = 0; this.cy = 0;
+    this.camY = 0; this.cy = 0;
     const endless = lv.course === 'slopes';
     if (endless || lv.terrain.length) {
       // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
@@ -228,17 +281,64 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     const pause = () => this.pauseRun();
     this.input.keyboard?.on('keydown-ESC', pause); this.input.keyboard?.on('keydown-P', pause);
-    bindPause(pause);
     const away = () => { if (document.hidden && !this.bot) this.pauseRun(); };
     document.addEventListener('visibilitychange', away);
     this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', away); bindPause(null); });
-    this.input.keyboard?.on('keydown-F', () => this.rec?.mark());
-    bindFlag(this.rec ? () => this.rec?.mark() : null);
+    this.input.keyboard?.on('keydown-F', () => { if (!this.card) this.rec?.mark(); });
+    // the pause and flag buttons belong to a run that is under way: behind the title card they wait for it to go (startRun)
+    this.built = true;
+    if (!this.card) this.bindRun();
     this.events.once('shutdown', () => { sfx.hush(); bindFlag(null); if (!this.finished && this.rec && this.rec.length > 180) void saveRun(this.snapshot()); for (const { f } of this.feats.values()) dropFeatureTexture(this, f, this.city); });
     this.input.keyboard?.on('keydown-M', () => { const sv = loadSave(); sv.mute = !sv.mute; writeSave(sv); sfx.setMuted(sv.mute); });
   }
 
+  /** Show the pause and flag buttons and give them this run. */
+  private bindRun(): void {
+    bindPause(() => this.pauseRun());
+    bindFlag(this.rec ? () => this.rec?.mark() : null);
+  }
+
+  // ---- the stage title card ---------------------------------------------------
+  /**
+   * A frame with the title card up. The first two only show it; then one queued step a frame until the run is built and
+   * standing behind it; then it waits for its minimum time or a tap, and fades. The sim does not step and nothing is recorded.
+   * A hidden page stops the clock, so the run can never start in the background.
+   */
+  private cardFrame(deltaMs: number): void {
+    const c = this.card!;
+    // by the clock, not the engine's frame time (which is smoothed and capped): a slow frame of painting counts in full, a spell in the background does not
+    const now = performance.now(), dt = now - this.cardT; this.cardT = now;
+    if (document.hidden) return;
+    this.cardMs += Math.min(dt, 1000);
+    // the window changed shape (the phone was turned): lay the card, and whatever is built behind it, out again, and give them a moment more to read it
+    if (++this.cardFrames % 15 === 0 && viewStale() && !c.going) {
+      setupCamera(this);
+      if (this.built) { this.bg.fit(); this.placeHud(); this.ctl.relayout(); }
+      c.layout(); this.cardSkip = false;
+      if (this.cardReadyAt >= 0) this.cardReadyAt = Math.max(this.cardReadyAt, this.cardMs + 900 - CARD_MIN_MS);
+    }
+    if (this.cardFrames <= 2 || (this.cardMode === 'hold' && this.prep.length === this.prepN - 3)) return;
+    if (this.prep.length) {
+      this.prep.shift()!();
+      c.progress(1 - this.prep.length / this.prepN);
+      if (!this.prep.length) { this.cardReadyAt = this.cardMs; c.ready(); }
+      else return;
+    }
+    // the street at the start line, as the run will first show it (the camera settles now, not in the run's first frames)
+    this.dtDraw = Math.min(deltaMs, 100) / 1000;
+    this.draw();
+    if (!c.going && (this.cardSkip || (this.cardMode !== 'stay' && this.cardMs >= Math.max(CARD_MIN_MS, this.cardReadyAt + 450)))) c.leave(() => this.startRun());
+  }
+  /** The card has gone: this is the run's first moment. */
+  private startRun(): void {
+    this.card?.destroy(); this.card = null;
+    this.ctl.reset(); this.acc = 0;
+    this.bindRun();
+    this.popup('GO!', 'air');
+  }
+
   update(_t: number, deltaMs: number): void {
+    if (this.card) { this.cardFrame(deltaMs); return; }
     this.frame++;
     // frame pacing stats: drives the ?fps readout and the auto quality step-down
     this.frameMs += (deltaMs - this.frameMs) * 0.05;
@@ -284,6 +384,7 @@ export class GameScene extends Phaser.Scene {
    * else: a sprite left on screen after the thing it shows has gone is the bug this exists to catch.
    */
   audit(): string[] {
+    if (!this.built) return [];   // behind the title card, before the run is built, there is no world to be wrong
     const bad: string[] = [], s = this.sim.s, camW = s.x - PLAYER_X / K, live = new Set(this.sim.level.features);
     const onScreen = (o: { x: number; y: number; displayWidth: number; displayHeight: number; originX: number; originY: number }): boolean => {
       const l = o.x - o.displayWidth * o.originX, t = o.y - o.displayHeight * o.originY;
@@ -487,13 +588,13 @@ export class GameScene extends Phaser.Scene {
       const save = loadSave(); if (!save.seenHow) { save.seenHow = true; writeSave(save); }
       this.paused = true; sfx.hush(); this.scene.pause();
       const back = () => { this.paused = false; this.scene.resume(); };
-      openTutorialDone({ skate: () => { back(); this.scene.restart({ tutorial: false }); }, again: () => { back(); this.scene.restart({ tutorial: true }); }, menu: () => { back(); this.scene.start('menu'); } });
+      openTutorialDone({ skate: () => { back(); this.scene.restart({ tutorial: false, card: true }); }, again: () => { back(); this.scene.restart({ tutorial: true }); }, menu: () => { back(); this.scene.start('menu'); } });
     }
   }
 
   /** Freeze the run behind the pause sheet. The sim only advances in update(), so a paused scene is a paused game. */
   private pauseRun(): void {
-    if (this.paused || this.finished || this.frozen) return;
+    if (this.paused || this.finished || this.frozen || this.card) return;
     this.paused = true; sfx.hush(); this.scene.pause();
     const back = () => { this.paused = false; this.acc = 0; this.ctl.reset(); this.scene.resume(); };
     openPause({ resume: back, restart: () => { back(); this.scene.restart({ tutorial: !!this.tut }); }, menu: () => { back(); this.scene.start('menu'); } });
@@ -788,24 +889,32 @@ export class GameScene extends Phaser.Scene {
     const score = (y: number, scale: number) => num(this, AW / 2, y, { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 }, 0.5, '0123456789').setText(`${total}`).setScale(scale).setY(y + oy);
     if (cleared) {
       // a stage: what you earned, as three stars
-      const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t };
-      const stars = stageStars(st, r), labels = STAR_LABELS(st), count = stars.filter(Boolean).length;
-      if (real) { const old = save.stages[st.id]; save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, count), best: Math.max(old?.best ?? 0, total) }; writeSave(save); }
-      fit(graf(this, AW / 2, 13 + oy, st.name, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange], angle: -2, ephemeral: true }).setOrigin(0.5));
-      fit(graf(this, AW / 2, 44 + oy, 'STAGE CLEAR', { font: 'piece', size: 46, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5));
-      const g = this.add.graphics().setDepth(95);
+      const secs = Math.round(this.sim.s.t), pk = this.sim.level.pickups, taken = pk.reduce((n, p) => n + (p.taken ? 1 : 0), 0);
+      const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t, pickups: taken, pickupsTotal: pk.length };
+      const stars = stageStars(st, r), labels = STAR_LABELS(st);
+      if (real) {
+        // each star stays earned once it has been: the title card and the course sheet show which ones you have
+        const old = save.stages[st.id], had = starsGot(old), got = stars.map((on, i) => on || had[i]);
+        save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(old?.best ?? 0, total), got }; writeSave(save);
+      }
+      // which stage this was, on its own strip of tape clear of the piece under it
+      const [n, of] = stageOf(st), name = fit(graf(this, AW / 2, 14 + oy, `${st.name}  ·  stage ${n} of ${of}`, { font: 'marker', size: 14, fill: PAL.ink, outlineWidth: 0, angle: -1.5 }).setOrigin(0.5));
+      const g = this.add.graphics().setDepth(95), tw = name.textWidth * name.scale;
+      const tape = this.add.graphics().setDepth(99).setPosition(AW / 2, 14 + oy).setAngle(-1.5);
+      tape.fillStyle(PAL.ink, 0.35).fillRect(-tw / 2 - 8, -10, tw + 20, 25).fillStyle(0xf6e7a1, 0.96).fillRect(-tw / 2 - 10, -12, tw + 20, 25);
+      fit(graf(this, AW / 2, 67 + oy, 'STAGE CLEAR', { font: 'piece', size: 44, fill: [PAL.green, PAL.cyan], block: PAL.magenta, angle: -3, outlineWidth: 9 }).setOrigin(0.5));
+      // the three stars, each over what it is for: the label is as long as the stage makes it, so it wraps and shrinks to its third of the screen
+      const gap = Math.min(150, (AW - V.safeL - V.safeR - 12) / 3);
       stars.forEach((on, i) => {
-        const cx = AW / 2 + (i - 1) * 92, cy = 104 + oy, pts: number[] = [];
-        for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rad = k % 2 ? 7.5 : 18; pts.push(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
+        const cx = AW / 2 + (i - 1) * gap, cy = 116 + oy;
         g.fillStyle(PAL.ink, 1).fillCircle(cx + 2, cy + 3, 21);
-        g.fillStyle(on ? PAL.yellow : PAL.plum, 1).lineStyle(2.5, on ? PAL.orange : PAL.ink, 1);
-        g.beginPath(); g.moveTo(pts[0], pts[1]); for (let k = 2; k < 20; k += 2) g.lineTo(pts[k], pts[k + 1]); g.closePath(); g.fillPath(); g.strokePath();
-        graf(this, cx, cy + 27, labels[i], { size: 8, fill: on ? PAL.white : PAL.steel, ephemeral: true }).setOrigin(0.5);
+        star(g, cx, cy, 18, on);
+        const lab = graf(this, cx, cy + 21, wrap2(String(labels[i] ?? ''), 16), { size: 11, fill: on ? PAL.white : PAL.steel, align: 'center', ephemeral: true }).setOrigin(0.5, 0);
+        lab.setScale(Math.min(1, (gap - 8) / lab.textWidth));
       });
-      score(164, 1.15);
-      const secs = Math.round(r.seconds), pk = this.sim.level.pickups, got = pk.reduce((n, p) => n + (p.taken ? 1 : 0), 0);
-      fit(graf(this, AW / 2, 200 + oy, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}${pk.length ? `   ·   ${got}/${pk.length} pick-ups` : ''}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5));
-      levelUp(226);
+      score(184, 1.1);
+      fit(graf(this, AW / 2, 216 + oy, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}${pk.length ? `   ·   ${taken}/${pk.length} pick-ups` : ''}   ·   +${gained} xp`, { size: 11, ephemeral: true }).setOrigin(0.5));
+      levelUp(236);
     } else {
       fit(graf(this, AW / 2, 62 + oy, 'SLAMMED', { font: 'piece', size: 60, fill: [PAL.pink, PAL.orange], block: PAL.cyan, angle: -4, outlineWidth: 10 }).setOrigin(0.5));
       score(128, 1.45);
@@ -818,7 +927,7 @@ export class GameScene extends Phaser.Scene {
       const next = cleared && real && !new URLSearchParams(location.search).has('stage') ? STAGES[STAGES.indexOf(st) + 1] : undefined;
       if (next) {
         graf(this, AW / 2 - 124, by + 1, 'AGAIN', { font: 'spray', size: 24, fill: PAL.white, block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));
-        graf(this, AW / 2 + 4, by, 'NEXT!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => { const sv = loadSave(); sv.stage = next.id; sv.course = 'stage'; writeSave(sv); this.scene.restart({ tutorial: false }); });
+        graf(this, AW / 2 + 4, by, 'NEXT!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => { const sv = loadSave(); sv.stage = next.id; sv.course = 'stage'; writeSave(sv); this.scene.restart({ tutorial: false, card: true }); });
         graf(this, AW / 2 + 128, by + 2, 'menu', { font: 'piece', size: 24, fill: PAL.white, angle: 3 }).setOrigin(0.5).button(() => this.scene.start('menu'));
       } else {
         graf(this, AW / 2 - 90, by, 'AGAIN!', { font: 'spray', size: 34, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -3 }).setOrigin(0.5).button(() => this.scene.restart({ tutorial: false }));

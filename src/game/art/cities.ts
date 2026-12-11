@@ -16,6 +16,8 @@ export interface CityArt {
   sfx: string;
   /** The sky's colour at the horizon: what shows under the sky picture on a screen taller than it. */
   horizon: number;
+  /** The stage title card (game/card.ts): its sky from top to bottom, and the fade and block shadow of the stage's name. The course sheet's postcard in index.html uses the same sky. */
+  card: { sky: [number, number, number]; title: [number, number]; block: number };
   sky(w: number, h: number, below: number): Pix;
   far(w: number, h: number, below: number): Pix;
   mid(w: number, h: number, below: number): Pix;
@@ -27,13 +29,13 @@ export interface CityArt {
 }
 
 const NYC: CityArt = {
-  id: 'nyc', name: 'NEW YORK', sfx: '', horizon: 0xffd98a,
+  id: 'nyc', name: 'NEW YORK', sfx: '', horizon: 0xffd98a, card: { sky: [0x26134c, 0x54206e, 0xa82c6c], title: [0xffd23f, 0xff3d6e], block: 0x00d9ff },
   sky, far: (w, h, below) => skyline(w, h, 11, false, below), mid: (w, h, below) => skyline(w, h, 29, true, below), near: (w, h, roofs) => backstreet(w, h, roofs, 47), wall,
   tags: { words: ['SOUL', 'GRIND', 'ROLL', 'FLOW', 'BLADE', 'MAKIO', 'SK8', 'ROYALE', 'STEEZ', 'LOCK IN'], every: 1, knock: [0x1e1238, 0.3, 0.12] },
   look: NYC_LOOK,
 };
 const ATX: CityArt = {
-  id: 'atx', name: 'AUSTIN', sfx: '-atx', horizon: 0xffe08a,
+  id: 'atx', name: 'AUSTIN', sfx: '-atx', horizon: 0xffe08a, card: { sky: [0x6a3486, 0xf0705a, 0xffc260], title: [0xf5f5f5, 0xffd23f], block: 0xc2255c },
   sky: atxSky, far: atxFar, mid: atxMid, near: (w, h, roofs) => atxNear(w, h, roofs, 53), wall: atxWall,
   tags: { words: ['HOWDY', 'FLOW', 'ROLL ON', 'SOUL', 'Y\'ALL', 'BLADE'], every: 2, knock: [0x6a3458, 0.13, 0.1] },
   look: ATX_LOOK,

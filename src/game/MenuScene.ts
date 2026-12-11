@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { MAX_LEVEL, levelForXp, xpForLevel } from '../core/progression';
 import { SKATERS } from '../core/skaters';
 import { stageById } from '../core/stage';
-import { cityArt, type CityArt } from './art/cities';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { showFullscreenButton } from './fullscreen';
@@ -11,7 +10,7 @@ import { bootMark, firstDraw, loading } from './loading';
 import { openSettings } from './pause';
 import { loadSave, writeSave, type Save } from './storage';
 import { allPicks, openCoursePicker, pickLabel, type Pick } from './stages';
-import { SPRITE, cityReady, skaterTex, textureSteps } from './textures';
+import { SPRITE, skaterTex } from './textures';
 import { openTuningPanel, tuningCount } from './tuning';
 import { drips, graf, uiPerf } from './ui';
 import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
@@ -20,9 +19,6 @@ export class MenuScene extends Phaser.Scene {
   private save!: Save;
   private bg!: World;
   private frames = 0;
-  /** T-18: a city being painted before its first stage starts: the steps still to run (one a frame), and what to do after the last. */
-  private painting: (() => void)[] | null = null;
-  private painted: (() => void) | null = null;
   constructor() { super('menu'); }
 
   create(): void {
@@ -31,7 +27,7 @@ export class MenuScene extends Phaser.Scene {
     // if the player starts before the menu's second frame, the loading screen must still go away
     this.events.once('shutdown', () => { showFullscreenButton(false); loading.done(); });
     this.save = loadSave();
-    this.frames = 0; this.painting = null; this.painted = null;
+    this.frames = 0;
     this.bg = new World(this);
     bootMark('world');
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.45).setOrigin(0);
@@ -110,14 +106,8 @@ export class MenuScene extends Phaser.Scene {
 
     const play = graf(this, cx, skateY, 'SKATE!', { font: 'spray', size: 40, fill: [PAL.green, PAL.cyan], block: PAL.plum, angle: -2 }).setOrigin(0.5);
     this.tweens.add({ targets: play, scale: 1.07, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
-    const go = (tutorial = false) => {
-      sfx.play('go');
-      // T-18: a city other than New York is painted the first time one of its stages is started — here, under a line saying so, never during the run
-      const q = new URLSearchParams(location.search), onStage = !tutorial && (q.get('course') ?? this.save.course) === 'stage';
-      const city = cityArt(onStage ? stageById(q.get('stage') ?? this.save.stage).city : undefined);
-      if (cityReady(this, city)) this.scene.start('game', { tutorial });
-      else this.paintCity(city, () => this.scene.start('game', { tutorial }));
-    };
+    // a stage opens with its title card, which is also where its city is painted the first time (GameScene, game/card.ts)
+    const go = (tutorial = false) => { sfx.play('go'); this.scene.start('game', { tutorial, card: !tutorial }); };
     // the controls card: opened from the menu, and once by itself before the very first run
     const how = (first: boolean) => {
       sfx.play('tap'); this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
@@ -181,23 +171,7 @@ export class MenuScene extends Phaser.Scene {
     graf(this, AW - 10 - V.safeR, (big ? 76 : 64) + V.safeT, 'intro', { size: big ? 13 : 9, fill: PAL.pink }).setOrigin(1, 0).button(() => { sfx.play('tap'); this.scene.start('intro'); });
   }
 
-  /** Paint a city's backdrop a step a frame, with a line on screen saying so, then carry on. Input is off meanwhile. */
-  private paintCity(city: CityArt, then: () => void): void {
-    if (this.painting) return;
-    this.input.enabled = false; if (this.input.keyboard) this.input.keyboard.enabled = false;
-    this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.8).setOrigin(0).setDepth(200);
-    const line = graf(this, AW / 2, V.gh / 2, `PAINTING ${city.name}…`, { font: 'spray', size: 30, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, angle: -3, outlineWidth: 6 }).setOrigin(0.5).setDepth(201);
-    line.setScale(Math.min(1, (AW - 24) / line.textWidth));
-    // two empty frames first, so the line is on screen before the first step holds the frame
-    this.painting = [() => {}, () => {}, ...textureSteps(this, city).map(s => s[1])]; this.painted = then;
-  }
-
   update(t: number): void {
-    if (this.painting) {
-      const step = this.painting.shift();
-      if (step) step();
-      else { const then = this.painted; this.painting = null; this.painted = null; this.input.enabled = true; if (this.input.keyboard) this.input.keyboard.enabled = true; then?.(); return; }
-    }
     if (this.frames === 0) bootMark('menu');
     this.bg.scroll(t * 0.03);
     this.bg.flush();

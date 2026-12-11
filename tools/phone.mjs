@@ -38,10 +38,14 @@ for (const [name, [width, height, dsf, q]] of Object.entries(SIZES)) {
   await wait(200);
   await skate();
   for (const [tag, ms] of [['run-1', 2500], ['run-2', 3000], ['run-3', 6000]]) { await wait(ms); await shot(tag); }
-  // an Austin stage: the city is painted behind the menu's loading line, then hills, planters and pick-ups
-  await start('&bot&course=stage&stage=atx2');
+  // an Austin stage, through its title card (&card: a tool's URL gets none otherwise): the city is painted behind the card, then hills, planters and pick-ups
+  // (&card=stay keeps the card up until a key is pressed, so the still does not catch it fading)
+  await start('&bot&course=stage&stage=atx2&card=stay');
   await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.__sk8.scene.isActive('game') && window.__sk8.scene.getScene('game').sim, { timeout: 60000 });
+  await page.waitForFunction(() => window.__sk8.scene.isActive('game') && window.__sk8.scene.getScene('game').cardReadyAt >= 0, { timeout: 60000 });
+  await wait(700); await shot('card');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !window.__sk8.scene.getScene('game').card, { timeout: 60000 });
   for (const [tag, ms] of [['austin-1', 3000], ['austin-2', 6500]]) { await wait(ms); await shot(tag); }
   // the climbing bot on a third-floor fire escape: the highest the camera goes
   await start('&bot=climb&course=stacks');
