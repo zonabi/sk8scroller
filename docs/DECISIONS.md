@@ -2,6 +2,20 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-10 — Stage set 2 is laid in acts, and its targets are derived, so a pattern change means a new search
+Set 2 stages are a list of acts (pool, spacing, how hard) plus a finale, still generated from a seed chosen by search; the
+second-star targets are the climbing bot's median × 1.25 and a test fails when one goes stale. So changing any pattern a stage
+draws means searching seeds again and resetting six targets. The seed search itself is not in the repo yet: worth adding as a
+tool before the next retune. `STAGES` is a proxy that follows `CFG.stageSet`: never copy it into a constant.
+
+## 2026-12-10 — Tub planters are out of set 2
+A jump over the first tub lands between two: the plain bot hit them in a third to a half of trial rows. They stay as a pattern
+(`shop-tubs`) for when they can be made fair (wider gaps, or tubs you can roll between), and as a look.
+
+## 2026-12-10 — The title card is the loading screen
+A city's art is painted in steps behind the stage card, and the run (and its recording) starts only when the card leaves. Tools
+and replays skip the card unless `?card` is given, so recordings and bot numbers are unchanged.
+
 ## 2026-12-10 — Stages are generated from searched seeds, with a review tool instead of hand-placement
 Six stages in one night could not be hand-authored and checked. Each is a seed chosen by search (spread of buildings, an early
 grind, hard lines late, bots clean), described by data in `STAGES` (`pool`, `hills`, `pickups`). What makes that safe is

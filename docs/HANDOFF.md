@@ -6,6 +6,17 @@ Updated 2026-12-10, version 0.24.0. Read after `CLAUDE.md`. Keep this file curre
 
 A playable browser build of the whole core loop: run, jump, grind with balance, switch-ups, air tricks, combos (multiplier capped at ×8), bails, XP, four skaters, push, and fakie. 16-bit art generated in code, graffiti UI, synthesised sound, an intro cutscene. Every human run is recorded and can be replayed and analysed. **Five courses on the menu's course sticker:** STREET (endless, with shops and apartment blocks), STACKS (endless, rails above rails), STAGE 1 (the first finite stage: finish line, two checkpoints, stars), SLOPES (a test course where the ground climbs and drops) and STEPS (a test course for two trial ledges, T-32). Buildings are sized to the skater: every storey is 102 world px, shops and blocks stand apart with alleys between, and three-storey blocks come in two kinds, each with a fire-escape stair you grind to reach the third floor. Behind the wall are three layers of city. The camera climbs with the ground and with a skater who is high up. Two bots check the game: the plain one for fairness, a climbing one for reachability; `npm run qa` hunts for misplaced sprites. **It plays on a phone held either way and on a tablet** (0.22.0–0.23.1): the picture fills the screen sideways, a phone or tablet held upright gets the game on top and a deck with the pads below, and the layout follows the window mid-run. **60 fps on his Mac, and on his iPhone at Z3 upright** (2026-12-09, tall blocks included); sideways on the new layout is unmeasured, and every recording now carries its own performance numbers.
 
+## 2026-12-10 (night): his first play of the stages, set 2 — 0.26.0
+
+S15 read (one run per stage, all three stars everywhere: too easy). His notes built by three agents side by side; rows T-27b, T-27c, T-39 in `PLAYTEST.md`. **Bot-played and seen in stills only.**
+
+- **Stage set 2** (`stageSet`): longer (14,500 / 19,500 / 25,500), harder by acts with a finale, more patterns, buildings weighted to the end, Austin with tall lines. `npm run review -- --all` is 0 errors, 0 warnings on it; `--set 1` reviews the old set.
+- **Stars:** second = climbing bot × 1.25, third = all pick-ups (`starPickups`). Saves drop stars from set 1.
+- **Title card** before a stage (`src/game/card.ts`), which is also where a city's art is painted.
+- **Intro middle layer** is on the branch `intro-midlayer`, waiting for his OK (his rule for intro changes).
+- **Open with him:** how combos should score (rundown and four options sent in chat); whether tubs come back.
+- **Tooling gap:** the stage seed search is a scratch script that was not kept; build it as a tool before the next retune.
+
 ## 2026-12-10 (later): stages, cities, pick-ups — 0.25.0
 
 His answers to the three questions, and his go for planters and bent slopes. Built by two agents side by side (rules / view), checked together, on `main`. **Bot-played and seen in stills only.** Rows in `PLAYTEST.md` (T-26, T-27a, T-18, T-24d, T-32c), reasons in `DECISIONS.md`, what to judge and what the first review found in BACKLOG's first section.
