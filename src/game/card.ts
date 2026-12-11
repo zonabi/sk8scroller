@@ -4,11 +4,27 @@ import type { CityArt } from './art/cities';
 import { Graf, drips, graf } from './ui';
 import { AH, AW, IS_PHONE, PAL, V } from './view';
 
-/** The least a title card stays up, ms, however quickly the art behind it was ready; and how long it takes to fade into the run. */
-export const CARD_MIN_MS = 1600, CARD_FADE_MS = 220;
+/**
+ * The least a title card stays up, ms, however quickly the art behind it was ready (his note, 2026-12-10: "keep it on screen
+ * for longer, 3 seconds. and tap to exit like exists" — a tap or a key still leaves sooner); how long it takes to fade into
+ * the run; and how long it stays after the phone was turned under it and it was laid out again.
+ */
+export const CARD_MIN_MS = 3000, CARD_FADE_MS = 220, CARD_TURN_MS = 900;
+/** What the goals sticker is headed (his wording). */
+export const CARD_HEAD = "LET'S DO THIS!";
 /** How much of the card's own sky stays over the street once the city is painted behind it. */
 const BACK_ALPHA = 0.7;
 
+/**
+ * What the three stars are for, as the view letters them: whatever the rules say (`STAR_LABELS`), word for word. The card,
+ * the results and the course sheet all ask here. Nothing is mapped: every glyph the rules use today, "×" (U+00D7) and
+ * "·" included, is in all three lettering fonts (checked in the font files, and seen on the card and the results).
+ * Tools only: a page may set `window.__sk8labels` to three strings to see the lettering cope with labels the rules do not make yet.
+ */
+export function goalLabels(def: StageDef, total?: number): string[] {
+  const fake = (window as unknown as { __sk8labels?: string[] }).__sk8labels;
+  return fake ?? STAR_LABELS(def, total);
+}
 /** Break a line in two near its middle when it is longer than `max` letters (a ' · ' at the break is dropped). */
 export function wrap2(t: string, max: number): string {
   if (t.length <= max || t.includes('\n')) return t;
@@ -50,8 +66,11 @@ export class StageCard {
   private isReady = false;
   private leaving = false;
 
-  /** `lit`: which of the three stars are already earned here; `best`: the best score here (0 = none yet); `fresh`: the city's art has yet to be painted. */
-  constructor(private scene: Phaser.Scene, private def: StageDef, private city: CityArt, private lit: readonly boolean[], private best: number, private fresh: boolean) {
+  /**
+   * `lit`: which of the three stars are already earned here; `best`: the best score here (0 = none yet); `fresh`: the city's
+   * art has yet to be painted; `onBack`: the "back" sticker in the corner was tapped (GameScene decides what that means).
+   */
+  constructor(private scene: Phaser.Scene, private def: StageDef, private city: CityArt, private lit: readonly boolean[], private best: number, private fresh: boolean, private onBack: () => void = () => {}) {
     this.back = scene.add.graphics().setDepth(298);
     this.layout();
   }
@@ -121,9 +140,10 @@ export class StageCard {
     g.fillStyle(PAL.ink, 1).fillRoundedRect(-SW / 2, -SH / 2, SW, 32, { tl: 8, tr: 8, bl: 0, br: 0 });
     g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-SW / 2, -SH / 2, SW, SH, 8);
     st.add(g);
-    const head = graf(sc, 0, -SH / 2 + 16, 'GO FOR THE STARS', { font: 'spray', size: 16, fill: [PAL.yellow, PAL.orange], outlineWidth: 0 }).setOrigin(0.5);
+    const head = graf(sc, 0, -SH / 2 + 16, CARD_HEAD, { font: 'spray', size: 18, fill: [PAL.yellow, PAL.orange], outlineWidth: 0 }).setOrigin(0.5);
+    head.setScale(Math.min(1, (SW - 24) / head.textWidth));
     this.grafs.push(head); st.add(head.parts);
-    const labels = STAR_LABELS(def);
+    const labels = goalLabels(def);
     for (let i = 0; i < 3; i++) {
       const y = -SH / 2 + 56 + i * 42, on = !!this.lit[i], room = SW - 62;
       g.fillStyle(PAL.ink, 1).fillCircle(-SW / 2 + 28, y + 1.5, 15.5);
@@ -140,6 +160,18 @@ export class StageCard {
     this.barAt.x = cx; this.barAt.y = bot - 12;
     this.hint = put(graf(sc, cx, bot - 28, '', { size: IS_PHONE ? 14 : 12, fill: PAL.white, outlineWidth: 4 }).setOrigin(0.5));
     this.foot();
+
+    // the way out: a scrap of tape in the top corner, back to the menu (ESC does the same). Its tap area is a thumb's width, not the lettering's
+    const bk = graf(sc, 0, 0, 'back', { font: 'marker', size: IS_PHONE ? 15 : 13, fill: PAL.ink, outlineWidth: 0 }).setOrigin(0.5);
+    const bw = bk.textWidth + 22, bh = IS_PHONE ? 28 : 24, bx = l + bw / 2 - 2, by = top + bh / 2 + 7;
+    const bt = sc.add.graphics().setPosition(bx, by).setAngle(-4);
+    bt.fillStyle(PAL.ink, 0.35).fillRect(-bw / 2 + 2, -bh / 2 + 2, bw, bh).fillStyle(PAL.paper, 0.96).fillRect(-bw / 2, -bh / 2, bw, bh);
+    bt.fillStyle(PAL.ink, 1).fillTriangle(-bw / 2 + 5, 0, -bw / 2 + 11, -5, -bw / 2 + 11, 5);
+    bk.x = bx + 5; bk.y = by; bk.angle = -4;
+    root.add(bt); put(bk);
+    const zone = sc.add.zone(bx, by, Math.max(bw + 16, 64), Math.max(bh + 16, 44)).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => { if (!this.leaving) this.onBack(); });
+    root.add(zone);
     if (this.leaving) root.setAlpha(0);
   }
 

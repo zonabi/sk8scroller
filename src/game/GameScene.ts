@@ -6,12 +6,12 @@ import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
-import { STAGES, STAR_LABELS, stageStars } from '../core/stage';
+import { STAGES, stageStars } from '../core/stage';
 import { TRICKS, TRICK_LIST } from '../core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
 import { cityArt, type CityArt } from './art/cities';
-import { CARD_MIN_MS, StageCard, stageOf, star, wrap2 } from './card';
+import { CARD_MIN_MS, CARD_TURN_MS, StageCard, goalLabels, stageOf, star, wrap2 } from './card';
 import { PICKUP_COLOR, checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
 import { CAM_MAX, World, setupCamera } from './backdrop';
@@ -135,6 +135,10 @@ export class GameScene extends Phaser.Scene {
   private prepN = 0;
   /** ms the card has been up, ms of that when the street stood ready behind it (-1 = not yet), and a tap or key asking to get going. */
   private cardMs = 0; private cardT = 0; private cardReadyAt = -1; private cardSkip = false; private cardFrames = 0;
+  /** "back" (or ESC) on the card: the menu is on its way and nothing more happens here. */
+  private cardBack = false;
+  /** ms on the card's clock when the phone was last turned under it (the card then stays CARD_TURN_MS more). */
+  private cardTurnAt = -1e9;
   /** For looking at the card (tools): `?card=hold` stops it part-way through the painting, `?card=stay` keeps it up until a tap or a key. */
   private cardMode: string | null = null;
   /** `build()` has run: the world, HUD and controls of this run exist. */
@@ -155,15 +159,19 @@ export class GameScene extends Phaser.Scene {
     // the title card: for a stage started fresh by a person. A URL that drives the game (the tools, the bot, a replay) gets none unless it asks with ?card
     if (data?.card && st && !this.wantTutorial && (q.has('card') || !(q.has('bot') || q.has('replay') || q.has('seed') || q.has('course') || q.has('stage')))) {
       const fresh = !cityReady(this, this.city), got = loadSave().stages[st.id];
-      this.card = new StageCard(this, st, this.city, starsGot(got), got?.best ?? 0, fresh);
+      // "back" in its corner, or ESC, is the way out to the menu: the run has not begun, so nothing is recorded and nothing is saved
+      const back = (): void => { if (!this.card || this.card.going || this.cardBack) return; this.cardBack = true; this.scene.start('menu'); };
+      this.card = new StageCard(this, st, this.city, starsGot(got), got?.best ?? 0, fresh, back);
+      this.events.once('shutdown', () => { this.card?.destroy(); this.card = null; });
       // behind it, a step a frame: the city's art (already there unless this is the first stage played in it), this skater's frames, the lettering, the hills — then the run itself
       for (const step of textureSteps(this, this.city)) this.prep.push(step[1]);
       this.prep.push(() => warmSkater(this, this.skater.id), () => this.warmCalls(), () => { if (this.sim.level.terrain.length) terrainTextures(this, this.sim.level.terrain, this.city, false); }, () => this.build());
-      this.prepN = this.prep.length; this.cardMs = 0; this.cardT = performance.now(); this.cardReadyAt = -1; this.cardSkip = false; this.cardFrames = 0; this.cardMode = q.get('card');
+      this.prepN = this.prep.length; this.cardMs = 0; this.cardT = performance.now(); this.cardReadyAt = -1; this.cardSkip = false; this.cardBack = false; this.cardTurnAt = -1e9; this.cardFrames = 0; this.cardMode = q.get('card');
       // a tap or a key gets going once the street is ready (not the press that brought the card up, nor a key held down)
-      const skip = (): void => { if (this.card && this.cardReadyAt >= 0 && this.cardMs > 350) this.cardSkip = true; };
+      // (the "back" sticker hears its tap first, so a tap on it never also starts the run)
+      const skip = (): void => { if (this.card && !this.cardBack && this.cardReadyAt >= 0 && this.cardMs > 350) this.cardSkip = true; };
       this.input.on('pointerdown', skip);
-      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { if (!e.repeat) skip(); });
+      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { if (e.repeat) return; if (e.key === 'Escape') back(); else skip(); });
       return;
     }
     this.build();
@@ -275,6 +283,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.ctl = new InputController(this, () => this.sim.s.mode, save.tilt, save.lefty);
+    if (this.card) this.ctl.hidePads();   // behind the title card the touch pads wait for the run (they showed faintly through it): startRun puts them back
     if (wantTutorial) this.startTutorial(save.lefty);
     this.placeHud(); this.showHeld();
     // pause: the ❙❙ button, P or ESC, and by itself when the page loses focus (never for the bot: tools must not stall)
@@ -306,6 +315,7 @@ export class GameScene extends Phaser.Scene {
    */
   private cardFrame(deltaMs: number): void {
     const c = this.card!;
+    if (this.cardBack) return;
     // by the clock, not the engine's frame time (which is smoothed and capped): a slow frame of painting counts in full, a spell in the background does not
     const now = performance.now(), dt = now - this.cardT; this.cardT = now;
     if (document.hidden) return;
@@ -313,9 +323,8 @@ export class GameScene extends Phaser.Scene {
     // the window changed shape (the phone was turned): lay the card, and whatever is built behind it, out again, and give them a moment more to read it
     if (++this.cardFrames % 15 === 0 && viewStale() && !c.going) {
       setupCamera(this);
-      if (this.built) { this.bg.fit(); this.placeHud(); this.ctl.relayout(); }
-      c.layout(); this.cardSkip = false;
-      if (this.cardReadyAt >= 0) this.cardReadyAt = Math.max(this.cardReadyAt, this.cardMs + 900 - CARD_MIN_MS);
+      if (this.built) { this.bg.fit(); this.placeHud(); this.ctl.relayout(); this.ctl.hidePads(); }
+      c.layout(); this.cardSkip = false; this.cardTurnAt = this.cardMs;
     }
     if (this.cardFrames <= 2 || (this.cardMode === 'hold' && this.prep.length === this.prepN - 3)) return;
     if (this.prep.length) {
@@ -327,11 +336,12 @@ export class GameScene extends Phaser.Scene {
     // the street at the start line, as the run will first show it (the camera settles now, not in the run's first frames)
     this.dtDraw = Math.min(deltaMs, 100) / 1000;
     this.draw();
-    if (!c.going && (this.cardSkip || (this.cardMode !== 'stay' && this.cardMs >= Math.max(CARD_MIN_MS, this.cardReadyAt + 450)))) c.leave(() => this.startRun());
+    if (!c.going && (this.cardSkip || (this.cardMode !== 'stay' && this.cardMs >= Math.max(CARD_MIN_MS, this.cardReadyAt + 450, this.cardTurnAt + CARD_TURN_MS)))) c.leave(() => this.startRun());
   }
   /** The card has gone: this is the run's first moment. */
   private startRun(): void {
     this.card?.destroy(); this.card = null;
+    this.ctl.relayout();   // the touch pads, hidden behind the card, are drawn again (nothing if this screen has none)
     this.ctl.reset(); this.acc = 0;
     this.bindRun();
     this.popup('GO!', 'air');
@@ -559,12 +569,14 @@ export class GameScene extends Phaser.Scene {
   private static readonly TUT_TITLE: GrafStyle = { font: 'piece', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.ink, angle: -2, outlineWidth: 6, align: 'center' };
   private static readonly TUT_HOW: GrafStyle = { size: 12, fill: PAL.white, align: 'center' };
   private static readonly TUT_STEP: GrafStyle = { size: 8, fill: PAL.cyan, align: 'center' };
+  /** A prompt in two parts ("do this · and this") takes two lines on a screen held upright, where one line had to shrink to fit. Layout only: the words are tutorialText's. */
+  private static howLines(how: string, upright: boolean): string { return upright ? how.replace(' · ', '\n') : how; }
   private startTutorial(lefty: boolean): void {
     this.tutKind = this.ctl.usesPads ? 'pads' : navigator.maxTouchPoints > 0 ? 'zones' : 'keys';
     this.tutLefty = lefty;
     this.tut = new Tutorial(lessonsToSkip(this.tutKind));
     // every prompt is drawn now, so changing lesson mid-run only swaps a texture
-    for (const id of LESSONS) { const [a, b] = lessonText(id, this.tutKind, lefty); warm(this, a, GameScene.TUT_TITLE); if (b) warm(this, b, GameScene.TUT_HOW); }
+    for (const id of LESSONS) { const [a, b] = lessonText(id, this.tutKind, lefty); warm(this, a, GameScene.TUT_TITLE); if (b) { warm(this, b, GameScene.TUT_HOW); warm(this, GameScene.howLines(b, true), GameScene.TUT_HOW); } }
     for (let i = 1; i <= this.tut.count; i++) warm(this, `lesson ${i} of ${this.tut.count}`, GameScene.TUT_STEP);
     warm(this, 'NICE!', CALL.air); warm(this, 'TRY AGAIN', CALL.grind);
     this.tutStep = graf(this, 0, 0, '', GameScene.TUT_STEP).setOrigin(0.5, 0);
@@ -576,7 +588,7 @@ export class GameScene extends Phaser.Scene {
     const tut = this.tut!;
     if (e.type === 'lesson') {
       const [title, how] = lessonText(e.id, this.tutKind, this.tutLefty);
-      this.tutTitle.setText(title); this.tutHow.setText(how); this.tutStep.setText(`lesson ${tut.number} of ${tut.count}`);
+      this.tutTitle.setText(title); this.tutHow.setText(GameScene.howLines(how, V.portrait)); this.tutStep.setText(`lesson ${tut.number} of ${tut.count}`);
       this.fitWidth(this.tutTitle); this.fitWidth(this.tutHow);
       this.tutTitle.alpha = 1; this.tutHow.alpha = 1;
       this.ctl.hint(lessonHint(e.id));
@@ -769,7 +781,7 @@ export class GameScene extends Phaser.Scene {
     this.scoreText.setText(String(this.sim.totalScore));
     const n = s.combo.length;
     if (n) {
-      this.comboTotal.setVisible(true).setText(`${comboValue(s.combo)} x${comboMult(n)}`);
+      this.comboTotal.setVisible(true).setText(`${comboValue(s.combo)} x${comboMult(s.combo)}`);   // the multiplier the rules will apply (it counts different tricks, not tricks)
       if (n !== this.lastCombo) {
         // names only change when a trick is added — never restamp text per frame
         this.comboNames.setText((n > 4 ? '… + ' : '') + s.combo.slice(-4).map(c => c.name).join(' + '));
@@ -890,8 +902,8 @@ export class GameScene extends Phaser.Scene {
     if (cleared) {
       // a stage: what you earned, as three stars
       const secs = Math.round(this.sim.s.t), pk = this.sim.level.pickups, taken = pk.reduce((n, p) => n + (p.taken ? 1 : 0), 0);
-      const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t, pickups: taken, pickupsTotal: pk.length };
-      const stars = stageStars(st, r), labels = STAR_LABELS(st);
+      const r = { finished: true, score: total, bails: this.sim.s.bails, continues: this.sim.s.continues, seconds: this.sim.s.t, pickups: taken, pickupsTotal: pk.length, mult: this.sim.s.bestMult };
+      const stars = stageStars(st, r), labels = goalLabels(st);
       if (real) {
         // each star stays earned once it has been: the title card and the course sheet show which ones you have
         const old = save.stages[st.id], had = starsGot(old), got = stars.map((on, i) => on || had[i]);
