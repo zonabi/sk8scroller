@@ -5,7 +5,7 @@
  */
 import type { SkaterDef } from '../core/skaters';
 import { INK, Pix, bayer, dim, mix, ramp, type Ramp } from '../game/art/pixel';
-import { featureSprite, sky, skyline, street, wall } from '../game/art/world';
+import { backstreet, featureSprite, sky, skyline, street, wall } from '../game/art/world';
 import { text, textC } from './font';
 import { once, SH, SW, type Layer } from './engine';
 
@@ -348,6 +348,21 @@ export function flyer(lines: { title: [string, string]; sub: string[] }): Pix {
   return p;
 }
 
+/**
+ * The game's middle background layer (T-31, `city-near` in the game): the opaque row of low buildings between the wall
+ * and the two skylines. Same painter, size and seed as the game's New York (`backstreet`, `NEAR_W`×`NEAR_H`, `NEAR_ROOFS`,
+ * seed 47 in `game/textures.ts` and `game/art/cities.ts` — copied as numbers because those files pull in Phaser), so it
+ * is the same block and it tiles the same way.
+ */
+const BLOCK_W = 960, BLOCK_H = 260, BLOCK_ROOFS = 56;
+export const cityBlock = (): Pix => once('city-block', () => backstreet(BLOCK_W, BLOCK_H, BLOCK_ROOFS, 47));
+/**
+ * Where it stands and how much of the camera it follows. Top edge as in `backdrop.ts` (`NEAR_TOP`): its lowest roofs
+ * just clear the wall's top. Its share is the game's 0.75 of the camera's climb (`NEAR_Y`), which here sits between the
+ * near skyline (0.55) and the wall (1) for pans and zooms too.
+ */
+export const BLOCK_PAR = 0.75, BLOCK_TOP = WALL_TOP - BLOCK_ROOFS - 6;
+
 export interface City { layers: Layer[]; width: number; /** world y added to every street constant */ dy: number; flyerAt?: [number, number] }
 /**
  * The game's night street as cutscene layers. `width` is how far the camera can travel; `lift` adds sky above
@@ -366,6 +381,7 @@ export function city(width: number, lift = 0, dress?: (p: Pix, dy: number) => vo
       { pix: once('city-sky', () => sky(SW, 240)), par: 0 },
       { pix: far, par: 0.3, loop: true, y: 75 + lift * 0.3 },
       { pix: near, par: 0.55, loop: true, y: 62 + lift * 0.55 },
+      { pix: cityBlock(), par: BLOCK_PAR, loop: true, y: BLOCK_TOP + lift * BLOCK_PAR },
       { pix: main, par: 1 },
     ],
   };

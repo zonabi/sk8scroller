@@ -3,6 +3,7 @@
  *   npm run board -- intro              → docs/story/boards/intro.png  +  docs/story/boards/intro.shots.md
  *   npm run board -- intro --at 12.5    → docs/story/boards/intro@12.50.png   (one full-size frame, for checking a note)
  *   npm run board -- intro --shot S09   → docs/story/boards/intro-S09.png     (8 frames across one shot)
+ *   npm run board -- intro --midlayer → docs/story/boards/intro-midlayer-review.png  (before / after the block behind the street, for review)
  *   npm run board -- --skates           → docs/story/boards/skates.png        (every skater's skate, side by side)
  */
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import { SH, SW, duration, renderFrame, type Scene } from '../src/cine/engine';
 import { text, textW } from '../src/cine/font';
 import { SCENES } from '../src/cine/scenes';
 import { SKATERS } from '../src/core/skaters';
-import { RIDES, SETUP_NAME, SKATE_H, SKATE_W, bigSkate } from '../src/cine/art';
+import { RIDES, SETUP_NAME, SKATE_H, SKATE_W, bigSkate, cityBlock } from '../src/cine/art';
 import { writePng } from './sprites';
 
 const args = process.argv.slice(2), id = args.find(a => !a.startsWith('--')) ?? 'intro';
@@ -41,6 +42,26 @@ if (args.includes('--skates')) {
     sheet.blit(bigSkate(sk, RIDES[sk.id]), x, y); text(sheet, x + 4, y + SKATE_H + 4, `${sk.name} - ${SETUP_NAME[RIDES[sk.id]]}`, 2, 0xffd23f);
   });
   writePng(`${dir}/skates.png`, sheet, 2); console.log(`${dir}/skates.png`);
+} else if (args.includes('--midlayer')) {
+  // Review sheet for the middle background layer (the block behind the street, T-31): each shot that has it, at a few
+  // moments, without it on the left and with it on the right. "Without" is the same scene with that one layer left out.
+  const block = cityBlock();
+  const bare: Scene = { ...scene, shots: scene.shots.map(s => ({ ...s, layers: () => s.layers().filter(l => l.pix !== block) })) };
+  const rows: { id: string; time: number }[] = [];
+  let start = 0;
+  for (const s of scene.shots) {
+    if (s.layers().some(l => l.pix === block)) for (const u of s.dur > 5 ? [0.03, 0.16, 0.3, 0.43, 0.58, 0.66, 0.8, 0.93, 0.99] : [0.1, 0.5, 0.8, 0.98]) rows.push({ id: s.id, time: start + s.dur * u });
+    start += s.dur;
+  }
+  const ROW = SH + 30, sheet = new Pix(SW * 2 + 24, 30 + rows.length * ROW); sheet.d.fill(0x26134c);
+  text(sheet, 8, 8, `${scene.title} - middle background layer - BEFORE (left) / AFTER (right)`, 2, 0xffd23f);
+  rows.forEach((r, n) => {
+    const y = 30 + n * ROW;
+    renderFrame(bare, r.time, full); sheet.blit(full, 8, y + 22);
+    renderFrame(scene, r.time, full); sheet.blit(full, 16 + SW, y + 22);
+    text(sheet, 8, y + 4, `${r.id} @ ${tc(r.time)}  BEFORE`, 2, 0x00d9ff); text(sheet, 16 + SW, y + 4, `${r.id} @ ${tc(r.time)}  AFTER`, 2, 0x3dff8f);
+  });
+  const file = `${dir}/${id}-midlayer-review.png`; writePng(file, sheet, 1); console.log(`${file} — ${rows.length} moments`);
 } else if (opt('at') !== undefined) {
   const t = Number(opt('at')), file = `${dir}/${id}@${t.toFixed(2)}.png`;
   writePng(file, grab(t), 2); console.log(file);
