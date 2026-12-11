@@ -4,8 +4,9 @@
  * the bot can't reliably survive, which means generation or tuning became unfair.
  */
 import { Sim } from '../src/core/sim';
-import { botInput, climberInput, runBot } from '../src/core/bot';
-import { STAGES } from '../src/core/stage';
+import { botInput, climberInput, collectorInput, runBot } from '../src/core/bot';
+import { CFG } from '../src/core/config';
+import { STAGES, stageNumber } from '../src/core/stage';
 import { FLOOR3_H } from '../src/core/level';
 import { SKATERS } from '../src/core/skaters';
 
@@ -47,38 +48,67 @@ for (const course of ['street', 'stacks'] as const) for (const skater of SKATERS
   if (alive < runs * 0.95 || !passed || made < passed * 0.95 || !third) fail = true;
 }
 
-// stages (T-23): the bot must reach the finish line every time, without ever being sent back to a checkpoint
-for (const stage of STAGES) for (const skater of SKATERS) {
-  const secs: number[] = [], score: number[] = [];
-  let finished = 0, clean = 0;
-  for (let seed = 1; seed <= runs; seed++) {
-    const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
-    for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) sim.step(botInput(sim));
-    if (sim.s.finished) { finished++; secs.push(sim.s.t); score.push(sim.totalScore); if (!sim.s.continues) clean++; }
+// stages (T-23): the bot must reach the finish line every time, without ever being sent back to a checkpoint.
+// T-27b: on the second set it must also never slam on a first stage, and nowhere may every skater slam at the same place
+// (that is the layout, not the dice). A stage of the second set runs to about 130 s.
+const STAGE_SECS = 240;
+console.log(`stages: set ${CFG.stageSet}`);
+for (const stage of STAGES) {
+  const where = new Map<number, Set<string>>();
+  let slams = 0;
+  for (const skater of SKATERS) {
+    const secs: number[] = [], score: number[] = [];
+    let finished = 0, clean = 0, mine = 0;
+    for (let seed = 1; seed <= runs; seed++) {
+      const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
+      for (let i = 0; i < STAGE_SECS * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) if (e.type === 'bail' && e.reason === 'obstacle') {
+        mine++;
+        const at = Math.round(sim.s.x / 150);
+        if (!where.has(at)) where.set(at, new Set());
+        where.get(at)!.add(skater.name);
+      }
+      if (sim.s.finished) { finished++; secs.push(sim.s.t); score.push(sim.totalScore); if (!sim.s.continues) clean++; }
+    }
+    secs.sort((a, b) => a - b); score.sort((a, b) => a - b);
+    const med = (a: number[]) => a[Math.floor(a.length / 2)] ?? 0;
+    console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} finished ${finished}/${runs}  no restarts ${clean}/${runs}  obstacle slams ${mine}  median time ${med(secs).toFixed(0)} s  median score ${med(score)}  (2nd star at ${stage.scoreTarget})`);
+    slams += mine;
+    if (finished < runs || clean < runs * 0.95) fail = true;
   }
-  secs.sort((a, b) => a - b); score.sort((a, b) => a - b);
-  const med = (a: number[]) => a[Math.floor(a.length / 2)] ?? 0;
-  console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} finished ${finished}/${runs}  no restarts ${clean}/${runs}  median time ${med(secs).toFixed(0)} s  median score ${med(score)}  (2nd star at ${stage.scoreTarget})`);
-  if (finished < runs || clean < runs * 0.95) fail = true;
+  if (stage.acts) {
+    const every = [...where.entries()].filter(([, who]) => who.size === SKATERS.length).map(([at]) => at * 150);
+    if (stageNumber(stage) === 1 && slams) { console.log(`${stage.id.padEnd(6)} the plain bot ran into something ${slams} times: a first stage must be slam-free for it`); fail = true; }
+    if (every.length) { console.log(`${stage.id.padEnd(6)} every skater's plain bot ran into something near x ${every.join(', ')}: a hotspot`); fail = true; }
+  }
 }
-// T-18 / T-26: the climbing bot on every stage — it must finish clean too, and between the two bots every pick-up must be collected by somebody
+// T-18 / T-26: the climbing bot on every stage — it must finish clean too, and between the bots every pick-up must be collected by somebody
+// (the climbing bot alone rides over the top of some: a pick-up under a line it climbs is the collecting bot's to get)
 for (const stage of STAGES) {
   const got = new Set<number>();
   let total = 0;
   for (const skater of SKATERS) {
-    const picked: number[] = [];
+    const picked: number[] = [], score: number[] = [];
     let finished = 0, clean = 0;
     for (let seed = 1; seed <= runs; seed++) {
       const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
       total = sim.level.pickups.length;
-      for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(climberInput(sim))) if (e.type === 'pickup') got.add(e.id);
-      if (sim.s.finished) { finished++; picked.push(sim.s.picked); if (!sim.s.continues) clean++; }
-      if (seed <= 5) { const plain = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id }); for (let i = 0; i < 180 * 60 && !plain.s.finished; i++) for (const e of plain.step(botInput(plain))) if (e.type === 'pickup') got.add(e.id); }
+      for (let i = 0; i < STAGE_SECS * 60 && !sim.s.finished; i++) for (const e of sim.step(climberInput(sim))) if (e.type === 'pickup') got.add(e.id);
+      if (sim.s.finished) { finished++; picked.push(sim.s.picked); score.push(sim.totalScore); if (!sim.s.continues) clean++; }
+      if (seed <= 5) { const plain = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id }); for (let i = 0; i < STAGE_SECS * 60 && !plain.s.finished; i++) for (const e of plain.step(botInput(plain))) if (e.type === 'pickup') got.add(e.id); }
     }
-    picked.sort((a, b) => a - b);
-    console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} climbing: finished ${finished}/${runs}  no restarts ${clean}/${runs}  pick-ups ${picked[0] ?? 0}–${picked[picked.length - 1] ?? 0} of ${total}`);
+    picked.sort((a, b) => a - b); score.sort((a, b) => a - b);
+    // T-27c: "all pick-ups" is the third star, so each skater must be able to get every one in a single run: the collecting bot does it
+    const tries = Math.min(runs, 20);
+    let all = 0;
+    for (let seed = 1; seed <= tries && total; seed++) {
+      const sim = new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: stage.id });
+      for (let i = 0; i < STAGE_SECS * 60 && !sim.s.finished; i++) for (const e of sim.step(collectorInput(sim))) if (e.type === 'pickup') got.add(e.id);
+      if (sim.s.finished && sim.s.picked >= total) all++;
+    }
+    console.log(`${stage.id.padEnd(6)} ${skater.name.padEnd(5)} climbing: finished ${finished}/${runs}  no restarts ${clean}/${runs}  median score ${score[Math.floor(score.length / 2)] ?? 0}  pick-ups ${picked[0] ?? 0}–${picked[picked.length - 1] ?? 0} of ${total}  ·  collecting: all ${total} in ${all}/${tries} runs`);
     if (finished < runs || clean < runs * 0.95) fail = true;
+    if (stage.acts && total && all < tries * 0.5) { console.log(`${stage.id.padEnd(6)} ${skater.name} cannot reliably collect every pick-up in one run`); fail = true; }
   }
   if (got.size < total) { console.log(`${stage.id.padEnd(6)} pick-ups nobody collected: ${total - got.size} of ${total}`); fail = true; }
 }
-if (fail) { console.error('FAIL: bot median distance below threshold, a stage a bot cannot finish cleanly, a pick-up no bot collects, or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }
+if (fail) { console.error('FAIL: bot median distance below threshold, a stage a bot cannot finish cleanly, a slam hotspot on a stage, a pick-up no bot collects (or a skater who cannot collect them all in one run), or fire escapes the climbing bot cannot reach — level gen or tuning is unfair.'); process.exit(1); }

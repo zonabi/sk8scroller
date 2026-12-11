@@ -1,20 +1,23 @@
 /**
  * Stage review: layout anomalies, rail lines, pacing and bot play, from the rules alone (no browser).
- * Usage:  npx tsx tools/review.ts [stageId … | --all] [--course street --seeds 20] [--runs 3] [--lines] [--info]
+ * Usage:  npx tsx tools/review.ts [stageId … | --all] [--set 1] [--course street --seeds 20] [--runs 3] [--lines] [--info]
  *   --all            every stage (the default when nothing is named)
+ *   --set <n>        which set of stages: 2 (the default, `CFG.stageSet`) or 1, the stages as first laid out, under the star rules they had
  *   --course <c>     an endless course instead (street, stacks, slopes, steps): the first 20,000 px of seeds 1…N (--seeds, default 5)
  *   --runs <n>       run seeds per skater and bot (default 3)
  *   --lines          list every line, not just the ones that leave the street
  *   --info           print INFO findings too
  * Exits 1 if anything is an ERROR. The checks themselves are in src/core/review.ts.
  */
-import { STAGES } from '../src/core/stage';
-import { courseSubject, isStretch, review, risingFindings, stageSubject, type Finding, type Review } from '../src/core/review';
+import { STAGES, STAR_LABELS } from '../src/core/stage';
+import { CFG, setTuning } from '../src/core/config';
+import { courseSubject, hills, isStretch, review, risingFindings, secondStar, stageSubject, type Finding, type Review } from '../src/core/review';
 import type { Course } from '../src/core/level';
 
 const argv = process.argv.slice(2), flag = (n: string) => argv.includes(`--${n}`);
 const opt = (n: string): string | undefined => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
-const named = argv.filter((a, i) => !a.startsWith('--') && !['--course', '--seeds', '--runs'].includes(argv[i - 1]));
+const named = argv.filter((a, i) => !a.startsWith('--') && !['--course', '--seeds', '--runs', '--set'].includes(argv[i - 1]));
+if (opt('set') === '1') setTuning({ stageSet: 1, starPickups: 0 });
 const runs = Array.from({ length: Number(opt('runs') ?? 3) }, (_, i) => i + 1);
 const course = opt('course') as Course | undefined;
 
@@ -29,13 +32,13 @@ const rising = risingFindings(reviews);
 const n = (rv: Review, l: Finding['level']) => rv.findings.filter(f => f.level === l).length;
 const pad = (s: string | number, w: number) => String(s).padEnd(w);
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(x < 10 ? 2 : 0) : '–');
-console.log(`STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : 'stages'}, bots: plain and climber × 4 skaters × ${runs.length} run seeds\n`);
-const W = [11, 8, 6, 6, 7, 6, 10, 9, 6, 10, 10, 11, 13, 5, 5];
-console.log(['subject', 'length', 'feat', 'bldg', 'hills', 'pick', 'lines', 'stretch', 'load', 'min warn', 'bot time', 'bot score', '2nd star', 'ERR', 'WARN'].map((h, i) => pad(h, W[i])).join(''));
+console.log(`STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : `stages of set ${CFG.stageSet}`}, bots: plain, climber and collector × 4 skaters × ${runs.length} run seeds\n`);
+const W = [9, 7, 5, 9, 6, 6, 5, 9, 8, 6, 9, 9, 13, 13, 12, 5, 5];
+console.log(['subject', 'length', 'cps', 'pieces', 'kinds', 'bldg', 'hill', 'pick-ups', 'stretch', 'load', 'min warn', 'bot time', 'plain pts/s', 'climb pts/s', '2nd star', 'ERR', 'WARN'].map((h, i) => pad(h, W[i])).join(''));
 for (const rv of reviews) {
-  const d = rv.sub.def, up = rv.lines.filter(l => l.top !== 'street').length;
-  console.log([rv.sub.name, rv.sub.length, rv.counts.features, rv.counts.buildings, rv.counts.hills, rv.counts.pickups, `${rv.lines.length}/${up} up`, rv.counts.stretch, rv.pacing.load.toFixed(1), `${f1(rv.pacing.minWarn)} s`,
-    rv.play ? `${rv.play.medSeconds.toFixed(0)} s` : '–', rv.play?.medScore ?? '–', d ? `${d.scoreTarget}${rv.play?.medScore ? ` +${Math.round((d.scoreTarget / rv.play.medScore - 1) * 100)}%` : ''}` : '–', n(rv, 'ERROR'), n(rv, 'WARN')].map((c, i) => pad(c, W[i])).join(''));
+  const d = rv.sub.def, st = rv.play?.stats, ps = rv.sub.level.pieces.filter(p => !p.name.startsWith('step-'));
+  console.log([rv.sub.name, rv.sub.length, rv.sub.checkpoints.length, ps.length || '–', ps.length ? new Set(ps.map(p => p.name)).size : '–', rv.thirds.map(t => t.buildings).join('·'), rv.counts.hills, rv.counts.pickups, rv.counts.stretch, rv.pacing.load.toFixed(1), `${f1(rv.pacing.minWarn)} s`,
+    st ? `${st.plain.medSeconds.toFixed(0)} s` : '–', st ? `${st.plain.medScore} ${st.plain.perSecond.toFixed(0)}` : '–', st ? `${st.climber.medScore} ${st.climber.perSecond.toFixed(0)}` : '–', d ? d.scoreTarget : '–', n(rv, 'ERROR'), n(rv, 'WARN')].map((c, i) => pad(c, W[i])).join(''));
 }
 for (const f of rising) console.log(`\n${f.level}  ${f.check}: ${f.text}`);
 
@@ -63,14 +66,23 @@ for (const rv of reviews) {
   // pacing
   const p = rv.pacing;
   console.log(`  PACING  features per 1000 px by third ${p.perK.map(v => v.toFixed(1)).join(' · ')} · things to clear ${p.hazards.map(v => v.toFixed(1)).join(' · ')} · warning: shortest ${f1(p.minWarn)} s${Number.isFinite(p.minWarn) ? ` (x ${Math.round(p.minWarnX)})` : ''}, median ${f1(p.medWarn)} s · load ${p.load.toFixed(1)}`);
+  const hl = hills(lv);
+  if (hl.length) console.log(`  HILLS   ${hl.length}: ${hl.map(h => `${h.shape} ${h.top} high at ${h.x0} (up ${h.up}, down ${h.down})`).join(' · ')}`);
+  // by thirds: where the buildings are, what each third is built from, and the least warning in it
+  if (lv.pieces.length) rv.thirds.forEach((t, i) => console.log(`  THIRD ${i + 1} buildings ${pad(t.buildings, 3)}things to clear ${pad(t.hazards, 3)}(${t.rate.toFixed(1)} per 10 s)  high rails ${pad(t.decks, 3)}load ${pad(t.load.toFixed(1), 5)}shortest warning ${pad(`${f1(t.minWarn)} s`, 8)}between pieces ${pad(Math.round(t.spacing), 5)}${t.pieces} pieces: ${Object.entries(t.patterns).sort((a, b) => b[1] - a[1]).map(([k, v]) => (v > 1 ? `${k} ×${v}` : k)).join(', ')}`));
+  const fin = lv.pieces.filter(q => q.finale);
+  if (d?.finale) console.log(`  FINALE  ${fin.length === d.finale.length ? fin.map(q => `${q.name} at ${Math.round(q.x)}`).join(' → ') + ` (ends ${Math.round(d.length - fin[fin.length - 1].end)} before the line)` : `MISSING: asked for ${d.finale.join(' → ')}, laid ${fin.length}`}`);
   // bots
   if (rv.play) {
-    for (const bot of ['plain', 'climber'] as const) {
-      const mine = rv.play.runs.filter(r => r.bot === bot), sc = mine.map(r => r.score).sort((a, b) => a - b), bails = mine.reduce((k, r) => k + r.bails.length, 0);
+    for (const bot of ['plain', 'climber', 'collector'] as const) {
+      const mine = rv.play.runs.filter(r => r.bot === bot), st = rv.play.stats[bot];
+      if (!mine.length) continue;
       const why: Record<string, number> = {}; for (const r of mine) for (const b of r.bails) why[b.reason] = (why[b.reason] ?? 0) + 1;
-      console.log(`  BOT     ${pad(bot, 8)}${d ? 'finished' : 'survived'} ${mine.filter(r => r.finished).length}/${mine.length} · restarts ${mine.reduce((k, r) => k + r.restarts, 0)} · slams ${bails}${bails ? ` (${Object.entries(why).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''} · score ${sc[0]}–${sc[sc.length - 1]}, median ${sc[sc.length >> 1]}${d ? ` · 2nd star ${d.scoreTarget}: ${mine.filter(r => r.score >= d.scoreTarget).length}/${mine.length} runs` : ''} · pick-ups ${Math.min(...mine.map(r => r.picked.length))}–${Math.max(...mine.map(r => r.picked.length))} of ${lv.pickups.length}`);
+      console.log(`  BOT     ${pad(bot, 10)}${d ? 'finished' : 'survived'} ${st.finished}/${st.runs} · restarts ${st.restarts} · slams ${st.slams}${st.slams ? ` (${Object.entries(why).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''} · score ${st.minScore}–${st.maxScore}, median ${st.medScore} · ${st.medSeconds.toFixed(0)} s · ${st.perSecond.toFixed(0)} pts/s · top combo ${(st.top1 * 100).toFixed(0)}% of the score, top three ${(st.top3 * 100).toFixed(0)}%`);
+      console.log(`          ${pad('', 10)}grinds a run: street ${st.grinds.street.toFixed(1)}, awning ${st.grinds.awning.toFixed(1)}, 2nd floor ${st.grinds['2nd'].toFixed(1)}, 3rd floor ${st.grinds['3rd'].toFixed(1)} · pick-ups ${Math.min(...mine.map(r => r.picked.length))}–${Math.max(...mine.map(r => r.picked.length))} of ${lv.pickups.length}, all of them in ${st.allPickups}/${st.runs} runs${d ? ` · 2nd star ${d.scoreTarget}: ${mine.filter(r => r.score >= d.scoreTarget).length}/${st.runs} runs` : ''}`);
     }
-    for (const pk of lv.pickups) console.log(`  PICK-UP #${pk.id} ${pad(pk.kind, 8)}x ${pad(pk.x, 7)}y ${pad(pk.y, 5)}${pad(pk.on, 8)}collected by: ${rv.play.collected[pk.id].join(' ') || 'NOBODY'}   (↑ = the climbing bot)`);
+    if (d) { const c = rv.play.stats.climber, want = secondStar(c.medScore); console.log(`  STARS   2nd: ${d.scoreTarget}${d.acts ? ` (climbing bot's median ${c.medScore} × 1.25 → ${want}${want === d.scoreTarget ? '' : ' — THE TABLE IS STALE'}; its best run ${c.maxScore} is ${Math.round((1 - c.maxScore / d.scoreTarget) * 100)}% short)` : ''} · 3rd: ${STAR_LABELS(d, lv.pickups.length)[2]}`); }
+    for (const pk of lv.pickups) console.log(`  PICK-UP #${pk.id} ${pad(pk.kind, 8)}x ${pad(pk.x, 7)}y ${pad(pk.y, 5)}${pad(pk.on, 8)}collected by: ${rv.play.collected[pk.id].join(' ') || 'NOBODY'}   (↑ = the climbing bot, ★ = the collecting bot)`);
   }
 }
 const errors = reviews.reduce((k, rv) => k + n(rv, 'ERROR'), 0) + rising.filter(f => f.level === 'ERROR').length;

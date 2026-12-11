@@ -778,9 +778,10 @@ describe('T-29 apartment blocks', () => {
   it('switched off, there are none, and the other courses never have any', () => {
     withTuning({ ...CFG, apartments: 0 }, () => { for (const course of ['street', 'stacks'] as const) expect(kinds(course, 3).some(f => f.skin === 'fireescape')).toBe(false); });
     { const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'slopes' }).level; lv.ensure(14000); expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false); }
-    // a stage has them since T-23b, and not with that switch off
+    // a stage has them since T-23b, and not with that switch off (the switch is the first set's: STAGE 1 as it was first laid out)
     expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(true);
-    withTuning({ ...CFG, stageBlocks: 0 }, () => expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(false));
+    withTuning({ ...CFG, stageSet: 1 }, () => expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(true));
+    withTuning({ ...CFG, stageSet: 1, stageBlocks: 0 }, () => expect(new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape')).toBe(false));
   });
   it('T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; from the street the awning is NOVA\'s; nobody jumps a storey', () => {
     const NOVA = SKATERS.find(s => s.id === 'nova')!;

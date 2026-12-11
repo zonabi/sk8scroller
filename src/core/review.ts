@@ -7,11 +7,11 @@
  * Every finding carries the world x to go and look at (`?course=stage&stage=<id>` and skate there, or `&bot`).
  */
 import { CFG } from './config';
-import { botInput, climberInput } from './bot';
-import { ALLEY, BLOCK_EDGE, DROP_FROM, HILL_GRID, HILL_MAX, HILL_TOP, Level, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
+import { botInput, climberInput, collectorInput } from './bot';
+import { ALLEY, BLOCK_EDGE, DROP_FROM, HILL_GRID, HILL_MAX, HILL_TOP, Level, PATTERN_SHARE, PICKUP_APART, isGrindable, isObstacle, railY, topY, type Course, type Feature } from './level';
 import { Sim, type Input } from './sim';
 import { SKATERS, type SkaterDef } from './skaters';
-import type { StageDef } from './stage';
+import { stageNumber, type StageDef } from './stage';
 
 export type Severity = 'ERROR' | 'WARN' | 'INFO';
 export interface Finding { level: Severity; check: string; x?: number; text: string }
@@ -124,6 +124,22 @@ export function layoutFindings(sub: Subject): Finding[] {
     if (x1 - x0 < 1 || (a.block && a.block === c.block) || lv.joined(a) === c || lv.joined(c) === a) continue;
     const d0 = railY(a, x0) - railY(c, x0), d1 = railY(a, x1) - railY(c, x1);
     if (d0 * d1 <= 0 || Math.min(Math.abs(d0), Math.abs(d1)) < 10) err('rails', x0, `${span(a)} and ${span(c)} cross or run within 10 px of each other`);
+  }
+  // two rails that read as one: the next starts within 60 px of where the last ends, at the same height, and it is not a join
+  for (let i = 0; i < rails.length; i++) for (let j = i + 1; j < rails.length && rails[j].x < rails[i].x + rails[i].w + 60; j++) {
+    const a = rails[i], c = rails[j], end = a.x + a.w, gap = c.x - end;
+    if (gap < 0 || (a.block && a.block === c.block) || lv.joined(a) === c) continue;
+    if (Math.abs(railY(a, end) - railY(c, c.x)) < 8) out.push({ level: 'WARN', check: 'rails', x: R(end), text: `${span(a)} and ${span(c)} are ${R(gap)} apart at the same height: they read as one rail (leave 60 or more, or join them)` });
+  }
+  // a planter that starts well left of the shop it belongs to
+  for (const f of fs) if (f.kind === 'ledge' && f.look && f.look !== 'planter-tub') {
+    const shop = fs.find(g => g.skin === 'awning' && g.x > f.x && g.x < f.x + f.w);
+    if (shop && shop.x - f.x > 60) out.push({ level: 'WARN', check: 'planter', x: R(f.x), text: `${span(f)} (${f.look}) starts ${R(shop.x - f.x)} left of its shop at ${R(shop.x)}` });
+  }
+  // T-27c: pick-ups far enough apart that going for one never costs the next (the third star is all of them)
+  if (sub.def?.acts) for (let i = 1; i < lv.pickups.length; i++) {
+    const a = lv.pickups[i - 1], c = lv.pickups[i];
+    if (c.x - a.x < PICKUP_APART) err('pickup', c.x, `pick-ups #${a.id} and #${c.id} are ${c.x - a.x} apart (under ${PICKUP_APART}): two lines at one place cannot both be ridden`);
   }
   // pick-ups: clear of everything solid, above the ground, clear of the checkpoints
   for (const p of lv.pickups) {
@@ -330,31 +346,118 @@ export function pacing(sub: Subject): { p: Pacing; findings: Finding[] } {
   return { p: { perK, hazards: hz, load, minWarn: gaps.length ? minWarn : Infinity, minWarnX, medWarn: gaps.length ? gaps[gaps.length >> 1] : Infinity }, findings };
 }
 
+// ---- the stage by thirds, and its patterns ------------------------------------------------------------------------
+
+/**
+ * One third of a stage: how many buildings start in it, the patterns laid in it (name → how many), things to clear, the shortest
+ * warning before one of them at top speed, the median clear street between one pattern and the next, how many high grindables,
+ * its load (things to clear and high lines per 10 seconds at the speed skated there: `pacing`'s number, for this third), and
+ * `rate`, the things to clear alone per 10 seconds: what a third asks of someone who stays on the street.
+ */
+export interface Third { buildings: number; pieces: number; patterns: Record<string, number>; hazards: number; minWarn: number; spacing: number; decks: number; load: number; rate: number }
+export function thirds(sub: Subject): [Third, Third, Third] {
+  const lv = sub.level, L = sub.length, third = (x: number) => Math.max(0, Math.min(2, Math.floor((x / L) * 3)));
+  const out = [0, 1, 2].map(() => ({ buildings: 0, pieces: 0, patterns: {}, hazards: 0, minWarn: Infinity, spacing: 0, decks: 0, load: 0, rate: 0 })) as [Third, Third, Third];
+  for (const b of buildings(lv.features)) out[third(b.x0)].buildings++;
+  const gaps: number[][] = [[], [], []];
+  lv.pieces.forEach((p, i) => { const t = out[third(p.x)]; t.pieces++; t.patterns[p.name] = (t.patterns[p.name] ?? 0) + 1; if (i && p.x > lv.pieces[i - 1].end) gaps[third(p.x)].push(p.x - lv.pieces[i - 1].end); });
+  const groups = hazardGroups(lv), fast = Math.max(...SKATERS.map(s => s.speed));
+  for (let i = 0; i < groups.length; i++) {
+    const t = out[third(groups[i].x0)];
+    t.hazards++;
+    if (i) t.minWarn = Math.min(t.minWarn, (groups[i].x0 - groups[i - 1].x1) / speedAt(groups[i].x0, { speed: fast } as SkaterDef));
+  }
+  out.forEach((t, i) => {
+    const mine = lv.features.filter(f => third(f.x) === i), all = mine.filter(hittable).length;
+    t.decks = mine.filter(f => isGrindable(f) && deckOf(f) !== 'street').length;
+    t.spacing = gaps[i].sort((a, b) => a - b)[gaps[i].length >> 1] ?? 0;
+    const secs = L / 3 / speedAt((L * (2 * i + 1)) / 6, SKATERS[0]);
+    t.load = ((t.hazards + 0.5 * Math.max(0, all - t.hazards) + 0.5 * t.decks) / secs) * 10;
+    t.rate = (t.hazards / secs) * 10;
+  });
+  return out;
+}
+/** How many different patterns a stage should be built from: 8, and 11 on the third stage of a city. */
+export const minPatterns = (def: StageDef): number => (stageNumber(def) >= 3 ? 11 : 8);
+/**
+ * His note after S15 ("not enough variation", "more buildings esp towards the ends"): the same pattern more than twice running,
+ * one pattern as more than a fifth of the stage, too few different patterns, and a last third with fewer buildings than the first.
+ * The pieces a hill lays on its own step ('step-rail', 'step-kicker') are part of the hill and are not counted.
+ */
+export function patternFindings(sub: Subject): Finding[] {
+  const out: Finding[] = [], ps = sub.level.pieces.filter(p => !p.name.startsWith('step-'));
+  if (!sub.def || !ps.length) return out;
+  for (let i = 2; i < ps.length; i++) if (ps[i].name === ps[i - 1].name && ps[i].name === ps[i - 2].name && (i < 3 || ps[i - 3].name !== ps[i].name)) out.push({ level: 'WARN', check: 'repetition', x: R(ps[i - 2].x), text: `'${ps[i].name}' more than twice in a row from ${R(ps[i - 2].x)}` });
+  const n: Record<string, number> = {};
+  for (const p of ps) n[p.name] = (n[p.name] ?? 0) + 1;
+  for (const [name, k] of Object.entries(n)) if (k / ps.length > PATTERN_SHARE + 1e-9) out.push({ level: 'WARN', check: 'repetition', text: `'${name}' is ${k} of the stage's ${ps.length} pieces (${Math.round((k / ps.length) * 100)}%): more than a fifth` });
+  const kinds = Object.keys(n).length, need = minPatterns(sub.def);
+  if (kinds < need) out.push({ level: 'WARN', check: 'variety', text: `built from ${kinds} different patterns: a stage ${stageNumber(sub.def)} should have at least ${need}` });
+  const t = thirds(sub);
+  if (t[2].buildings < t[0].buildings) out.push({ level: 'WARN', check: 'buildings', text: `the last third has fewer buildings (${t[2].buildings}) than the first (${t[0].buildings})` });
+  // "hardest in the last third": more to clear per 10 seconds there than in either third before it, and more load
+  if (sub.def.acts && !(t[2].rate > t[0].rate && t[2].rate >= t[1].rate && t[2].load > t[1].load && t[1].load > t[0].load)) out.push({ level: 'WARN', check: 'difficulty', text: `difficulty does not rise by thirds: things to clear per 10 s ${t.map(x => x.rate.toFixed(1)).join(' · ')}, load ${t.map(x => x.load.toFixed(1)).join(' · ')}` });
+  return out;
+}
+
 // ---- bot play -----------------------------------------------------------------------------------------------------
 
-export interface BotRun { bot: 'plain' | 'climber'; skater: string; seed: number; finished: boolean; restarts: number; seconds: number; score: number; bails: { x: number; reason: string }[]; picked: number[] }
-export function botRun(sub: Subject, bot: 'plain' | 'climber', skater: SkaterDef, seed: number, maxSeconds = 300): BotRun {
+export type Bot = 'plain' | 'climber' | 'collector';
+const DECKS: readonly Deck[] = ['street', 'awning', '2nd', '3rd'];
+/** One bot run. `combos`: every banked combo's points; `grinds`: grinds started, by the level of the rail or ledge. */
+export interface BotRun { bot: Bot; skater: string; seed: number; finished: boolean; restarts: number; seconds: number; score: number; bails: { x: number; reason: string }[]; picked: number[]; combos: number[]; grinds: Record<Deck, number> }
+const PLAYERS: Record<Bot, (s: Sim) => Input> = { plain: botInput, climber: climberInput, collector: collectorInput };
+export function botRun(sub: Subject, bot: Bot, skater: SkaterDef, seed: number, maxSeconds = 300): BotRun {
   const sim = sub.def ? new Sim({ seed, skater, playerLevel: 1, course: 'stage', stage: sub.def.id }) : new Sim({ seed: sub.seed, skater, playerLevel: 1, course: sub.course });
-  const play: (s: Sim) => Input = bot === 'plain' ? botInput : climberInput, bails: BotRun['bails'] = [], picked: number[] = [];
+  const play = PLAYERS[bot], bails: BotRun['bails'] = [], picked: number[] = [], combos: number[] = [], grinds: Record<Deck, number> = { street: 0, awning: 0, '2nd': 0, '3rd': 0 };
   for (let i = 0; i < maxSeconds * 60 && !sim.s.finished && sim.s.mode !== 'over' && (sub.def || sim.s.x < sub.length); i++) {
-    for (const e of sim.step(play(sim))) { if (e.type === 'bail') bails.push({ x: R(sim.s.x), reason: e.reason }); else if (e.type === 'pickup') picked.push(e.id); }
+    for (const e of sim.step(play(sim))) {
+      if (e.type === 'bail') bails.push({ x: R(sim.s.x), reason: e.reason });
+      else if (e.type === 'pickup') picked.push(e.id);
+      else if (e.type === 'bank') combos.push(e.points);
+      else if (e.type === 'grindStart' && sim.s.grind) grinds[deckOf(sim.s.grind)]++;
+    }
   }
-  return { bot, skater: skater.name, seed, finished: sub.def ? sim.s.finished : sim.s.mode !== 'over', restarts: sim.s.continues, seconds: sim.s.t, score: sim.totalScore, bails, picked };
+  return { bot, skater: skater.name, seed, finished: sub.def ? sim.s.finished : sim.s.mode !== 'over', restarts: sim.s.continues, seconds: sim.s.t, score: sim.totalScore, bails, picked, combos, grinds };
 }
-export interface Play { runs: BotRun[]; findings: Finding[]; medScore: number; medSeconds: number; collected: Record<number, string[]> }
+/**
+ * What one bot's runs add up to (the numbers S15 was read by hand for): median score and time, points a second, how much of a
+ * score is its biggest combo and its biggest three (medians across the runs), grinds per run by level, slams, and in how many
+ * runs every pick-up was collected.
+ */
+export interface BotStats { runs: number; finished: number; restarts: number; slams: number; medScore: number; minScore: number; maxScore: number; medSeconds: number; perSecond: number; top1: number; top3: number; grinds: Record<Deck, number>; allPickups: number }
+const median = (a: number[]): number => a.slice().sort((x, y) => x - y)[a.length >> 1] ?? 0;
+export function botStats(runs: readonly BotRun[], pickups: number): BotStats {
+  const sc = runs.map(r => r.score), share = (r: BotRun, k: number) => (r.score > 0 ? r.combos.slice().sort((a, b) => b - a).slice(0, k).reduce((n, v) => n + v, 0) / r.score : 0);
+  const grinds = { street: 0, awning: 0, '2nd': 0, '3rd': 0 } as Record<Deck, number>;
+  for (const d of DECKS) grinds[d] = runs.reduce((n, r) => n + r.grinds[d], 0) / Math.max(1, runs.length);
+  return {
+    runs: runs.length, finished: runs.filter(r => r.finished).length, restarts: runs.reduce((n, r) => n + r.restarts, 0), slams: runs.reduce((n, r) => n + r.bails.length, 0),
+    medScore: median(sc), minScore: Math.min(...sc), maxScore: Math.max(...sc), medSeconds: median(runs.map(r => r.seconds)), perSecond: median(runs.map(r => r.score / Math.max(1, r.seconds))),
+    top1: median(runs.map(r => share(r, 1))), top3: median(runs.map(r => share(r, 3))), grinds, allPickups: runs.filter(r => pickups > 0 && r.picked.length >= pickups).length,
+  };
+}
+/** T-27c: the second star of the second set — a quarter above the climbing bot's median score, to the nearest 500 (his call, 2026-12-10). */
+export const secondStar = (climberMedian: number): number => Math.round((climberMedian * 1.25) / 500) * 500;
+export interface Play { runs: BotRun[]; findings: Finding[]; medScore: number; medSeconds: number; collected: Record<number, string[]>; stats: Record<Bot, BotStats> }
 export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Play {
-  const runs: BotRun[] = [], findings: Finding[] = [];
-  for (const bot of ['plain', 'climber'] as const) for (const sk of SKATERS) for (const seed of seeds) runs.push(botRun(sub, bot, sk, seed));
-  for (const bot of ['plain', 'climber'] as const) {
+  const runs: BotRun[] = [], findings: Finding[] = [], set2 = !!sub.def?.acts, first = !!sub.def && stageNumber(sub.def) === 1;
+  const bots: readonly Bot[] = sub.level.pickups.length ? ['plain', 'climber', 'collector'] : ['plain', 'climber'];
+  for (const bot of bots) for (const sk of SKATERS) for (const seed of seeds) runs.push(botRun(sub, bot, sk, seed));
+  for (const bot of bots) {
     const mine = runs.filter(r => r.bot === bot), unfinished = mine.filter(r => !r.finished), sent = mine.filter(r => r.restarts > 0);
-    if (unfinished.length) findings.push({ level: 'ERROR', check: 'bot', text: `the ${bot} bot did not ${sub.def ? 'finish' : 'survive'} ${unfinished.length} of ${mine.length} runs (${unfinished.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
+    if (unfinished.length) findings.push({ level: bot === 'collector' ? 'WARN' : 'ERROR', check: 'bot', text: `the ${bot} bot did not ${sub.def ? 'finish' : 'survive'} ${unfinished.length} of ${mine.length} runs (${unfinished.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
     if (sent.length) findings.push({ level: bot === 'plain' ? 'ERROR' : 'WARN', check: 'bot', text: `the ${bot} bot was sent back to a checkpoint in ${sent.length} of ${mine.length} runs (${sent.slice(0, 4).map(r => `${r.skater} seed ${r.seed}`).join(', ')})` });
-    // hotspots: bails within 150 px of each other
+    if (bot === 'collector') continue;
+    // hotspots: bails within 150 px of each other. On the second set the plain bot may slam now and then on stages 2 and 3,
+    // but never on a first stage, and never every skater at one place: that is the layout, not the dice
     const all = mine.flatMap(r => r.bails.map(b => ({ ...b, who: r.skater }))).sort((a, b) => a.x - b.x);
     for (let i = 0; i < all.length;) {
       let j = i; while (j + 1 < all.length && all[j + 1].x - all[i].x <= 150) j++;
-      const n = j - i + 1, why = Array.from(new Set(all.slice(i, j + 1).map(b => b.reason))).join('/'), who = Array.from(new Set(all.slice(i, j + 1).map(b => b.who))).join(' ');
-      if (n >= 2) findings.push({ level: 'WARN', check: 'hotspot', x: all[i].x, text: `the ${bot} bot slammed ${n} times at ${all[i].x}–${all[j].x} (${why}; ${who}) in ${mine.length} runs` });
+      const n = j - i + 1, why = Array.from(new Set(all.slice(i, j + 1).map(b => b.reason))).join('/'), names = Array.from(new Set(all.slice(i, j + 1).map(b => b.who))), who = names.join(' ');
+      const unfair = set2 && bot === 'plain' && (first || names.length === SKATERS.length);
+      if (unfair) findings.push({ level: 'ERROR', check: 'hotspot', x: all[i].x, text: `the plain bot slammed ${n} time${n > 1 ? 's' : ''} at ${all[i].x}–${all[j].x} (${why}; ${who}) in ${mine.length} runs: ${first ? 'a first stage must be slam-free for it' : 'every skater at one place is the layout'}` });
+      else if (n >= 2) findings.push({ level: 'WARN', check: 'hotspot', x: all[i].x, text: `the ${bot} bot slammed ${n} times at ${all[i].x}–${all[j].x} (${why}; ${who}) in ${mine.length} runs` });
       else findings.push({ level: 'INFO', check: 'bail', x: all[i].x, text: `the ${bot} bot slammed once at ${all[i].x} (${why}; ${who})` });
       i = j + 1;
     }
@@ -362,49 +465,85 @@ export function botPlay(sub: Subject, seeds: readonly number[] = [1, 2, 3]): Pla
   // pick-ups: each must be collected by somebody
   const collected: Record<number, string[]> = {};
   for (const p of sub.level.pickups) collected[p.id] = [];
-  for (const r of runs) for (const id of r.picked) { const tag = `${r.skater}${r.bot === 'climber' ? '↑' : ''}`; if (!collected[id].includes(tag)) collected[id].push(tag); }
+  for (const r of runs) for (const id of r.picked) { const tag = `${r.skater}${r.bot === 'climber' ? '↑' : r.bot === 'collector' ? '★' : ''}`; if (!collected[id].includes(tag)) collected[id].push(tag); }
   for (const p of sub.level.pickups) if (!collected[p.id].length) findings.push({ level: 'ERROR', check: 'pickup', x: p.x, text: `no bot on any skater collected pick-up #${p.id} (${p.kind}, ${p.on}) at ${p.x},${p.y}` });
-  const plain = runs.filter(r => r.bot === 'plain' && r.finished), med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
-  return { runs, findings, medScore: med(plain.map(r => r.score)), medSeconds: med(plain.map(r => r.seconds)), collected };
+  // T-27c: "all pick-ups" is a star, so every skater must be able to get all of them in one run: the collecting bot has to have done it
+  const total = sub.level.pickups.length;
+  if (total) for (const sk of SKATERS) {
+    const mine = runs.filter(r => r.bot === 'collector' && r.skater === sk.name), best = Math.max(...mine.map(r => r.picked.length));
+    if (best < total) {
+      const missed = sub.level.pickups.filter(p => !mine.some(r => r.picked.includes(p.id))).map(p => `#${p.id} at ${p.x}`);
+      findings.push({ level: set2 ? 'ERROR' : 'WARN', check: 'all pick-ups', text: `${sk.name} never collected every pick-up in one run (best ${best} of ${total} in ${mine.length} runs${missed.length ? `; never got ${missed.join(', ')}` : ''})` });
+    }
+  }
+  const stats = {} as Record<Bot, BotStats>;
+  for (const bot of ['plain', 'climber', 'collector'] as const) stats[bot] = botStats(runs.filter(r => r.bot === bot), total);
+  const plain = runs.filter(r => r.bot === 'plain' && r.finished);
+  return { runs, findings, medScore: median(plain.map(r => r.score)), medSeconds: median(plain.map(r => r.seconds)), collected, stats };
 }
 
 // ---- the whole review ---------------------------------------------------------------------------------------------
 
 export interface Review {
-  sub: Subject; findings: Finding[]; reach: Reach[]; lines: Line[]; pacing: Pacing; play: Play | null;
+  sub: Subject; findings: Finding[]; reach: Reach[]; lines: Line[]; pacing: Pacing; play: Play | null; thirds: [Third, Third, Third];
   counts: { features: number; buildings: number; hills: number; slopes: number; pickups: number; stretch: number; pickupsOnStretch: number };
 }
+/**
+ * The shapes from his mock-up (`docs/concept/slopes-bends.png`): 'ramp' is B, up in two angles to a raised stretch that holds
+ * patterns and back down in two bends; 'roll' is C, a hump with a flat crest and nothing on it; 'step' is D, a descent in two
+ * drops with a flat step between that holds a rail or a kicker.
+ */
+export type HillShape = 'ramp' | 'roll' | 'step';
+export interface Hill { x0: number; x1: number; up: number; down: number; top: number; shape: HillShape }
 /** How many hills the ground has: runs of slope from level street back to level street. */
-export function hills(lv: Level): { x0: number; x1: number; up: number; down: number; top: number }[] {
-  const out: { x0: number; x1: number; up: number; down: number; top: number }[] = [];
-  let cur: (typeof out)[number] | null = null;
+export function hills(lv: Level): Hill[] {
+  const out: Hill[] = [];
+  let cur: Hill | null = null, drops: { x: number; w: number }[] = [];
   for (const s of lv.terrain) {
-    if (!cur) cur = { x0: s.x, x1: s.x, up: 0, down: 0, top: 0 };
-    if (s.y1 > s.y0) cur.up += s.w; else cur.down += s.w;
+    if (!cur) { cur = { x0: s.x, x1: s.x, up: 0, down: 0, top: 0, shape: 'roll' }; drops = []; }
+    if (s.y1 > s.y0) cur.up += s.w; else { cur.down += s.w; drops.push(s); }
     cur.top = Math.max(cur.top, s.y0, s.y1); cur.x1 = s.x + s.w;
-    if (s.y1 === 0) { out.push(cur); cur = null; }
+    if (s.y1 === 0) {
+      const h = cur;
+      // a flat between two drops with something standing on it is the step; anything else standing on the hill makes it a ramp
+      const on = lv.features.filter(f => f.x >= h.x0 && f.x + f.w <= h.x1), stepped = drops.some((d, i) => i > 0 && d.x > drops[i - 1].x + drops[i - 1].w && on.some(f => f.x >= drops[i - 1].x + drops[i - 1].w && f.x + f.w <= d.x));
+      h.shape = stepped ? 'step' : on.length ? 'ramp' : 'roll';
+      out.push(h); cur = null;
+    }
   }
   if (cur) out.push(cur);
   return out;
 }
 export function review(sub: Subject, opts: { play?: boolean; seeds?: readonly number[] } = {}): Review {
   const lv = sub.level, rs = reach(lv), ls = lines(lv, rs), pc = pacing(sub), play = opts.play === false ? null : botPlay(sub, opts.seeds);
-  const findings = [...layoutFindings(sub), ...lineFindings(sub, rs), ...pc.findings, ...(play?.findings ?? [])];
+  const findings = [...layoutFindings(sub), ...lineFindings(sub, rs), ...pc.findings, ...patternFindings(sub), ...(play?.findings ?? [])];
   for (const h of hills(lv)) if (sub.def && h.up === h.down) findings.push({ level: 'WARN', check: 'terrain', x: h.x0, text: `the hill at ${h.x0}–${h.x1} is symmetrical (${h.up} up, ${h.down} down): one side should run longer` });
   const stretch = rs.filter(isStretch);
   // a pick-up is on a stretch line when the rail it hangs over is one
   const onStretch = lv.pickups.filter(p => stretch.some(r => p.x >= r.f.x && p.x <= r.f.x + r.f.w && Math.abs(p.y - railY(r.f, p.x)) < 60)).length;
   const rank: Record<Severity, number> = { ERROR: 0, WARN: 1, INFO: 2 };
   findings.sort((a, b) => rank[a.level] - rank[b.level] || (a.x ?? 0) - (b.x ?? 0));
-  return { sub, findings, reach: rs, lines: ls, pacing: pc.p, play, counts: { features: lv.features.length, buildings: buildings(lv.features).length, hills: hills(lv).length, slopes: lv.terrain.length, pickups: lv.pickups.length, stretch: stretch.length, pickupsOnStretch: onStretch } };
+  return { sub, findings, reach: rs, lines: ls, pacing: pc.p, play, thirds: thirds(sub), counts: { features: lv.features.length, buildings: buildings(lv.features).length, hills: hills(lv).length, slopes: lv.terrain.length, pickups: lv.pickups.length, stretch: stretch.length, pickupsOnStretch: onStretch } };
 }
 /** Across a city's stages, in order: each should ask more than the one before. */
 export function risingFindings(rs: readonly Review[]): Finding[] {
   const out: Finding[] = [];
+  // the cities against each other (S15: Austin paid about half of what New York did): the climbing bot's points a second on the
+  // same stage number should be within a quarter of each other
+  for (const a of rs) for (const b of rs) {
+    if (!a.sub.def || !b.sub.def || !a.play || !b.play || a.sub.def.city === b.sub.def.city || stageNumber(a.sub.def) !== stageNumber(b.sub.def)) continue;
+    const x = a.play.stats.climber.perSecond, y = b.play.stats.climber.perSecond;
+    if (y < x * 0.75) out.push({ level: 'WARN', check: 'scores', text: `${b.sub.name} pays the climbing bot ${y.toFixed(0)} points a second against ${x.toFixed(0)} on ${a.sub.name}: more than a quarter less` });
+  }
   for (let i = 1; i < rs.length; i++) {
     const a = rs[i - 1], b = rs[i];
     if (!a.sub.def || !b.sub.def || a.sub.def.city !== b.sub.def.city) continue;
     if (b.pacing.load <= a.pacing.load) out.push({ level: 'WARN', check: 'difficulty', text: `${b.sub.name} asks no more than ${a.sub.name}: load ${b.pacing.load.toFixed(1)} against ${a.pacing.load.toFixed(1)} (things to clear and high lines per 10 s)` });
+    // and it should pay more: both bots' median scores rise through a city (his note: "Austin 2 less than Austin 1")
+    if (a.play && b.play) for (const bot of ['plain', 'climber'] as const) {
+      const x = a.play.stats[bot].medScore, y = b.play.stats[bot].medScore;
+      if (y <= x) out.push({ level: 'WARN', check: 'scores', text: `the ${bot} bot scores no more on ${b.sub.name} (${y}) than on ${a.sub.name} (${x})` });
+    }
   }
   return out;
 }

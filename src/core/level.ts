@@ -290,6 +290,69 @@ const STAGE_EXTRA: typeof PATTERNS = [
     } },
 ];
 
+/**
+ * T-27b: patterns only the second set of stages draws from (`StageDef.acts`), added after his first play of all six
+ * ("not enough variation", "more buildings", "course rail lines"). Never in STREET or STACKS, whose layouts must not change.
+ * Each is cleared along the bottom by the plain bot (`npm run sim`), and nothing up high is compulsory.
+ */
+export const ROW_GAP = 64;
+const STAGE_V2: typeof PATTERNS = [
+  // a shop whose front step starts with the shopfront, not well to the left of it (the first set's 'shop' leads by 80, and a planter there read as stray)
+  { name: 'store', weight: 1, minD: 0, make: (lv, x) => {
+      const w = lv.rng.int(240, 320);
+      lv.add('ledge', x, w, 16);
+      lv.add('rail', x + 40, w + 60, AWNING_H, undefined, 'awning');
+      return 40 + w + 60 + 60;
+    } },
+  // three low rails that step in height, a hop apart: the gaps are wide enough to read as gaps, and a pick-up can hang over one
+  { name: 'gap-rails', weight: 1, minD: 0, make: (lv, x) => {
+      lv.add('rail', x, 170, 24);
+      lv.add('rail', x + 266, 170, 32);
+      lv.add('rail', x + 532, 200, 24);
+      return 732 + 60;
+    } },
+  // a kicker over a barrier onto a ledge: the launch clears the barrier (10 past the lip) and the ledge's face (55 past it) at any rolling speed, cut short or not
+  { name: 'kicker-over-barrier', weight: 1, minD: 0, make: (lv, x) => {
+      const w = lv.rng.int(300, 380);
+      lv.add('kicker', x, 40, 18);
+      lv.add('barrier', x + 50, 12, 22);
+      lv.add('ledge', x + 95, w, 16);
+      return 95 + w + 60;
+    } },
+  // a ledge with a rail above it, set off to the right: up from the ledge, or straight on along it
+  { name: 'ledge-rail-above', weight: 1, minD: 0, make: (lv, x) => {
+      const w = lv.rng.int(240, 300);
+      lv.add('ledge', x, w, 16);
+      lv.add('rail', x + 150, w + 60, 48);
+      return 150 + w + 60 + 60;
+    } },
+  // a low S: down, up, down, a hop between each
+  { name: 's-line', weight: 1, minD: 0, make: (lv, x) => {
+      lv.add('rail', x, 200, 36, 20);
+      lv.add('rail', x + 270, 200, 20, 36);
+      lv.add('rail', x + 540, 200, 36, 20);
+      return 740 + 60;
+    } },
+  // a rail over two barriers: stay on it. Stepping off early means jumping the second one
+  { name: 'rail-over-barriers', weight: 1, minD: 0, make: (lv, x) => {
+      const w = lv.rng.int(320, 380);
+      lv.add('rail', x, w, 32);
+      lv.add('barrier', x + 110, 12, 22);
+      lv.add('barrier', x + w - 110, 12, 22);
+      return w + 60;
+    } },
+  // a row of houses: a shop with its stoop, then two second-floor balconies a hop apart, and one long rail along the foot of both
+  { name: 'row-houses', weight: 1, minD: 0, make: (lv, x) => {
+      lv.add('ledge', x, 150, 16);
+      lv.add('rail', x + 100, 240, AWNING_H, undefined, 'awning');
+      const bx = x + 340 + ALLEY;
+      lv.add('rail', bx, 250, FLOOR2_H, undefined, 'fireescape');
+      lv.add('rail', bx + 250 + ROW_GAP, 250, FLOOR2_H, undefined, 'fireescape');
+      footRail(lv, bx + 40, 250 + ROW_GAP + 250 - 80);
+      return 340 + ALLEY + 250 + ROW_GAP + 250 + 70;
+    } },
+];
+
 const NONE: typeof PATTERNS = [];
 const STACK_PATTERNS: typeof PATTERNS = [
   // a low ledge with a rail running above it and on past its end
@@ -369,10 +432,16 @@ const STEPS_ORDER: Pattern[] = [
 
 /** Every pattern a stage can name in its pool. Where two courses share a name ('rail', 'cone' …) they are the same pattern. */
 const NAMED: Record<string, (typeof PATTERNS)[number]> = {};
-for (const p of [...STAGE_EXTRA, ...T29, ...STAGE_BLOCKS, ...STACK_PATTERNS, ...PATTERNS]) NAMED[p.name] = p;
+for (const p of [...STAGE_V2, ...STAGE_EXTRA, ...T29, ...STAGE_BLOCKS, ...STACK_PATTERNS, ...PATTERNS]) NAMED[p.name] = p;
 export const PATTERN_NAMES: readonly string[] = Object.keys(NAMED);
 /** Patterns that are buildings: they stand at street level only, never on a hill's raised ground (the art has no raised shop or block). */
-const BUILDINGS = new Set(['shop', 'shop-tubs', 'ledge-under-rail', 'apartment', 'apartment-tall', 'apartment-tower', 'walk-up']);
+const BUILDINGS = new Set(['shop', 'shop-tubs', 'ledge-under-rail', 'apartment', 'apartment-tall', 'apartment-tower', 'walk-up', 'store', 'row-houses']);
+/** Whether a pattern is a building (a shop, a block of flats). */
+export const isBuilding = (name: string): boolean => BUILDINGS.has(name);
+/** A grindable at street level: something to ride without climbing (the review's 'street' deck). */
+export const isStreetLine = (f: Feature): boolean => isGrindable(f) && Math.min(f.h, f.h2 ?? f.h) < 36 && Math.max(f.h, f.h2 ?? f.h) < 60;
+/** T-27b: one pattern as it was laid on a stage: its name, where it starts and where its last feature ends. `finale`: part of the stage's closing section. */
+export interface Piece { name: string; x: number; end: number; finale?: boolean }
 
 /**
  * T-24d (his note on the mock-up: "the hills shouldn't be symmetrical, let one side go longer to look more organic"): hills made
@@ -404,11 +473,56 @@ const HILL_ROLL: readonly (readonly [readonly Seg[], number, readonly Seg[]])[] 
   [[[144, 14], [96, 26]], 96, [[96, -24], [240, -16]]],
 ];
 const runOf = (segs: readonly Seg[]): number => segs.reduce((n, s) => n + s[0], 0);
+/**
+ * T-27b: the second set's hills — the same three shapes from his mock-up, in more sizes (the first set's seeds drew hills 34–48 high
+ * that all came down by the step). Raised stretches 24, 36, 48 or 60 high; for any height the ways up and the ways down never have
+ * the same run, so no hill is symmetrical. Same contract with the art: runs on HILL_GRID, whole heights, no steeper than HILL_MAX,
+ * never above HILL_TOP.
+ */
+const HILL2_UP: Record<number, readonly (readonly Seg[])[]> = {
+  24: [[[96, 8], [96, 16]], [[48, 13], [144, 11]]],
+  36: HILL_UP[36],
+  48: HILL_UP[48],
+  60: [[[192, 22], [144, 38]], [[144, 40], [192, 20]]],
+};
+const HILL2_DOWN: Record<number, readonly (readonly Seg[])[]> = {
+  24: [[[48, -14], [192, -10]], [[144, -8], [96, -16]]],
+  36: HILL_DOWN[36],
+  48: HILL_DOWN[48],
+  60: [[[144, -36], [288, -24]], [[288, -24], [144, -36]]],
+};
+const HILL2_STEP: Record<number, readonly [Seg, number, Seg]> = {
+  24: [[96, -14], 240, [144, -10]],
+  36: HILL_STEP[36],
+  48: HILL_STEP[48],
+  60: [[144, -34], 336, [288, -26]],
+};
+const HILL2_ROLL: readonly (readonly [readonly Seg[], number, readonly Seg[]])[] = [
+  ...HILL_ROLL,
+  [[[144, 10], [144, 32]], 192, [[96, -28], [144, -14]]],
+  [[[96, 24], [48, 12]], 144, [[240, -18], [144, -18]]],
+  [[[48, 12], [96, 10]], 96, [[48, -4], [192, -18]]],
+];
+/**
+ * T-27b: clear street between two patterns of a stage's finale, from the end of one's last feature to the start of the next:
+ * a full jump at top speed (the least the endless courses ever leave). Before a building it is FINALE_STOOP: room for the
+ * fastest skater to come down off the pattern before — or off a jump over a barrier — and still hop onto the front of the
+ * stoop. With less, the finale's upper lines were out of DEX's reach at top speed.
+ */
+const FINALE_GAP = 210, FINALE_STOOP = 380;
+/** T-27b: the longest the second set leaves the street with nothing to grind at street level (the review warns at 900). */
+const BARE_MAX = 860;
+/** T-27b: no pattern is more than this share of a stage's pieces, and never the same one twice running. */
+export const PATTERN_SHARE = 0.2;
+/** T-27c: pick-ups stand at least this far apart, so going for one never costs the next (two on different levels at one x would make the third star impossible). */
+export const PICKUP_APART = 600;
 
 export class Level {
   features: Feature[] = [];
   /** T-26: the stage's pick-ups, in order of x (empty on every endless course). */
   pickups: Pickup[] = [];
+  /** T-27b: the patterns a stage was laid from, in order (empty on every endless course). For the review; no rule reads it. */
+  pieces: Piece[] = [];
   /** T-24: where the ground climbs and drops, in order. Empty on every course but 'slopes'. */
   terrain: Slope[] = [];
   /** Ground height behind the first slope still listed (slopes far behind are dropped, like features). */
@@ -420,7 +534,8 @@ export class Level {
   private stepsLaid = 0;
   /** T-37: world x up to which the street is kept clear of things you can hit, because a high rail ends just before it. */
   private clearTo = 0;
-  readonly rng: Rng;
+  /** The layout's dice. (Swapped for dice of its own while a stage's finale is laid, so the finale is the same whatever came before it.) */
+  rng: Rng;
   private genX = 500; // empty runway at the start
   private nextId = 1;
   /** Practice aid: world x at which to drop one very long flat rail (0 = none). */
@@ -432,8 +547,8 @@ export class Level {
     this.rng = new Rng(seed); this.longRailAt = opts.longRailAt ?? 0; this.course = opts.course ?? 'street';
     this.stage = this.course === 'stage' ? opts.stage ?? null : null;
     if (this.stage) {
-      if (this.stage.pool) this.layOutPool(this.stage); else this.layOutStage(this.stage);
-      if (CFG.pickups) this.layPickups(this.stage, seed);
+      if (this.stage.acts) this.layOutActs(this.stage, seed); else if (this.stage.pool) this.layOutPool(this.stage); else this.layOutStage(this.stage);
+      if (CFG.pickups) { if (this.stage.acts) this.layPickups2(this.stage, seed); else this.layPickups(this.stage, seed); }
     }
   }
 
@@ -464,6 +579,7 @@ export class Level {
       let end = at; for (let i = n0; i < this.features.length; i++) end = Math.max(end, this.features[i].x + this.features[i].w);
       const hit = at === this.genX && !blocks.length ? undefined : st.checkpoints.find(c => end > c - 250 && at < c + 140);
       if (hit !== undefined) { this.features.length = n0; this.genX = hit + 140; continue; }
+      this.pieces.push({ name: p.name, x: at, end });
       this.genX = at + len + st.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
     }
     this.features.sort((a, b) => a.x - b.x);
@@ -504,12 +620,187 @@ export class Level {
       const hit = zone(at, end);
       if (hit !== undefined) { this.features.length = n0; this.genX = hit + 140; continue; }
       this.sinceSlope++; onTop++;
+      this.pieces.push({ name: p.name, x: at, end });
       this.genX = at + len + st.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
     }
     // never leave the finish line up a hill
     if (this.elev > 0) { const sx = Math.ceil(this.genX / HILL_GRID) * HILL_GRID; this.slopes(sx, HILL_DOWN[this.elev][0]); }
     this.features.sort((a, b) => a.x - b.x);
   }
+  /**
+   * T-27b: a stage of the second set (`StageDef.acts`), built after his first play of all six ("too easy", "not enough variation",
+   * "more buildings esp towards the ends"). The stage is a run of acts, each with its own patterns, spacing and hills, so what
+   * is asked rises through it; then a finale, a fixed run of patterns that ends just before the finish line's clear street.
+   * The same rules of the road as the first set (clear street round every checkpoint and before the finish, T-37 after every
+   * pattern, patterns on flat ground only, buildings only at street level), and four more:
+   *  - never the same pattern twice running, and none more than PATTERN_SHARE of the stage;
+   *  - never more than BARE_MAX of street with nothing to grind at street level: a pattern that would leave that is not laid
+   *    there, and a plain rail goes in if nothing else will do;
+   *  - a hill is only started where all of it fits before the next checkpoint and the finale;
+   *  - the finale is measured first and laid on dice of its own, so it always fits and is the same whatever came before.
+   * A candidate pattern is laid, checked and taken back out if it does not fit, so one draw can try the whole pool.
+   */
+  private layOutActs(st: StageDef, seed: number): void {
+    const acts = st.acts!, L = st.length, tops = st.hillTops ?? [36, 48];
+    const zone = (a: number, b: number) => st.checkpoints.find(c => b >= c - 252 && a < c + 140);
+    const ends = (n0: number): number => { let e = 0; for (let i = n0; i < this.features.length; i++) e = Math.max(e, this.features[i].x + this.features[i].w); return e; };
+    const main = this.rng, fin = (st.finale ?? []).map(n => NAMED[n]), finDice = (seed ^ 0xf1a1e5) >>> 0;
+    const finale = (x: number): number => {
+      this.rng = new Rng(finDice);
+      let end = x;
+      fin.forEach((p, i) => {
+        const n0 = this.features.length;
+        let a = i ? end + (BUILDINGS.has(p.name) ? FINALE_STOOP : FINALE_GAP) : x;
+        p.make(this, a, 1);
+        a += this.clearLanding(n0);
+        this.dress2(n0);
+        end = ends(n0);
+        this.pieces.push({ name: p.name, x: a, end, finale: true });
+      });
+      this.rng = main;
+      return end;
+    };
+    // measure the finale somewhere out of the way, then take it out again
+    let finaleAt = L - 450, face = Infinity, finCover = 0;
+    if (fin.length) {
+      const n0 = this.features.length, id0 = this.nextId, far = 1e6;
+      const span = finale(far) - far;
+      finCover = Infinity;
+      for (let i = n0; i < this.features.length; i++) { const f = this.features[i]; if (isObstacle(f) || f.kind === 'ledge') face = Math.min(face, f.x - far); if (isStreetLine(f)) finCover = Math.min(finCover, f.x - far); }
+      this.features.length = n0; this.nextId = id0; this.clearTo = 0; this.pieces.length = 0;
+      finaleAt = Math.floor(L - 450 - span);
+    }
+    // what the last pattern before the finale leaves clear before it
+    const lead = (fin.length && BUILDINGS.has(fin[0].name) ? FINALE_STOOP : FINALE_GAP) - 60;   // on top of the last pattern's own run-out
+    const count = new Map<string, number>();
+    for (const p of fin) count.set(p.name, (count.get(p.name) ?? 0) + 1);
+    let laid = fin.length, last = '', bare = 500, onTop = 0, stay = 1;
+    const put = (name: string, at: number, n0: number): void => {
+      const end = ends(n0);
+      this.pieces.push({ name, x: at, end });
+      count.set(name, (count.get(name) ?? 0) + 1); laid++; last = name;
+      for (let i = n0; i < this.features.length; i++) { const f = this.features[i]; if (isStreetLine(f)) bare = Math.max(bare, f.x + f.w); }
+      this.sinceSlope++; onTop++;
+    };
+    // a plain rail as long as the room allows: the last resort when nothing in the pool fits or covers the street
+    const filler = (to: number): boolean => {
+      const w = Math.min(300, Math.floor(to - this.genX));
+      if (w < 110) return false;
+      const n0 = this.features.length;
+      this.add('rail', this.genX, w, 24);
+      put('rail', this.genX, n0);
+      this.genX += w + 60 + 170;
+      return true;
+    };
+    for (let guard = 0; guard < 4000 && this.genX + 220 < finaleAt; guard++) {
+      const frac = this.genX / L;
+      let ai = acts.findIndex(a => frac < a.to); if (ai < 0) ai = acts.length - 1;
+      const act = acts[ai], from = ai ? acts[ai - 1].to : 0, d0 = ai ? acts[ai - 1].d : st.minD ?? 0;
+      const d = d0 + (act.d - d0) * Math.min(1, (frac - from) / Math.max(1e-6, act.to - from));
+      const hills = CFG.stageHills ? act.hills ?? 0 : 0;
+      // hills: down again once the raised stretch has had its patterns, or when the finale is near
+      if (this.elev > 0 && (!hills || onTop >= stay || this.genX > finaleAt - 1500)) {
+        const top = this.elev, step = HILL2_STEP[top], plain = this.rng.pick(HILL2_DOWN[top]), wantStep = this.rng.next() < 0.5, what = this.rng.next() < 0.5;
+        const sx = Math.ceil((this.genX - 100) / HILL_GRID) * HILL_GRID;
+        const fits = (len: number) => zone(sx - 60, sx + len + 60) === undefined && sx + len + 260 < finaleAt;
+        if (wantStep && fits(step[0][0] + step[1] + step[2][0])) {
+          const fx = this.slopes(sx, [step[0]]), n0 = this.features.length;
+          // the step's own spot: a rail to land on from the first drop, or a kicker out over the second
+          if (what) this.add('rail', fx + 72, step[1] - 144, 24); else this.add('kicker', fx + step[1] - 158, 40, 18);
+          this.pieces.push({ name: what ? 'step-rail' : 'step-kicker', x: this.features[n0].x, end: ends(n0) });
+          this.genX = this.slopes(fx + step[1], [step[2]]) + 260;
+        } else if (fits(runOf(plain))) this.genX = this.slopes(sx, plain) + 240;
+        else {
+          // no room for the way down before the checkpoint: the raised stretch runs through it
+          const hit = zone(sx - 60, sx + runOf(plain) + 60);
+          if (hit === undefined) break;
+          if (hit - 250 - bare > BARE_MAX) filler(hit - 250 - 20);
+          this.genX = Math.max(this.genX, hit + 140); bare = Math.max(bare, hit + 140);
+          continue;
+        }
+        bare = Math.max(bare, this.genX - 240); this.sinceSlope = 0;
+        continue;
+      }
+      if (hills && this.elev === 0 && this.sinceSlope >= 1 && this.rng.next() < hills) {
+        const sx = Math.ceil((this.genX - 100) / HILL_GRID) * HILL_GRID, kind = this.rng.next(), top = this.rng.pick(tops), up = this.rng.pick(HILL2_UP[top]), roll = this.rng.pick(HILL2_ROLL), want = this.rng.int(1, 3);
+        const next = st.checkpoints.find(c => c - 250 > sx), limit = Math.min(next !== undefined ? next - 310 : Infinity, finaleAt - 300);
+        const step = HILL2_STEP[top], down = Math.max(step[0][0] + step[1] + step[2][0], ...HILL2_DOWN[top].map(runOf)) + 280;
+        const room = limit - sx - runOf(up) - 110 - down;   // what is left for patterns on top once the way up and the longest way down are counted
+        const rollRun = runOf(roll[0]) + roll[1] + runOf(roll[2]);
+        if (kind >= 0.35 && room >= 650 && zone(sx - 60, sx + runOf(up) + 60) === undefined) {
+          this.genX = this.slopes(sx, up) + 110; bare = Math.max(bare, this.genX - 110); this.sinceSlope = 0;
+          onTop = 0; stay = Math.max(1, Math.min(want, Math.floor(room / 750)));
+          continue;
+        }
+        if (sx + rollRun + 240 < limit && zone(sx - 60, sx + rollRun + 60) === undefined) {
+          this.genX = this.slopes(this.slopes(sx, roll[0]) + roll[1], roll[2]) + 240; bare = Math.max(bare, this.genX - 240); this.sinceSlope = 0;
+          continue;
+        }
+      }
+      // a pattern: drawn by weight from those the act offers, the next one tried if it does not fit here
+      const variety = (name: string): boolean => name !== last && (count.get(name) ?? 0) + 1 <= Math.max(2, PATTERN_SHARE * 0.95 * (laid + 1));
+      const offer = act.pool.map(([name, weight]) => ({ p: NAMED[name], weight })).filter(c => !(this.elev > 0 && BUILDINGS.has(c.p.name)) && !(fin.length && this.genX > finaleAt - 1600 && c.p.name === fin[0].name));
+      let open = offer.filter(c => variety(c.p.name));
+      if (!open.length) open = offer.filter(c => c.p.name !== last);
+      let done = false, blocked: number | undefined;
+      while (open.length && !done) {
+        let r = this.rng.next() * open.reduce((n, c) => n + c.weight, 0), k = 0;
+        for (; k < open.length - 1; k++) { r -= open[k].weight; if (r <= 0) break; }
+        const p = open.splice(k, 1)[0].p, n0 = this.features.length, id0 = this.nextId, clear0 = this.clearTo;
+        let at = this.genX;
+        const len = p.make(this, at, d);
+        at += this.clearLanding(n0);
+        const end = ends(n0), hit = zone(at, end), gapAfter = act.gap + this.rng.range(230 - 50 * d, 330 - 80 * d);
+        let cover = Infinity;
+        for (let i = n0; i < this.features.length; i++) if (isStreetLine(this.features[i])) cover = Math.min(cover, this.features[i].x);
+        // a pattern with nothing to grind at street level: the next cover is whatever comes after it — the next pattern, or the finale if no other pattern will fit before it
+        const after = at + len + gapAfter, nextCover = after + 110 + lead + 60 > finaleAt ? finaleAt + finCover : after + 60;
+        const tooBare = (cover === Infinity ? nextCover : cover) - bare > BARE_MAX;
+        if (hit !== undefined || tooBare || at + len + lead > finaleAt || this.clearTo > finaleAt + face) {
+          if (hit !== undefined) blocked = hit;
+          this.features.length = n0; this.nextId = id0; this.clearTo = clear0;
+          continue;
+        }
+        this.dress2(n0);
+        put(p.name, at, n0);
+        this.genX = at + len + gapAfter;
+        done = true;
+      }
+      if (done) continue;
+      // nothing the act offers fits here. On a raised stretch that means the way down comes first
+      if (this.elev > 0 && onTop < stay) { stay = onTop; continue; }
+      const wall = blocked !== undefined ? blocked - 250 - 20 : finaleAt - lead - 60;
+      if (wall + (blocked !== undefined ? 0 : finCover) - bare > BARE_MAX - 200 && filler(wall)) continue;
+      if (blocked === undefined) break;                 // only the finale is left
+      this.genX = blocked + 140; bare = Math.max(bare, blocked + 140);
+    }
+    // never go into the finale, or to the finish line, up a hill
+    let fx = finaleAt;   // every pattern before it was only laid if it ends its full lead short of here
+    if (this.elev > 0) { const sx = Math.ceil(this.genX / HILL_GRID) * HILL_GRID; fx = Math.max(fx, this.slopes(sx, HILL2_DOWN[this.elev][0]) + 240); }
+    if (fin.length) {
+      const n0 = this.features.length, np = this.pieces.length;
+      // it has to end clear of the finish line: if a hill or a late landing pushed it back too far, it is left out (the tests and the review say so)
+      if (finale(fx) > L - 420) { this.features.length = n0; this.pieces.length = np; }
+    }
+    this.features.sort((a, b) => a.x - b.x);
+  }
+  /**
+   * T-27b, looks only: on the second set a shop's step is dressed as a planter only when it starts with its shopfront (within 45 px
+   * of the awning's start). A stoop that leads its shop by 100 stays a plain step: a planter there looked like it belonged to nothing.
+   */
+  private dress2(n0: number): void {
+    if (!CFG.planters) return;
+    for (let i = n0; i < this.features.length; i++) {
+      const f = this.features[i];
+      if (f.kind !== 'ledge' || f.step || f.look) continue;
+      let shop = false;
+      for (let j = n0; j < this.features.length; j++) { const g = this.features[j]; if (g.skin === 'awning' && g.x >= f.x && g.x <= f.x + 45) shop = true; }
+      if (!shop) continue;
+      const pick = (Math.imul(f.id, 0x9e3779b1) >>> 16) % 6;
+      if (pick < 3) f.look = PLANTER_STEPS[pick];
+    }
+  }
+
   /** T-24d: lays straight stretches end to end from `x` and returns where they end. `elev` follows. */
   private slopes(x: number, segs: readonly Seg[]): number {
     for (const [w, dy] of segs) { this.terrain.push({ x, w, y0: this.elev, y1: this.elev + dy }); this.elev += dy; x += w; }
@@ -620,6 +911,65 @@ export class Level {
       if (!best) continue;
       taken.push(best); out.push({ s: best, kind: turn++ % 2 ? 'air' : 'balance' });
     }
+    out.sort((a, b) => a.s.x - b.s.x);
+    this.pickups = out.map((o, i) => ({ id: i + 1, kind: o.kind, x: Math.round(o.s.x), y: Math.round(o.s.y), taken: false, on: o.s.on }));
+  }
+
+  /**
+   * T-27c: the second set's pick-ups. The third star is now "all of them", so on top of the first set's rules (the same spots,
+   * the extra life on the hardest, the rest spread along the stage):
+   *  - a stage gets exactly the number it asks for, as long as it has the spots: a stretch with none borrows from the rest;
+   *  - they stand at least PICKUP_APART apart and never two on one pattern, so going for one never costs another;
+   *  - the kinds of spot are mixed: each further one of a kind counts for less when the next is chosen.
+   * That every skater can collect all of them in one run is not argued here: the collecting bot does it (`collectorInput`,
+   * checked by the tests, `npm run sim` and the review).
+   */
+  private layPickups2(st: StageDef, seed: number): void {
+    const want = st.pickups ?? 6;
+    if (want <= 0) return;
+    type Spot = { x: number; y: number; hard: number; on: PickupSpot; piece: number };
+    const spots: Spot[] = [], fs = this.features, pieces = this.pieces;
+    const pieceOf = (x: number): number => { let k = -1; for (let i = 0; i < pieces.length; i++) if (pieces[i].x <= x + 1) k = i; return k; };
+    const spot = (x: number, y: number, hard: number, on: PickupSpot, of: number) => spots.push({ x, y, hard, on, piece: pieceOf(of) });
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i], base = f.base ?? 0;
+      if (f.kind === 'kicker') spot(f.x + f.w + 85, base + PICKUP_OVER_KICKER, 1, 'kicker', f.x);
+      if (f.kind !== 'rail') continue;
+      if (f.h2 !== undefined && f.skin === 'fireescape') spot(f.x + f.w * 0.5, railY(f, f.x + f.w * 0.5) + PICKUP_OVER_RAIL, 4, 'stair', f.x);
+      else if (f.h2 === undefined && f.h >= 58) spot(f.x + f.w * 0.65, base + f.h + PICKUP_OVER_RAIL, f.h >= 200 ? 5 : f.h >= 100 ? 3 : 2, f.h >= 200 ? 'floor3' : f.h >= 100 ? 'floor2' : 'deck', f.x);
+      if (f.h2 === undefined && f.h < 40) for (let j = i + 1; j < fs.length && fs[j].x < f.x + f.w + 140; j++) {
+        const g = fs[j], gap = g.x - (f.x + f.w);
+        if (isGrindable(g) && g.h2 === undefined && g.h < 40 && (g.base ?? 0) === base && gap >= 60) spot(f.x + f.w + gap * 0.6, base + Math.max(f.h, g.h) + PICKUP_OVER_GAP, 2.5, 'gap', f.x);
+      }
+    }
+    const free = (p: Spot) => {
+      for (const f of fs) {
+        if (p.x < f.x - 20 || p.x > f.x + f.w + 20) continue;
+        if (f.kind === 'rail') { const d = p.y - railY(f, p.x); if (Math.abs(d) < 24) return false; }
+        else if (p.y < topY(f) + 30) return false;
+      }
+      return p.x > 1200 && p.x < st.length - 300 && p.y > this.baseY(p.x) + 30;
+    };
+    const ok = spots.filter(free).sort((a, b) => a.x - b.x), rng = new Rng((seed ^ 0x51c4d) >>> 0), taken: Spot[] = [], out: { s: Spot; kind: PickupKind }[] = [];
+    const clear = (p: Spot) => taken.every(q => Math.abs(q.x - p.x) >= PICKUP_APART && q.piece !== p.piece);
+    const same = (p: Spot) => taken.filter(q => q.on === p.on).length;
+    let life: Spot | null = null;
+    for (const p of ok) if (!life || p.hard >= life.hard) life = p;
+    if (life) { taken.push(life); out.push({ s: life, kind: 'life' }); }
+    let turn = rng.next() < 0.5 ? 0 : 1;
+    const n = want - 1, from = 1200, span = (st.length - 300 - from) / Math.max(1, n);
+    const best = (a: number, b: number): Spot | null => {
+      let pick: Spot | null = null, top = -Infinity;
+      for (const p of ok) {
+        if (p.x < a || p.x >= b || !clear(p)) continue;
+        const score = p.hard - 0.9 * same(p) + rng.next() * 0.9;
+        if (score > top) { pick = p; top = score; }
+      }
+      return pick;
+    };
+    const take = (p: Spot) => { taken.push(p); out.push({ s: p, kind: turn++ % 2 ? 'air' : 'balance' }); };
+    for (let k = 0; k < n; k++) { const p = best(from + k * span, from + (k + 1) * span); if (p) take(p); }
+    while (out.length < want) { const p = best(-Infinity, Infinity); if (!p) break; take(p); }
     out.sort((a, b) => a.s.x - b.s.x);
     this.pickups = out.map((o, i) => ({ id: i + 1, kind: o.kind, x: Math.round(o.s.x), y: Math.round(o.s.y), taken: false, on: o.s.on }));
   }

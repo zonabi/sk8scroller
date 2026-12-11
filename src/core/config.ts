@@ -133,7 +133,7 @@ const DEF = {
   // T-37 nothing to hit where you come down from a high rail
   dropClear: 0.5,           // seconds to see the street and react after landing from a rail 60 or more up: no cone, barrier or ledge is laid nearer than that. 0 = off, as before
   // T-23b buildings on a stage
-  stageBlocks: 1,           // 1 = stages mix shops and apartment blocks into the street patterns. 0 = street patterns only, as STAGE 1 was first laid out
+  stageBlocks: 1,           // 1 = stages mix shops and apartment blocks into the street patterns. 0 = street patterns only, as STAGE 1 was first laid out (only the first set's STAGE 1 reads it: `stageSet` 1)
   // T-34b a tablet held upright: the pads' buttons a little further apart, and the pads a little further in from the sides (their height is unchanged)
   padSpreadTabletUp: 0.88,  // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
   padInTabletUp: 16,        // extra gap from the side of the screen, art px (0 before)
@@ -154,6 +154,10 @@ const DEF = {
   // T-32c planters: shop front steps dressed as planters (looks only on STREET, STACKS and STAGE 1; the newer stages also lay rows of tubs)
   planters: 1,              // 1 = about half the shop steps are planters. 0 = every step is the plain one, as before
   respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
+  // T-27b the stages, second set (his notes after S15: "too easy", "longer courses, more variation, more buildings esp towards the ends")
+  stageSet: 2,              // 2 = the six stages as rebuilt after S15: longer, harder toward the end, a finale, tall lines in Austin. 1 = the six stages as first laid out (0.25.0), which is what earlier recordings were played on
+  // T-27c the third star is for the pick-ups
+  starPickups: 1,           // 1 = the third star is every pick-up collected by the finish. 0 = it is "no restarts", as before (also what a stage with no pick-ups falls back to)
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
@@ -163,7 +167,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 /** Pre-change values for keys introduced by a playtest change (see header). */
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  pickups: 0, groundLines: 0, stageHills: 0, planters: 0,
+  pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
@@ -179,6 +183,8 @@ export interface Knob {
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 export const KNOBS: Knob[] = [
+  { key: 'stageSet', group: 'T-27 Stages, second set', label: 'Which set of stages', kind: 'slider', min: 1, max: 2, step: 1, hint: '2 = the longer, harder stages built after his first play of all six. 1 = the stages as first laid out. Applies to the next run' },
+  { key: 'starPickups', group: 'T-27 Stages, second set', label: 'Third star: every pick-up', kind: 'toggle', hint: 'On = the third star is for collecting every pick-up on the stage. Off = it is for finishing with no restarts (before)' },
   { key: 'pickups', group: 'T-26 Pick-ups', label: 'Pick-ups on stages', kind: 'toggle', hint: 'Balance, air and an extra life, on the harder lines. They last until the stage ends. Off = none. Applies to the next run' },
   { key: 'pickupBalance', group: 'T-26 Pick-ups', label: 'Balance pick-up: how much slower the lean runs away', kind: 'slider', min: 0.5, max: 1, step: 0.05, hint: '× per pick-up collected, never below half. 1 = no effect' },
   { key: 'pickupAir', group: 'T-26 Pick-ups', label: 'Air pick-up: extra take-off', kind: 'slider', min: 0, max: 0.12, step: 0.01, hint: 'Share added to every jump and kicker launch, per pick-up (three count at most). 0.05 = about a tenth higher each' },
