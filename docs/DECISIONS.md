@@ -2,6 +2,39 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-12 — The run collector is a Cloudflare Worker with KV, open to write, closed to read (ER-D1)
+The testers' build posted runs to `/__run`, which only the dev server answers, so no tester's run ever came back. Now a build
+with `VITE_RUN_COLLECTOR` set posts to `collector/`. Writing needs no login because the game has none: a run is checked for
+shape, size (256 KB) and origin, nothing else is stored. Reading needs a token, because a recording says what device someone
+plays on. KV over R2 because the free plan covers it without a card (1,000 writes a day; a run is 5 KB). Each run carries a
+random six-letter name for the browser so a tester's runs group together; no account, name or location. Would change our mind:
+abuse of the open write (add a shared key in the build, or Turnstile), or more than a few hundred runs a day.
+
+## 2026-12-12 — The browser checks gate the publish, and qa is split in four (ER-D2)
+Every push to main still publishes, but only after `check`, `qa`, `perf` and `review` pass on GitHub. qa takes 16 minutes end to
+end because each scenario watches for its listed seconds whatever the machine, so the workflow plays it as four jobs
+(`QA_SHARD=k/4`); the wait for testers is set by the slowest job, not the sum. Perf's CPU budget is 4 ms there instead of 3
+(a shared runner; this box measures 1.3–1.5). Would change our mind: a check that fails for no reason twice — loosen or fix
+that check rather than making the gate advisory.
+
+## 2026-12-12 — The layer rule is enforced where the folders already are; the painters did not move (ER-A5)
+The review suggested moving the pure painters to `src/art`. They stay in `src/game/art`: the folder is already pure (it
+typechecks with no DOM library), a move would touch every import while `intro-midlayer` is unmerged, and the rule can name the
+folder as it is. `tsconfig.pure.json` covers core, cine (not `player.ts`) and game/art; ESLint bans the imports. The first run
+found one clock read in core that a grep had missed: the timestamp on a saved recording (kept, with the one disable comment).
+
+## 2026-12-12 — The sharpness cap climbs back, with a doubling wait (ER-P4)
+A slow run lowered Z for good. Now three clean runs (under 5% slow frames, at least 8 s, not a bot) raise it a level; each new
+step-down doubles the wait (3, 6, 12, 24) so a device that cannot hold the sharper level tries it less and less often: seven
+slow runs in a hundred instead of one in four. No reset on a new app version: with several builds a day that would be a bad
+run per build on a weak phone. Settings shows a softened picture and lets the player sharpen it at once.
+
+## 2026-12-12 — The bot sim runs as jobs on child processes; the report must stay identical (ER-H1)
+`tools/sim.ts` is 42 jobs that share nothing; they are forked over the cores and printed in listed order. The report was
+diffed against the old one at 3, 20 and 200 seeds: identical. 3 min 25 s → 2 min 5 s on two cores, less with more. Child
+processes rather than worker threads because `tsx` hands its loader to a fork without ceremony. `check:fast` is 20 seeds:
+several blocks already play 20 whatever is asked, so it is a third of the time, not a tenth.
+
 ## 2026-12-10 — Stage set 2 is laid in acts, and its targets are derived, so a pattern change means a new search
 Set 2 stages are a list of acts (pool, spacing, how hard) plus a finale, still generated from a seed chosen by search; the
 second-star targets are the climbing bot's median × 1.25 and a test fails when one goes stale. So changing any pattern a stage

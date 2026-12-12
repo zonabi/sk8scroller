@@ -9,7 +9,9 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 
 ## Commands
 
-- `npm run check` — typecheck + vitest + bot fairness sim. Must pass before you say a task is done.
+- `npm run check` — typecheck + lint + vitest + bot fairness sim + golden replays. Must pass before you say a task is done. The sim plays on every core (`SIM_JOBS=1` for one).
+- `npm run check:fast` — the same with 20 seeds per bot instead of 200: for the loop between edits, never instead of `check`.
+- `npm run lint` — ESLint: the layer rule below as import bans (`eslint.config.js`), no `strokeText` or Phaser `Text` in `src/game`, plus the recommended TypeScript rules.
 - `npm run shots` — builds and writes screenshots to `shots/`. Look at them after any visual change. Fails on browser console errors.
 - `npm run qa` — builds and plays its scenarios (desktop, phone sideways, phone upright) in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
 - `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.** `VIEW=phone npm run perf` and `VIEW=upright npm run perf` do the same on an iPhone-sized touch screen.
@@ -30,7 +32,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 ```
 src/core/   Game rules. Pure TypeScript. NO Phaser, NO DOM, NO Math.random, NO Date.
 src/game/   Phaser scenes, input, textures, storage. NO game rules.
-tests/      vitest, against core only.
+tests/      vitest: core, plus the few pure modules outside it (game/quality.ts, collector/).
 tools/      sim.ts (bot fairness report), shot.mjs (screenshots).
 ```
 
@@ -39,6 +41,12 @@ tools/      sim.ts (bot fairness report), shot.mjs (screenshots).
 about scoring, physics, bails or unlocks inside `src/game/`, it belongs in `src/core/`.
 
 Why: core can be tested and bot-played in milliseconds with no browser. That is how you verify your work.
+
+**The rule is checked, not only written down (ER-A5).** `npm run typecheck` compiles `src/core`, `src/cine` (except `player.ts`)
+and `src/game/art` a second time with no DOM library (`tsconfig.pure.json`): `document` or `window` there is a type error.
+`npm run lint` refuses an import from the view or Phaser in `src/core`, `Date` and `Math.random` there, and any import but
+`src/core`, `src/cine` and `src/game/art` in the painters and cutscenes. If a check stops you, the code is in the wrong folder;
+do not silence it (the one `eslint-disable` in core is the timestamp on a saved recording).
 
 ## Where to change what
 
@@ -84,6 +92,7 @@ Every human run is recorded (inputs per step; the sim is deterministic) and, whi
 - `?replay=latest` (or a file name) plays a run back in the game; add `&at=12.5` to jump to that second and hold the frame. Use with a screenshot to *see* a moment.
 - **Every recording also carries how the run performed on the device** (T-35): fps, average / p95 / worst frame, slow-frame share, our code per frame, the picture's size, zoom, Z and orientation, the boot timeline, and the first hitches with the second they happened. The report prints it and `--all` shows fps per run. Read that before asking him for a `?fps` screenshot.
 - The player can flag "that felt wrong" mid-run (flag button top centre, or F). Flags appear in the report with the 3 seconds before them.
+- **Testers' runs (ER-D1).** A build made with `VITE_RUN_COLLECTOR` set (the Pages workflow sets it from the repo variable `RUN_COLLECTOR_URL`) posts every run to the collector in `collector/` (a Cloudflare Worker; `collector/README.md` is how to deploy it), keeps up to five it could not send and sends them later, and says so at the foot of the how-to card. `npm run pull` copies new ones into `runs/` (needs `SK8_COLLECTOR` and `SK8_READ_TOKEN` in `.env.local`). Each carries `who`, a random name for the browser, so one tester's runs can be read together. With no collector set, a run goes to the page's own server by the relative path `__run` (dev and preview answer it), as before.
 
 **Feel changes follow `docs/PLAYTEST.md`:** one ID and one commit per change, each behind a switch in `config.ts` (`DEFAULTS` + `LEGACY` + `KNOBS`), and `npm run replay -- --verify` must keep passing. Read that file before changing any rule in `core/sim.ts`.
 
@@ -104,6 +113,7 @@ Rules that came out of a real incident (v0.2 shipped at <10 fps and a 10 s load)
 - Boot work goes in `textureSteps()` (one step per frame, drives the loading bar). The loading screen itself is plain HTML/CSS in `index.html` and may only animate `transform`/`opacity`.
 - No full-screen flashes, ever (photosensitivity, and it reads as a glitch).
 - No MSAA (`antialiasGL: false`), no full-screen filters/shaders without measuring first.
+- The picture's sharpness (Z) steps down a level after a run spent more than 30% in slow frames, and climbs back after clean runs: 3, then 6, 12, 24 as a device keeps failing (ER-P4, `game/quality.ts`, tested). Settings shows a softened picture and a way to sharpen it.
 - `?fps` on the URL shows live fps and frame ms during a run, and on the menu a boot timeline (`code · fonts · engine · sky · … · menu · first-draw · lettering`).
 
 How to chase a performance problem (learned the hard way):
@@ -135,6 +145,11 @@ shell on his Mac (`device_bash`), and both have a fix:
      (same commit hashes, so nothing diverges);
    - back here: `git fetch origin`, delete `.git/push.bundle`, and check `git status -sb` shows no "ahead".
 
+**What a push to main sets off (ER-D2).** `.github/workflows/pages.yml` runs `npm run check`, `qa` (four jobs side by side),
+`perf` on three screens and `review -- --all`; only when all pass is the build published, and the first publish of a version is
+tagged `v<version>`. A red run means testers still have the previous build: read it (`gh run list`, `gh run view --log-failed`)
+and fix it, do not leave it. An older build is `git checkout v0.27.0`.
+
 A session that already runs in the cloud clone just commits and pushes there. Either way, say the push
 landed only after `git ls-remote origin main` shows the new commit. If a permission request is declined or
 blocked, stop and tell him — do not look for another way round.
@@ -143,7 +158,7 @@ Never commit `package-lock.json` churn that the task did not cause.
 
 ## Definition of done
 
-1. `npm run check` passes. New rules have a test. If the bot's median distance drops, you made the game unfair — fix it or justify it in the PR.
+1. `npm run check` passes (`check:fast` between edits is fine; the full one before you say done). New rules have a test. If the bot's median distance drops, you made the game unfair — fix it or justify it in the PR.
 2. Anything under `src/game/` → `npm run perf` and `npm run qa` pass. Visual change → ran `npm run shots` and looked at the images.
 3. Touch and keyboard both still work (every action needs both).
 4. Docs updated: tick the card in `docs/BACKLOG.md`; if you made a non-obvious choice, add 2–3 lines to `docs/DECISIONS.md`.

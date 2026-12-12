@@ -22,7 +22,7 @@ Nothing found is on fire.  Device recordings show 58 to 59 fps with no frame ove
 
 | Area | Grade | Why |
 |---|---|---|
-| Core architecture (rules / view split) | A- | Zero Phaser, DOM, Date or Math.random in src/core.  The split is real, and it pays for everything else. |
+| Core architecture (rules / view split) | A- | No Phaser, DOM or Math.random in src/core (one Date: a recording's timestamp).  The split is real, and it pays for everything else. |
 | Determinism, replay, bot checks | A | 216 tests, 105 golden runs replay exactly, four bots across every stage and skater. |
 | Rule-change process | B- | Reversible and evidence-driven today.  The switches never retire, so cost compounds. |
 | View layer | C+ | Works and performs, but GameScene owns too much, including rules. |
@@ -33,7 +33,7 @@ Nothing found is on fire.  Device recordings show 58 to 59 fps with no frame ove
 
 ## What to keep
 
-- The one rule is kept.  A grep of src/core for Phaser, document, window, Math.random, Date and performance returns nothing.
+- The one rule is kept.  src/core has no Phaser, document, window, Math.random or performance.  (Corrected after ER-A5: the lint found one Date, the timestamp on a saved recording, which a grep had missed.)
 - Feedback is investigated, not guessed.  Recordings, flags, the replay report and PLAYTEST.md are a real process.
 - Fairness is a failing test.  The bot sim gates CI, and stage targets are derived from bot medians.
 - Performance lessons are written down with numbers, and each recording now carries fps, p95, worst frame and CPU ms.
