@@ -18,6 +18,8 @@ export interface Recording {
   app: string;                 // package version that made it
   at: string;                  // ISO time
   device: string;              // user agent + screen, for context
+  /** ER-D1: a random name for the browser that made it, on runs sent from a testers' build (so one tester's runs can be read together). */
+  who?: string;
   seed: number; skaterId: string; playerLevel: number; longRail: boolean;
   /** Which course (absent in recordings made before there was a choice = 'street'). */
   course?: Course;

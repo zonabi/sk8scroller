@@ -1,4 +1,5 @@
 import { CFG } from '../core/config';
+import { sendsRuns } from './recording';
 import { TRICK_LETTERS, padsActive, padsLefty } from './pads';
 import { actionOf, openPanel } from './panels';
 import { loadSave } from './storage';
@@ -69,7 +70,8 @@ export function openHowTo(onClose: (choice?: 'tutorial') => void, opts: { first?
       : `<button data-a="swap">show ${name(other())}</button>${opts.tutorial ? '<button data-a="tutorial">play tutorial</button>' : ''}<button data-a="close" class="x">got it</button>`;
     p.root.innerHTML = `<div class="box"><header><h2>HOW TO PLAY</h2>${buttons}</header>
       ${body(view)}<ol>${tips().map(t => `<li>${t}</li>`).join('')}</ol>
-      <p class="foot">Find this again on the menu: <b>how to play</b>${view === 'keys' ? ' (or press H) · P or ESC pauses · M mutes' : ' · the ❙❙ button at the top pauses'}.</p></div>`;
+      <p class="foot">Find this again on the menu: <b>how to play</b>${view === 'keys' ? ' (or press H) · P or ESC pauses · M mutes' : ' · the ❙❙ button at the top pauses'}.</p>
+      ${sendsRuns ? '<p class="foot">Testers\' build: each run you play (button presses, score, frame rate, device type) is sent to the developer to tune the game. Nothing that says who you are.</p>' : ''}</div>`;
   };
   p.root.addEventListener('click', e => {
     const a = actionOf(e);

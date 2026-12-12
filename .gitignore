@@ -5,3 +5,7 @@ runs
 ios/App/App/public
 .DS_Store
 *.log
+.env.local
+.env.*.local
+collector/.wrangler
+Claude outputs

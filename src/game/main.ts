@@ -10,7 +10,7 @@ import { GameScene } from './GameScene';
 import { bootMark, loading } from './loading';
 import { MenuScene } from './MenuScene';
 import { initPause } from './pause';
-import { initFlag, loadPlayback } from './recording';
+import { flushUnsent, initFlag, loadPlayback } from './recording';
 import { loadSave } from './storage';
 import { loadTuning } from './tuning';
 import { uiPerf } from './ui';
@@ -24,6 +24,7 @@ loadTuning();
 await loadPlayback();
 bootMark('fonts');
 initFlag();
+void flushUnsent();   // runs a testers' build could not send last time (ER-D1)
 initPause();
 initFullscreen();
 sfx.init(loadSave().mute);
