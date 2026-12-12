@@ -78,12 +78,12 @@ Nothing found is on fire.  Device recordings show 58 to 59 fps with no frame ove
 
 Get tester data flowing, put the browser checks in CI, make the gate fast and the layer rule mechanical.  None of these change the game.
 
-- **D1** Runs from the testers' build never reach you
-- **D2** Nothing stands between a push to main and the testers
-- **H1** npm run check takes 4 min 39 s
-- **A5** The layer rule is enforced by convention only
-- **P4** The quality step-down only ever goes down
-- **H2** No linter or formatter; very long lines
+- **D1** Runs from the testers' build never reach you (Built in 0.27.1 · collector needs deploying)
+- **D2** Nothing stands between a push to main and the testers (Done in 0.27.1)
+- **H1** npm run check takes 4 min 39 s (Done in 0.27.1)
+- **A5** The layer rule is enforced by convention only (Done in 0.27.1)
+- **P4** The quality step-down only ever goes down (Done in 0.27.1)
+- **H2** No linter or formatter; very long lines (Done in 0.27.1)
 
 ### Next: before the third city
 
@@ -145,7 +145,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### A5. The layer rule is enforced by convention only
 
-**Severity Medium · Value 4/5 · Effort Small**
+**Severity Medium · Value 4/5 · Effort Small · Done in 0.27.1**
 
 - **Evidence.**  One tsconfig covers src, tests and tools with the DOM lib, so document or window would typecheck inside core.  src/cine is described as pure like core, yet four of its files import from src/game/art (pixel.ts, world.ts).
 - **Why it matters.**  The split is clean today because every session reads the guide.  One hurried change can break it without any check failing, and the pure painters living under game/ already blur which direction imports may go.
@@ -203,7 +203,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### P4. The quality step-down only ever goes down
 
-**Severity Medium · Value 3/5 · Effort Small**
+**Severity Medium · Value 3/5 · Effort Small · Done in 0.27.1**
 
 - **Evidence.**  After a run where more than 30% of the time was in slow frames, finish() writes a lower zoom cap to localStorage.  view.ts reads it at boot.  Nothing raises it again and no setting shows it.
 - **Why it matters.**  One bad run (a background download, a hot phone) permanently lowers sharpness on that device, and the player cannot tell or undo it.
@@ -229,7 +229,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### D1. Runs from the testers' build never reach you
 
-**Severity High · Value 5/5 · Effort Medium**
+**Severity High · Value 5/5 · Effort Medium · Built in 0.27.1 · collector needs deploying**
 
 - **Evidence.**  saveRun() posts to the absolute path /__run, which only the Vite dev server answers.  On GitHub Pages the request goes to the site root and fails, and the run is kept in that device's localStorage with a "tap to save this run to a file" note.  The absolute path also breaks the repo's relative-path rule.
 - **Why it matters.**  The whole evidence loop (recordings, flags, device perf) works only for people on your Wi-Fi.  The stated reason for merging to main fast is to get builds to testers, and their data is the part that does not come back.
@@ -237,7 +237,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### D2. Nothing stands between a push to main and the testers
 
-**Severity High · Value 4/5 · Effort Small**
+**Severity High · Value 4/5 · Effort Small · Done in 0.27.1**
 
 - **Evidence.**  pages.yml runs npm run check and the build, then deploys, on every push to main.  The browser checks (qa, perf, review, shots) never run in CI.  There are no git tags, and the only rollback is another push.  Commits go to main directly by standing instruction.
 - **Why it matters.**  The definition of done depends on each session remembering to run qa and perf by hand.  A visual or performance regression reaches testers with no automated check, and a known-good build cannot be restored by name.
@@ -295,7 +295,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### H1. npm run check takes 4 min 39 s
 
-**Severity Medium · Value 4/5 · Effort Small**
+**Severity Medium · Value 4/5 · Effort Small · Done in 0.27.1**
 
 - **Evidence.**  Measured on 2 cores: typecheck 5 s, vitest 39 s, bot sim 3 min 25 s, replay verify under 1 s.  The sim plays 200 seeded runs for each of four courses and six stages, four skaters and up to four bots.
 - **Why it matters.**  This is the inner loop for every task and the gate before every deploy.  A slow gate gets run less, or its output goes unread.
@@ -303,7 +303,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### H2. No linter or formatter; very long lines
 
-**Severity Medium · Value 3/5 · Effort Small**
+**Severity Medium · Value 3/5 · Effort Small · Done in 0.27.1**
 
 - **Evidence.**  There is no ESLint or Prettier config.  512 lines in src/core and src/game exceed 160 characters; the longest is 486.  Many lines hold several statements.
 - **Why it matters.**  Diffs and blame are hard to read, and two parallel changes to one long line always conflict.  Review, by you or by an agent, gets slower with every such line.
