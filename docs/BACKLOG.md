@@ -69,6 +69,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 - [x] **ER-H1 a faster gate** (2026-12-12). The bot sim plays on every core, report unchanged line for line; `npm run check:fast`.
 - [x] **ER-P4 sharpness recovers** (2026-12-12). `game/quality.ts`, `tests/quality.test.ts`, a row in settings.
 - [x] **ER-D1 testers' runs** (2026-12-12). `collector/`, `npm run pull`, the build posts when `VITE_RUN_COLLECTOR` is set. **Not deployed: see the [H] card at the top.**
+- [x] **ER-H2 formatter and linter** (2026-12-12). Prettier at 140 columns over `src` (not `src/cine` yet), `tests`, `tools`, `collector`; ESLint; both in `check`. 25 data tables kept as rows.
 - [x] **ER-D2 browser checks and tags in CI** (2026-12-12). qa ×4, perf ×3, review gate the publish; `v<version>` tags.
 
 ## M1 — Feel

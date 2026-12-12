@@ -2,6 +2,14 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-12 — The code is formatted by Prettier, tables excepted, and the intro's files wait (ER-H2)
+One mechanical commit (in `.git-blame-ignore-revs`): 12,600 lines became 20,500, and lines over 160 characters went from 512 to
+the 89 that are comments and strings. Proof that nothing changed: the built bundle has the same hash before and after, the sim
+report is identical, the golden runs replay. 25 data tables (stage lists, act lists, pools, knobs, hill tables) that Prettier
+would have tripled in length keep one record per row under `// prettier-ignore`: a table is read across. `src/cine`,
+`tools/board.ts` and `tools/film.ts` are left out until `intro-midlayer` is merged, because formatting them on main would turn
+that merge into a line-by-line conflict. Would change our mind on 140 columns: nothing technical; it is taste, and one command.
+
 ## 2026-12-12 — The run collector is a Cloudflare Worker with KV, open to write, closed to read (ER-D1)
 The testers' build posted runs to `/__run`, which only the dev server answers, so no tester's run ever came back. Now a build
 with `VITE_RUN_COLLECTOR` set posts to `collector/`. Writing needs no login because the game has none: a run is checked for
