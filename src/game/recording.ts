@@ -10,10 +10,14 @@ export async function loadPlayback(): Promise<void> {
     const r = await fetch(`__run?file=${encodeURIComponent(name)}`);
     if (r.ok) playback = (await r.json()) as Recording;
     else console.warn(`[sk8] replay "${name}" not found`);
-  } catch { console.warn('[sk8] replay needs the dev server'); }
+  } catch {
+    console.warn('[sk8] replay needs the dev server');
+  }
 }
 
-const LAST = 'sk8scroller.lastRun', UNSENT = 'sk8scroller.unsent', WHO = 'sk8scroller.who';
+const LAST = 'sk8scroller.lastRun',
+  UNSENT = 'sk8scroller.unsent',
+  WHO = 'sk8scroller.who';
 /**
  * Where finished runs go (ER-D1).
  *  - A testers' build is built with VITE_RUN_COLLECTOR set (the Pages workflow does it): runs are posted to that collector
@@ -30,19 +34,40 @@ const postUrl = COLLECTOR ? `${COLLECTOR}/run` : '__run';
 function who(): string {
   try {
     let id = localStorage.getItem(WHO);
-    if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem(WHO, id); }
+    if (!id) {
+      id = Math.random().toString(36).slice(2, 8);
+      localStorage.setItem(WHO, id);
+    }
     return id;
-  } catch { return ''; }
+  } catch {
+    return '';
+  }
 }
 async function post(body: string): Promise<string | null> {
   try {
     const r = await fetch(postUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     if (r.ok) return ((await r.json()) as { file: string }).file;
-  } catch { /* offline, or no collector */ }
+  } catch {
+    /* offline, or no collector */
+  }
   return null;
 }
-const unsent = (): string[] => { try { const a = JSON.parse(localStorage.getItem(UNSENT) ?? '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; } };
-const keepUnsent = (a: string[]): void => { try { if (a.length) localStorage.setItem(UNSENT, JSON.stringify(a.slice(-5))); else localStorage.removeItem(UNSENT); } catch { /* full or private mode */ } };
+const unsent = (): string[] => {
+  try {
+    const a = JSON.parse(localStorage.getItem(UNSENT) ?? '[]');
+    return Array.isArray(a) ? a.filter(x => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const keepUnsent = (a: string[]): void => {
+  try {
+    if (a.length) localStorage.setItem(UNSENT, JSON.stringify(a.slice(-5)));
+    else localStorage.removeItem(UNSENT);
+  } catch {
+    /* full or private mode */
+  }
+};
 /** Runs that could not be sent (the phone was offline) are kept, five at most, and sent the next time one gets through or the game loads. */
 export async function flushUnsent(): Promise<void> {
   if (!COLLECTOR) return;
@@ -59,14 +84,22 @@ export async function flushUnsent(): Promise<void> {
 export async function saveRun(rec: Recording): Promise<string | null> {
   const body = JSON.stringify(COLLECTOR ? { ...rec, who: who() } : rec);
   const file = await post(body);
-  if (file) { void flushUnsent(); return file; }
-  try { localStorage.setItem(LAST, body); } catch { /* too big or private mode */ }
+  if (file) {
+    void flushUnsent();
+    return file;
+  }
+  try {
+    localStorage.setItem(LAST, body);
+  } catch {
+    /* too big or private mode */
+  }
   if (COLLECTOR) keepUnsent([...unsent(), body]);
   return null;
 }
 /** Download the locally kept run as a file (fallback when there is no collector). */
 export function downloadLastRun(): void {
-  const body = localStorage.getItem(LAST); if (!body) return;
+  const body = localStorage.getItem(LAST);
+  if (!body) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
   a.download = `sk8-run-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
@@ -81,10 +114,14 @@ export function bindFlag(fn: (() => void) | null): void {
   document.body.classList.toggle('in-game', !!fn);
 }
 export function initFlag(): void {
-  const b = document.getElementById('flag'); if (!b) return;
+  const b = document.getElementById('flag');
+  if (!b) return;
   b.addEventListener('pointerdown', e => {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
     onFlag?.();
-    b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+    b.classList.remove('hit');
+    void b.offsetWidth;
+    b.classList.add('hit');
   });
 }

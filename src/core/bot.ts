@@ -37,38 +37,57 @@ export function botInput(sim: Sim): Input {
  * back down through that rail's height? If that is over the rail with room to spare, go.
  */
 export function climberInput(sim: Sim): Input {
-  const input = botInput(sim), s = sim.s;
+  const input = botInput(sim),
+    s = sim.s;
   if (s.mode !== 'grind' && s.mode !== 'ground') return input;
   if (s.mode === 'ground' && sim.level.kickerAt(s.x)) return input;
-  const vy = sim.jumpSpeed, g = CFG.gravity;
+  const vy = sim.jumpSpeed,
+    g = CFG.gravity;
   for (const f of sim.level.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
-    if (s.grind && sim.level.joined(s.grind) === f) continue;         // the rail under us rolls straight onto that one: no need to hop for it (T-37 found the hop can miss a stair at top speed)
+    if (s.grind && sim.level.joined(s.grind) === f) continue; // the rail under us rolls straight onto that one: no need to hop for it (T-37 found the hop can miss a stair at top speed)
     let rise: number, t: number;
     if (f.h2 === undefined) {
       rise = f.h - s.y;
-      if (rise < 8 || vy * vy < 2 * g * (rise + 5)) continue;          // not above us, or its height is out of a jump's reach
+      if (rise < 8 || vy * vy < 2 * g * (rise + 5)) continue; // not above us, or its height is out of a jump's reach
       t = (vy + Math.sqrt(vy * vy - 2 * g * rise)) / g;
     } else {
       // T-29i: a rail that climbs (a fire-escape stair). Where the jump comes down on it is where the falling skater and the
       // rising rail meet: y + vy·t − g·t²/2 = rail(x + speed·t), a quadratic in t; the later root is the landing
-      const k = (f.h2 - f.h) / f.w, up = vy - k * s.speed, c = f.h + k * (s.x - f.x) - s.y + 5, disc = up * up - 2 * g * c;
-      if (up <= 0 || disc < 0) continue;                               // it climbs away faster than a jump follows, or stays out of reach
-      t = (up + Math.sqrt(disc)) / g; rise = railY(f, s.x + s.speed * t) - s.y;
+      const k = (f.h2 - f.h) / f.w,
+        up = vy - k * s.speed,
+        c = f.h + k * (s.x - f.x) - s.y + 5,
+        disc = up * up - 2 * g * c;
+      if (up <= 0 || disc < 0) continue; // it climbs away faster than a jump follows, or stays out of reach
+      t = (up + Math.sqrt(disc)) / g;
+      rise = railY(f, s.x + s.speed * t) - s.y;
       if (rise < 8) continue;
     }
     const land = s.x + s.speed * t;
-    if (land > f.x + 10 && land < f.x + f.w - 40) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
+    if (land > f.x + 10 && land < f.x + f.w - 40) {
+      input.jumpPressed = true;
+      input.jumpHeld = true;
+      input.trick = null;
+      break;
+    }
   }
   // T-26: a pick-up hanging over a gap is out of reach of a skater who just rides off the rail's end: jump so the top of the
   // jump passes through it. (The ones over high rails are collected by riding the line; the one over a kicker by its launch.)
-  if (!input.jumpPressed) for (const p of sim.level.pickups) {
-    if (p.taken || p.on !== 'gap' || p.x < s.x) continue;
-    if (p.x > s.x + 300) break;
-    const t = (p.x - s.x) / s.speed, y = s.y + vy * t - (g * t * t) / 2, reach = CFG.pickupReach - 5;
-    if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && p.y > y - reach && p.y < y + BODY_H + reach) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
-  }
+  if (!input.jumpPressed)
+    for (const p of sim.level.pickups) {
+      if (p.taken || p.on !== 'gap' || p.x < s.x) continue;
+      if (p.x > s.x + 300) break;
+      const t = (p.x - s.x) / s.speed,
+        y = s.y + vy * t - (g * t * t) / 2,
+        reach = CFG.pickupReach - 5;
+      if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && p.y > y - reach && p.y < y + BODY_H + reach) {
+        input.jumpPressed = true;
+        input.jumpHeld = true;
+        input.trick = null;
+        break;
+      }
+    }
   // riding one level while the next is still coming: stay on, do not hop for the plain bot's reasons
   return input;
 }
@@ -91,60 +110,113 @@ const tapping = new WeakMap<Sim, boolean>();
  * faster than a fast skater falls is judged as the sim will judge it); null if it does not. `held` false is a tap: let go at once.
  */
 function jumpLands(sim: Sim, f: Feature, held: boolean): number | null {
-  const s = sim.s, dt = CFG.dt;
+  const s = sim.s,
+    dt = CFG.dt;
   // the step that takes the jump still rolls or grinds one step forward; the flight starts from there
-  let x = s.x + s.speed * dt, y = s.grind ? railY(s.grind, Math.min(x, s.grind.x + s.grind.w)) : s.y, vy = sim.jumpSpeed;
+  let x = s.x + s.speed * dt,
+    y = s.grind ? railY(s.grind, Math.min(x, s.grind.x + s.grind.w)) : s.y,
+    vy = sim.jumpSpeed;
   for (let i = 0; i < 100; i++) {
     const prev = y;
     x += s.speed * dt;
     if (!held && vy > 0) vy -= CFG.jumpCutGravity * dt;
-    vy -= CFG.gravity * dt; y += vy * dt;
+    vy -= CFG.gravity * dt;
+    y += vy * dt;
     if (x > f.x + f.w) return null;
-    if (vy <= 0 && x >= f.x) { const ry = railY(f, x); if (prev >= ry - 3 && y <= ry) return x; if (y < ry - 3 && f.h2 === undefined) return null; }
+    if (vy <= 0 && x >= f.x) {
+      const ry = railY(f, x);
+      if (prev >= ry - 3 && y <= ry) return x;
+      if (y < ry - 3 && f.h2 === undefined) return null;
+    }
     if (y < -5) return null;
   }
   return null;
 }
 export function collectorInput(sim: Sim): Input {
-  const s = sim.s, lv = sim.level;
+  const s = sim.s,
+    lv = sim.level;
   if (s.mode !== 'air') tapping.delete(sim);
   let target = null;
-  for (const p of lv.pickups) if (!p.taken && p.x > s.x - 4) { target = p; break; }
+  for (const p of lv.pickups)
+    if (!p.taken && p.x > s.x - 4) {
+      target = p;
+      break;
+    }
   if (!target && !tapping.get(sim)) return climberInput(sim);
   const input = botInput(sim);
-  if (tapping.get(sim)) { input.jumpHeld = false; input.trick = null; return input; }
+  if (tapping.get(sim)) {
+    input.jumpHeld = false;
+    input.trick = null;
+    return input;
+  }
   if (!target || (s.mode !== 'grind' && s.mode !== 'ground')) return input;
   if (target.on === 'kicker' && s.mode === 'ground') {
     // the kicker this one hangs over: nothing to jump between here and its ramp, so roll on and be launched
     let k = null;
-    for (const f of lv.features) { if (f.x > target.x) break; if (f.kind === 'kicker' && Math.abs(f.x + f.w + 85 - target.x) < 2) k = f; }
+    for (const f of lv.features) {
+      if (f.x > target.x) break;
+      if (f.kind === 'kicker' && Math.abs(f.x + f.w + 85 - target.x) < 2) k = f;
+    }
     if (k && k.x - s.x < 260 && s.x < k.x + k.w) {
       let clear = true;
-      for (const f of lv.features) { if (f.x >= k.x) break; if (f.x > s.x && (f.kind === 'cone' || f.kind === 'barrier' || f.kind === 'ledge')) clear = false; }
-      if (clear) { input.jumpPressed = false; return input; }
+      for (const f of lv.features) {
+        if (f.x >= k.x) break;
+        if (f.x > s.x && (f.kind === 'cone' || f.kind === 'barrier' || f.kind === 'ledge')) clear = false;
+      }
+      if (clear) {
+        input.jumpPressed = false;
+        return input;
+      }
     }
   }
   if (s.mode === 'ground' && lv.kickerAt(s.x)) return input;
-  const vy = sim.jumpSpeed, g = CFG.gravity;
+  const vy = sim.jumpSpeed,
+    g = CFG.gravity;
   for (const f of lv.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
     if (s.grind && lv.joined(s.grind) === f) continue;
     // would that line cost the next pick-up?
     if (target.x < f.x + 10) continue;
-    let r = f, over = false;
-    for (let n = 0; n < 6; n++) { if (target.x <= r.x + r.w) { over = true; break; } const on = lv.joined(r); if (!on) break; r = on; }
+    let r = f,
+      over = false;
+    for (let n = 0; n < 6; n++) {
+      if (target.x <= r.x + r.w) {
+        over = true;
+        break;
+      }
+      const on = lv.joined(r);
+      if (!on) break;
+      r = on;
+    }
     if (over ? target.y < railY(r, target.x) + 10 : target.x - (r.x + r.w) < 300 && target.y < railY(r, r.x + r.w) - 20) continue;
     // a rail at the same height that starts past the end of this one (the next balcony along a row of houses) is worth a jump when the pick-up hangs over it
     const along = !!s.grind && over && r === f && f.h2 === undefined && f.x >= s.grind.x + s.grind.w && railY(f, f.x) - s.y > -8;
     const good = (x: number | null): boolean => x !== null && x > f.x + 10 && x < f.x + f.w - 40 && (along || railY(f, x) - s.y >= 8);
-    if (good(jumpLands(sim, f, true))) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; break; }
+    if (good(jumpLands(sim, f, true))) {
+      input.jumpPressed = true;
+      input.jumpHeld = true;
+      input.trick = null;
+      break;
+    }
     // a full jump does not land on it: a short hop may
-    if (s.mode === 'grind' && good(jumpLands(sim, f, false))) { input.jumpPressed = true; input.jumpHeld = false; input.trick = null; tapping.set(sim, true); break; }
+    if (s.mode === 'grind' && good(jumpLands(sim, f, false))) {
+      input.jumpPressed = true;
+      input.jumpHeld = false;
+      input.trick = null;
+      tapping.set(sim, true);
+      break;
+    }
   }
   if (!input.jumpPressed && target.on === 'gap' && target.x <= s.x + 300) {
-    const t = (target.x - s.x) / s.speed, y = s.y + vy * t - (g * t * t) / 2, reach = CFG.pickupReach - 5;
-    if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && target.y > y - reach && target.y < y + BODY_H + reach) { input.jumpPressed = true; input.jumpHeld = true; input.trick = null; }
+    const t = (target.x - s.x) / s.speed,
+      y = s.y + vy * t - (g * t * t) / 2,
+      reach = CFG.pickupReach - 5;
+    if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && target.y > y - reach && target.y < y + BODY_H + reach) {
+      input.jumpPressed = true;
+      input.jumpHeld = true;
+      input.trick = null;
+    }
   }
   return input;
 }
@@ -160,9 +232,11 @@ export function collectorInput(sim: Sim): Input {
  * nothing is tuned to keep it alive, and the fairness numbers stay with `botInput`.
  */
 export const VARIETY_GAP = 0.35;
-const AIR_DIRS: readonly Dir[] = ['up', 'right', 'down'], GRIND_DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+const AIR_DIRS: readonly Dir[] = ['up', 'right', 'down'],
+  GRIND_DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 export function varietyInput(sim: Sim): Input {
-  const input = climberInput(sim), s = sim.s;
+  const input = climberInput(sim),
+    s = sim.s;
   const fresh = (type: 'grind' | 'air', dirs: readonly Dir[], fakie: boolean): Dir | null => {
     for (const d of dirs) {
       const tr = trickForSlot(type, d, sim.playerLevel);
@@ -172,10 +246,12 @@ export function varietyInput(sim: Sim): Input {
     }
     return null;
   };
-  if (s.mode === 'air') { if (input.trick) input.trick = fresh('air', AIR_DIRS, s.fakie) ?? input.trick; }
-  else if (s.mode === 'grind') {
+  if (s.mode === 'air') {
+    if (input.trick) input.trick = fresh('air', AIR_DIRS, s.fakie) ?? input.trick;
+  } else if (s.mode === 'grind') {
     input.trick = null;
-    if (s.stanceTime >= VARIETY_GAP && s.switchAge >= VARIETY_GAP && Math.abs(s.balance) < 0.35) input.trick = fresh('grind', GRIND_DIRS, s.grindFakie);
+    if (s.stanceTime >= VARIETY_GAP && s.switchAge >= VARIETY_GAP && Math.abs(s.balance) < 0.35)
+      input.trick = fresh('grind', GRIND_DIRS, s.grindFakie);
   }
   return input;
 }

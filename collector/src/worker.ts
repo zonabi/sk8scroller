@@ -15,7 +15,11 @@
 export interface KV {
   put(key: string, value: string): Promise<void>;
   get(key: string): Promise<string | null>;
-  list(opts: { prefix?: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
+  list(opts: {
+    prefix?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 export interface Env {
   RUNS: KV;
@@ -29,24 +33,40 @@ export interface Env {
 export const MAX_BYTES = 256 * 1024;
 const PREFIX = 'run/';
 
-const origins = (env: Env): string[] => (env.ALLOW_ORIGIN ?? '').split(',').map(s => s.trim()).filter(Boolean);
+const origins = (env: Env): string[] =>
+  (env.ALLOW_ORIGIN ?? '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 function cors(req: Request, env: Env): Record<string, string> {
   const o = req.headers.get('Origin');
-  return o && origins(env).includes(o) ? { 'Access-Control-Allow-Origin': o, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {};
+  return o && origins(env).includes(o)
+    ? {
+        'Access-Control-Allow-Origin': o,
+        Vary: 'Origin',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
+      }
+    : {};
 }
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 /** Same shape of name as the dev server's collector (vite.config.ts), so the tools read both alike. */
 export function fileName(rec: { skaterId?: unknown; result?: { distance?: unknown; score?: unknown } }, now: Date): string {
-  const safe = (s: unknown) => String(s).replace(/[^a-z0-9]/gi, '').slice(0, 12);
+  const safe = (s: unknown) =>
+    String(s)
+      .replace(/[^a-z0-9]/gi, '')
+      .slice(0, 12);
   const stamp = now.toISOString().replace(/[:T]/g, '-').slice(0, 19);
   return `${stamp}_${safe(rec.skaterId)}_${safe(rec.result?.distance)}m_${safe(rec.result?.score)}pts.json`;
 }
 const authorised = (req: Request, env: Env): boolean => !!env.READ_TOKEN && req.headers.get('Authorization') === `Bearer ${env.READ_TOKEN}`;
 
 export async function handle(req: Request, env: Env, now: Date = new Date()): Promise<Response> {
-  const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/';
+  const url = new URL(req.url),
+    path = url.pathname.replace(/\/+$/, '') || '/';
 
   if (path === '/run') {
     const c = cors(req, env);
@@ -58,8 +78,13 @@ export async function handle(req: Request, env: Env, now: Date = new Date()): Pr
     const raw = await req.text();
     if (raw.length > MAX_BYTES) return json(413, { error: 'too big' }, c);
     let rec: { v?: unknown; steps?: unknown; skaterId?: unknown; result?: { distance?: unknown; score?: unknown } };
-    try { rec = JSON.parse(raw); } catch { return json(400, { error: 'bad json' }, c); }
-    if (rec?.v !== 1 || !Array.isArray(rec.steps) || !rec.steps.every(n => typeof n === 'number')) return json(400, { error: 'not a recording' }, c);
+    try {
+      rec = JSON.parse(raw);
+    } catch {
+      return json(400, { error: 'bad json' }, c);
+    }
+    if (rec?.v !== 1 || !Array.isArray(rec.steps) || !rec.steps.every(n => typeof n === 'number'))
+      return json(400, { error: 'not a recording' }, c);
     const file = fileName(rec, now);
     await env.RUNS.put(PREFIX + file, raw);
     return json(200, { file }, c);
@@ -69,11 +94,15 @@ export async function handle(req: Request, env: Env, now: Date = new Date()): Pr
     if (req.method !== 'GET') return json(405, { error: 'GET' });
     if (!authorised(req, env)) return json(401, { error: 'needs the read token' });
     if (path === '/runs') {
-      const after = url.searchParams.get('after') ?? '', files: string[] = [];
+      const after = url.searchParams.get('after') ?? '',
+        files: string[] = [];
       let cursor: string | undefined;
       do {
         const page = await env.RUNS.list({ prefix: PREFIX, cursor, limit: 1000 });
-        for (const k of page.keys) { const f = k.name.slice(PREFIX.length); if (f > after) files.push(f); }
+        for (const k of page.keys) {
+          const f = k.name.slice(PREFIX.length);
+          if (f > after) files.push(f);
+        }
         cursor = page.list_complete ? undefined : page.cursor;
       } while (cursor);
       return json(200, { files: files.sort() });

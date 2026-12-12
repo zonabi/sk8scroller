@@ -22,13 +22,16 @@ export let AH = ART_H;
  * T-34: an upright picture is 400 art units across — a little more than the 360 a sideways one is tall, so that one zoom
  * step up (4 canvas px per art px on a ×3 phone) still shows 300 art px of street — and between these heights.
  */
-export const PORTRAIT_W = 400, PORTRAIT_MIN = 620, PORTRAIT_MAX = 900;
+export const PORTRAIT_W = 400,
+  PORTRAIT_MIN = 620,
+  PORTRAIT_MAX = 900;
 /**
  * The widest the picture goes, art units. A phone goes to 3.1:1 (T-33c: sideways in Safari with both its bars showing, the
  * room left for the page is about 852×283 pt); anything else stops at 2.37:1 (`WIDE_W`), because without the phone's zoom a
  * wider view would show the 640-wide skyline tiles twice over. Past these the sides are letterboxed again.
  */
-export const MAX_W = 1120, WIDE_W = 852;
+export const MAX_W = 1120,
+  WIDE_W = 852;
 /** Integer zoom picked once at boot from the device's real pixel size. */
 export const Z = (() => {
   const forced = Number(new URLSearchParams(location.search).get('z'));
@@ -39,8 +42,10 @@ export const Z = (() => {
   // T-33b: on a phone go by the screen, not the window. Sideways in Safari the toolbar takes about 50 of the 393 px of height,
   // which was enough to drop an iPhone from Z3 to Z2 for the whole session (seen in the recordings of 2026-12-08)
   const phone = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600;
-  const w = phone ? screen.width : window.innerWidth, h = phone ? screen.height : window.innerHeight;
-  const long = Math.max(w, h) * dpr, short = Math.min(w, h) * dpr;
+  const w = phone ? screen.width : window.innerWidth,
+    h = phone ? screen.height : window.innerHeight;
+  const long = Math.max(w, h) * dpr,
+    short = Math.min(w, h) * dpr;
   return Math.max(2, Math.min(4, cap, Math.floor(Math.min(long / ART_W, short / ART_H) + 0.15)));
 })();
 /** World units (core) → art pixels. Must match K in art/world.ts. */
@@ -76,15 +81,21 @@ export const V = {
   /** World zoom: UI units per art px. Always a whole number of canvas pixels (s × Z), so pixels stay square and even. */
   s: 1,
   /** The part of the world on screen: ww × wh art px, from art row wt. */
-  ww: ART_W, wh: ART_H, wt: 0,
+  ww: ART_W,
+  wh: ART_H,
+  wt: 0,
   /** Height of the game picture, UI units (all of AH, except in portrait where the controls sit below it). */
   gh: ART_H,
   /** T-34: a phone held upright — the game picture on top, a deck `deck` art units tall with the pads below it. */
-  portrait: false, deck: 0,
+  portrait: false,
+  deck: 0,
   /** Where the skating line (GROUND) falls on screen, UI y. */
   gy: 304,
   /** Screen edges to keep lettering and buttons clear of (notch, rounded corners, home bar), UI units. */
-  safeL: 0, safeR: 0, safeT: 0, safeB: 0,
+  safeL: 0,
+  safeR: 0,
+  safeT: 0,
+  safeB: 0,
   key: '',
 };
 export type View = typeof V;
@@ -100,33 +111,49 @@ let probe: HTMLElement | null = null;
 const M = { ...V, aw: ART_W, ah: ART_H, px: 150 };
 /** Work the layout out for the window as it is now, without applying it. */
 function measure(): typeof M {
-  const el = document.getElementById('game'), w = el?.clientWidth || window.innerWidth, h = el?.clientHeight || window.innerHeight || 1;
+  const el = document.getElementById('game'),
+    w = el?.clientWidth || window.innerWidth,
+    h = el?.clientHeight || window.innerHeight || 1;
   M.portrait = !!CFG.portrait && (IS_PHONE || IS_TOUCH_TABLET) && h > w;
   if (M.portrait) {
     // T-34: as tall as the screen; the game gets what the deck leaves
     M.aw = IS_PHONE ? PORTRAIT_W : TABLET_PORTRAIT_W;
     M.ah = IS_PHONE ? clampN(even((M.aw * h) / w), PORTRAIT_MIN, PORTRAIT_MAX) : clampN(even((M.aw * h) / w), 560, 780);
     // a phone's deck is a share of the screen; a tablet's is just tall enough for its pads in the bottom corners, the game gets the rest
-    M.deck = IS_PHONE ? Math.round(M.ah * CFG.portraitDeck) : Math.round(CFG.padSizeTablet * 2.52 + CFG.padInsetTablet + 36); M.gh = M.ah - M.deck;
-    M.s = snap(CFG.portraitZoom); M.gy = M.gh - 44;
+    M.deck = IS_PHONE ? Math.round(M.ah * CFG.portraitDeck) : Math.round(CFG.padSizeTablet * 2.52 + CFG.padInsetTablet + 36);
+    M.gh = M.ah - M.deck;
+    M.s = snap(CFG.portraitZoom);
+    M.gy = M.gh - 44;
     M.px = Math.round((M.aw / M.s) * CFG.playerAtPortrait);
   } else {
-    M.ah = ART_H; M.s = IS_PHONE ? snap(CFG.viewZoom) : 1;
+    M.ah = ART_H;
+    M.s = IS_PHONE ? snap(CFG.viewZoom) : 1;
     M.aw = CFG.viewFill ? clampN(even((ART_H * w) / h), ART_W, M.s > 1 ? MAX_W : WIDE_W) : ART_W;
     // T-33d: zoomed in this far the picture is only about 216 art px tall, so the street sits a little lower on the screen to leave more sky for jumps
-    M.deck = 0; M.gh = M.ah; M.gy = M.s > 1.5 ? GROUND + 16 : GROUND;
+    M.deck = 0;
+    M.gh = M.ah;
+    M.gy = M.s > 1.5 ? GROUND + 16 : GROUND;
     M.px = IS_PHONE ? Math.round((M.aw / M.s) * CFG.playerAt) : 150;
   }
-  M.ww = Math.ceil(M.aw / M.s); M.wh = Math.ceil(M.gh / M.s); M.wt = GROUND - Math.round(M.gy / M.s);
+  M.ww = Math.ceil(M.aw / M.s);
+  M.wh = Math.ceil(M.gh / M.s);
+  M.wt = GROUND - Math.round(M.gy / M.s);
   // the notch and rounded corners: CSS knows them (env(safe-area-inset-*)); turn them into art units, less any letterbox bar that already covers them
   if (!probe) {
     probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
     document.body.appendChild(probe);
   }
-  const cs = getComputedStyle(probe), css = Math.min(w / M.aw, h / M.ah), barX = (w - M.aw * css) / 2, barY = (h - M.ah * css) / 2;
+  const cs = getComputedStyle(probe),
+    css = Math.min(w / M.aw, h / M.ah),
+    barX = (w - M.aw * css) / 2,
+    barY = (h - M.ah * css) / 2;
   const inset = (v: string, bar: number): number => Math.max(0, Math.round(((parseFloat(v) || 0) - bar) / css));
-  M.safeL = inset(cs.paddingLeft, barX); M.safeR = inset(cs.paddingRight, barX); M.safeT = inset(cs.paddingTop, barY); M.safeB = inset(cs.paddingBottom, barY);
+  M.safeL = inset(cs.paddingLeft, barX);
+  M.safeR = inset(cs.paddingRight, barX);
+  M.safeT = inset(cs.paddingTop, barY);
+  M.safeB = inset(cs.paddingBottom, barY);
   M.key = `${M.portrait ? 'p' : 'l'}${M.aw}x${M.ah}/${M.gh}@${M.s}:${M.px}:${M.safeL},${M.safeR},${M.safeT},${M.safeB}`;
   return M;
 }
@@ -138,18 +165,39 @@ export function layout(): boolean {
   // upright without T-34: the page asks for the phone to be turned (index.html, #rotate)
   document.body.classList.toggle('no-portrait', !(CFG.portrait && (IS_PHONE || IS_TOUCH_TABLET)));
   if (m.key === V.key) return false;
-  AW = m.aw; AH = m.ah; PLAYER_X = m.px;
-  V.portrait = m.portrait; V.deck = m.deck;
-  V.s = m.s; V.ww = m.ww; V.wh = m.wh; V.wt = m.wt; V.gh = m.gh; V.gy = m.gy;
-  V.safeL = m.safeL; V.safeR = m.safeR; V.safeT = m.safeT; V.safeB = m.safeB; V.key = m.key;
+  AW = m.aw;
+  AH = m.ah;
+  PLAYER_X = m.px;
+  V.portrait = m.portrait;
+  V.deck = m.deck;
+  V.s = m.s;
+  V.ww = m.ww;
+  V.wh = m.wh;
+  V.wt = m.wt;
+  V.gh = m.gh;
+  V.gy = m.gy;
+  V.safeL = m.safeL;
+  V.safeR = m.safeR;
+  V.safeT = m.safeT;
+  V.safeB = m.safeB;
+  V.key = m.key;
   return true;
 }
 
 /** Spray-can palette for UI and accents. */
 export const PAL = {
-  ink: 0x1a1026, night: 0x26134c, plum: 0x54206e, magenta: 0xc2255c, orange: 0xff7b00,
-  yellow: 0xffd23f, pink: 0xff3d6e, cyan: 0x00d9ff, green: 0x3dff8f, white: 0xf5f5f5,
-  paper: 0xf2ead8, steel: 0xb8c2d8,
+  ink: 0x1a1026,
+  night: 0x26134c,
+  plum: 0x54206e,
+  magenta: 0xc2255c,
+  orange: 0xff7b00,
+  yellow: 0xffd23f,
+  pink: 0xff3d6e,
+  cyan: 0x00d9ff,
+  green: 0x3dff8f,
+  white: 0xf5f5f5,
+  paper: 0xf2ead8,
+  steel: 0xb8c2d8,
 } as const;
 /** Shown in recordings so a run can be tied to the build that made it. */
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? 'dev';

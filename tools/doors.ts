@@ -12,14 +12,29 @@ const feats: Feature[] = [
   { id: 2, kind: 'rail', x: 0, w: 170, h: FLOOR2_H, skin: 'fireescape' } as Feature,
   { id: 4, kind: 'rail', x: 0, w: 170, h: FLOOR3_H, skin: 'fireescape' } as Feature,
 ];
-const sprites = feats.map(featureSprite), pad = 16, ground = Math.max(...sprites.map(s => s.oy)) + 8;
-const sheet = new Pix(sprites.reduce((w, s) => w + s.pix.w + pad, pad), ground + 12);
-sheet.rect(0, ground - 7, sheet.w, 19, 0x8a8a9c);                                    // pavement, from the wall's foot down
-let x = pad, i = 0;
+const sprites = feats.map(featureSprite),
+  pad = 16,
+  ground = Math.max(...sprites.map(s => s.oy)) + 8;
+const sheet = new Pix(
+  sprites.reduce((w, s) => w + s.pix.w + pad, pad),
+  ground + 12,
+);
+sheet.rect(0, ground - 7, sheet.w, 19, 0x8a8a9c); // pavement, from the wall's foot down
+let x = pad,
+  i = 0;
 for (const s of sprites) {
-  for (let yy = 0; yy < s.pix.h; yy++) for (let xx = 0; xx < s.pix.w; xx++) { const c = s.pix.get(xx, yy); if (c !== -1) sheet.set(x + xx, ground - s.oy + yy, c); }
-  const sk = drawSkater(SKATERS[i++ % SKATERS.length], POSES.roll0), sx = x + s.pix.w - 52;
-  for (let yy = 0; yy < sk.h; yy++) for (let xx = 0; xx < sk.w; xx++) { const c = sk.get(xx, yy); if (c !== -1) sheet.set(sx + xx - OX, ground - GY + yy, c); }
+  for (let yy = 0; yy < s.pix.h; yy++)
+    for (let xx = 0; xx < s.pix.w; xx++) {
+      const c = s.pix.get(xx, yy);
+      if (c !== -1) sheet.set(x + xx, ground - s.oy + yy, c);
+    }
+  const sk = drawSkater(SKATERS[i++ % SKATERS.length], POSES.roll0),
+    sx = x + s.pix.w - 52;
+  for (let yy = 0; yy < sk.h; yy++)
+    for (let xx = 0; xx < sk.w; xx++) {
+      const c = sk.get(xx, yy);
+      if (c !== -1) sheet.set(sx + xx - OX, ground - GY + yy, c);
+    }
   x += s.pix.w + pad;
 }
 const out = process.argv[2] ?? 'shots/doors.png';

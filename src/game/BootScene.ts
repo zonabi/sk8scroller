@@ -8,11 +8,18 @@ import { skaterTex, textureSteps } from './textures';
 export class BootScene extends Phaser.Scene {
   private steps: [string, () => void][] = [];
   private i = 0;
-  constructor() { super('boot'); }
+  constructor() {
+    super('boot');
+  }
   create(): void {
     this.steps = [
       ...textureSteps(this),
-      ['lacing skates', () => { for (const s of SKATERS) skaterTex(this, s.id, 'roll0'); }],
+      [
+        'lacing skates',
+        () => {
+          for (const s of SKATERS) skaterTex(this, s.id, 'roll0');
+        },
+      ],
       ...(introWanted() ? introSteps() : []),
     ];
     this.i = 0;
@@ -22,7 +29,10 @@ export class BootScene extends Phaser.Scene {
   update(): void {
     // ?hold freezes on the loading screen so it can be looked at / styled
     if (this.i === 2 && new URLSearchParams(location.search).has('hold')) return;
-    if (this.i >= this.steps.length) { this.scene.start(introWanted() ? 'intro' : 'menu'); return; }
+    if (this.i >= this.steps.length) {
+      this.scene.start(introWanted() ? 'intro' : 'menu');
+      return;
+    }
     const label = this.steps[this.i][0];
     this.steps[this.i][1]();
     bootMark(label.split(' ').pop()!);

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Z_MAX, cleanRunsNeeded, parseZCap, zCapAfterRun, type RunPerf, type ZCap } from '../src/game/quality';
 
-const run = (z: number, slowShare: number, more: Partial<RunPerf> = {}): RunPerf => ({ runMs: 60000, slowMs: 60000 * slowShare, z, bot: false, ...more });
+const run = (z: number, slowShare: number, more: Partial<RunPerf> = {}): RunPerf => ({
+  runMs: 60000,
+  slowMs: 60000 * slowShare,
+  z,
+  bot: false,
+  ...more,
+});
 /** Play `n` runs with the same slow share at whatever Z the cap allows (as a reload between runs would). */
 const play = (cap: ZCap | null, n: number, slowShare: number, deviceZ = Z_MAX): ZCap | null => {
   for (let i = 0; i < n; i++) cap = zCapAfterRun(cap, run(Math.min(deviceZ, cap?.z ?? Z_MAX), slowShare));
@@ -41,8 +47,12 @@ describe('picture sharpness cap (ER-P4)', () => {
     expect([1, 2, 3, 4, 5, 9].map(cleanRunsNeeded)).toEqual([3, 6, 12, 24, 24, 24]);
     // a device that is clean at Z3 and slow at Z4
     const weak = (cap: ZCap | null): ZCap | null => zCapAfterRun(cap, run(cap?.z ?? Z_MAX, (cap?.z ?? Z_MAX) >= 4 ? 0.5 : 0));
-    let cap: ZCap | null = null, slowRuns = 0;
-    for (let i = 0; i < 100; i++) { if ((cap?.z ?? Z_MAX) >= 4) slowRuns++; cap = weak(cap); }
+    let cap: ZCap | null = null,
+      slowRuns = 0;
+    for (let i = 0; i < 100; i++) {
+      if ((cap?.z ?? Z_MAX) >= 4) slowRuns++;
+      cap = weak(cap);
+    }
     // tries at runs 1, 5, 12, 25, 50, 75, 100: seven slow runs in a hundred, where stepping straight back up would be one in four
     expect(slowRuns).toBe(7);
     expect(cap!.fails).toBe(7);

@@ -1,13 +1,18 @@
 export interface SkaterDef {
-  id: string; name: string; blurb: string;
+  id: string;
+  name: string;
+  blurb: string;
   /** Stat multipliers, 1 = baseline. */
-  speed: number; air: number; balance: number;
+  speed: number;
+  air: number;
+  balance: number;
   /** 0xRRGGBB. `hair` doubles as beanie/cap colour. */
   colors: { skin: number; hair: number; top: number; pants: number; skate: number; wheel: number };
   look: { head: 'beanie' | 'mohawk' | 'puffs' | 'cap'; sleeves: 'long' | 'short'; legs: 'baggy' | 'shorts' };
 }
 
 /** Original characters. Add a skater by appending here; sprites are generated from `colors` + `look`. */
+// prettier-ignore
 export const SKATERS: SkaterDef[] = [
   { id: 'rio', name: 'RIO', blurb: 'All-rounder', speed: 1.0, air: 1.0, balance: 1.0,
     colors: { skin: 0xc68642, hair: 0xff3d6e, top: 0xf5f5f5, pants: 0x3b4a8c, skate: 0x2b2d42, wheel: 0xffd23f },

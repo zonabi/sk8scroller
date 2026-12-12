@@ -8,7 +8,8 @@
  *
  * The policy is plain functions (tested in tests/quality.test.ts); only loadZCap / saveZCap touch the browser.
  */
-export const Z_MIN = 2, Z_MAX = 4;
+export const Z_MIN = 2,
+  Z_MAX = 4;
 export const Z_KEY = 'sk8scroller.zcap';
 
 export interface ZCap {
@@ -21,7 +22,8 @@ export interface ZCap {
 }
 export interface RunPerf {
   /** Length of the run in ms, and how much of that was spent in frames longer than 22 ms. */
-  runMs: number; slowMs: number;
+  runMs: number;
+  slowMs: number;
   /** The Z the run was drawn at. */
   z: number;
   /** An autoplayed run says nothing about the device in a player's hands. */
@@ -31,7 +33,8 @@ export interface RunPerf {
 /** A run shorter than this is not evidence either way. */
 const MIN_RUN_MS = 8000;
 /** More than this share of the run in slow frames: step down. Less than CLEAN: counts toward stepping back up. */
-const SLOW = 0.3, CLEAN = 0.05;
+const SLOW = 0.3,
+  CLEAN = 0.05;
 
 /** Clean runs in a row needed before the cap is raised: 3, then 6, 12, 24 as the device keeps failing. */
 export const cleanRunsNeeded = (fails: number): number => Math.min(24, 3 * 2 ** Math.max(0, fails - 1));
@@ -40,7 +43,11 @@ export const cleanRunsNeeded = (fails: number): number => Math.min(24, 3 * 2 ** 
 export function parseZCap(raw: string | null): ZCap | null {
   if (!raw) return null;
   let v: unknown;
-  try { v = JSON.parse(raw); } catch { return null; }
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
   if (typeof v === 'number') return v >= Z_MIN && v < Z_MAX ? { z: Math.floor(v), clean: 0, fails: 1 } : null;
   const c = v as Partial<ZCap> | null;
   if (!c || typeof c.z !== 'number' || !(c.z >= Z_MIN && c.z <= Z_MAX)) return null;
@@ -60,8 +67,17 @@ export function zCapAfterRun(cap: ZCap | null, run: RunPerf): ZCap | null {
 }
 
 export function loadZCap(): ZCap | null {
-  try { return parseZCap(localStorage.getItem(Z_KEY)); } catch { return null; }
+  try {
+    return parseZCap(localStorage.getItem(Z_KEY));
+  } catch {
+    return null;
+  }
 }
 export function saveZCap(cap: ZCap | null): void {
-  try { if (cap) localStorage.setItem(Z_KEY, JSON.stringify(cap)); else localStorage.removeItem(Z_KEY); } catch { /* private mode */ }
+  try {
+    if (cap) localStorage.setItem(Z_KEY, JSON.stringify(cap));
+    else localStorage.removeItem(Z_KEY);
+  } catch {
+    /* private mode */
+  }
 }

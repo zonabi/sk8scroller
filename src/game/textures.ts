@@ -11,11 +11,15 @@ import { AH, ART_H, AW, FONT, GROUND, K, STREET_TOP } from './view';
 const NYC = CITY_ART.nyc;
 
 export const SPRITE = { frame: FRAME, ox: OX, gy: GY };
-export const WALL_H = 96, WALL_W = 1920;
+export const WALL_H = 96,
+  WALL_W = 1920;
 /** T-25b: rows of building added under each skyline (see `skyline`), enough that both always reach the bottom of the screen however far the camera climbs. */
-export const FAR_BELOW = 120, MID_BELOW = 90;
+export const FAR_BELOW = 120,
+  MID_BELOW = 90;
 /** T-31: the block behind the street (`backstreet`): tile size, and how many rows its roof lines wander over. Tall enough to reach the bottom of the screen at any camera height. */
-export const NEAR_W = 960, NEAR_H = 260, NEAR_ROOFS = 56;
+export const NEAR_W = 960,
+  NEAR_H = 260,
+  NEAR_ROOFS = 56;
 
 /** Upload a Pix as a crisp (nearest-neighbour) texture. */
 function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
@@ -28,11 +32,17 @@ function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
 
 /** Rasterise a word in a graffiti font to a hard-edged pixel mask (browser only). */
 function wordMask(word: string, font: string, size: number): { w: number; h: number; on: (x: number, y: number) => boolean } {
-  const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = document.createElement('canvas'),
+    ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.font = `${size}px ${font}`;
-  const w = Math.ceil(ctx.measureText(word).width) + 8, h = Math.ceil(size * 1.5);
-  c.width = w; c.height = h;
-  ctx.font = `${size}px ${font}`; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(word, 4, h / 2);
+  const w = Math.ceil(ctx.measureText(word).width) + 8,
+    h = Math.ceil(size * 1.5);
+  c.width = w;
+  c.height = h;
+  ctx.font = `${size}px ${font}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(word, 4, h / 2);
   const d = ctx.getImageData(0, 0, w, h).data;
   return { w, h, on: (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 110 };
 }
@@ -40,17 +50,23 @@ function wordMask(word: string, font: string, size: number): { w: number; h: num
 /** Paint a pixel-art graffiti piece onto the wall: block shadow, ink outline, two-tone fade, shine, drips. */
 function piece(p: Pix, x0: number, y0: number, word: string, font: string, size: number, c1: number, c2: number, r: Rng): void {
   const m = wordMask(word, font, size);
-  const near = (x: number, y: number, d: number) => { for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (m.on(x + i, y + j)) return true; return false; };
+  const near = (x: number, y: number, d: number) => {
+    for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (m.on(x + i, y + j)) return true;
+    return false;
+  };
   const block = mix(c2, INK, 0.55);
   for (let y = -2; y < m.h + 4; y++) for (let x = -2; x < m.w + 5; x++) if (near(x - 3, y - 3, 1)) p.set(x0 + x, y0 + y, block);
   for (let y = -2; y < m.h + 2; y++) for (let x = -2; x < m.w + 2; x++) if (near(x, y, 1)) p.set(x0 + x, y0 + y, INK);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    if (!m.on(x, y)) continue;
-    const t = y / m.h, shine = !m.on(x, y - 1) || !m.on(x - 1, y);
-    p.set(x0 + x, y0 + y, shine && t < 0.6 ? 0xffffff : t + ((x + y) % 2 ? 0.06 : -0.06) > 0.55 ? c2 : c1);
-  }
+  for (let y = 0; y < m.h; y++)
+    for (let x = 0; x < m.w; x++) {
+      if (!m.on(x, y)) continue;
+      const t = y / m.h,
+        shine = !m.on(x, y - 1) || !m.on(x - 1, y);
+      p.set(x0 + x, y0 + y, shine && t < 0.6 ? 0xffffff : t + ((x + y) % 2 ? 0.06 : -0.06) > 0.55 ? c2 : c1);
+    }
   for (let i = 0; i < m.w / 9; i++) {
-    const dx = r.int(2, m.w - 3); let dy = m.h - 1;
+    const dx = r.int(2, m.w - 3);
+    let dy = m.h - 1;
     while (dy > 0 && !m.on(dx, dy)) dy--;
     if (dy > m.h * 0.5) for (let k = 2; k < r.int(5, 14); k++) p.set(x0 + dx, y0 + dy + k, c2);
   }
@@ -70,7 +86,7 @@ export function cityKey(name: string, city: CityArt = NYC): string {
   if (!city.sfx) return name;
   const id = name + city.sfx;
   let k = CITY_KEYS.get(id);
-  if (!k) CITY_KEYS.set(id, k = id);
+  if (!k) CITY_KEYS.set(id, (k = id));
   return k;
 }
 /**
@@ -80,42 +96,99 @@ export function cityKey(name: string, city: CityArt = NYC): string {
  * (the tools, the bot) paints whatever is missing in one go as its world is built (`makeTextures`), still before it starts.
  */
 export function textureSteps(scene: Phaser.Scene, city: CityArt = NYC): [label: string, run: () => void][] {
-  const has = (k: string) => scene.textures.exists(cityKey(k, city)), put = (k: string, p: Pix) => pixTex(scene, cityKey(k, city), p);
+  const has = (k: string) => scene.textures.exists(cityKey(k, city)),
+    put = (k: string, p: Pix) => pixTex(scene, cityKey(k, city), p);
   return [
-    ['mixing the sky', () => { if (!has('sky')) put('sky', city.sky(AW, GROUND, AH - GROUND)); }],
-    ['raising the skyline', () => { if (!has('city-far')) { put('city-far', city.far(AW, 150, FAR_BELOW)); put('city-mid', city.mid(AW, 190, MID_BELOW)); } }],
-    ['building the block behind', () => { if (!has('city-near')) put('city-near', city.near(NEAR_W, NEAR_H, NEAR_ROOFS)); }],
-    ['pouring concrete', () => { if (!has('street')) put('street', street(256, AH - STREET_TOP, city.look.street)); if (!scene.textures.exists('wheel')) { pixTex(scene, 'wheel', wheelIcon()); pixTex(scene, 'shadow', shadow()); } }],
-    ['tagging the wall', () => { if (!has('wall')) put('wall', wallOf(city)); }],
+    [
+      'mixing the sky',
+      () => {
+        if (!has('sky')) put('sky', city.sky(AW, GROUND, AH - GROUND));
+      },
+    ],
+    [
+      'raising the skyline',
+      () => {
+        if (!has('city-far')) {
+          put('city-far', city.far(AW, 150, FAR_BELOW));
+          put('city-mid', city.mid(AW, 190, MID_BELOW));
+        }
+      },
+    ],
+    [
+      'building the block behind',
+      () => {
+        if (!has('city-near')) put('city-near', city.near(NEAR_W, NEAR_H, NEAR_ROOFS));
+      },
+    ],
+    [
+      'pouring concrete',
+      () => {
+        if (!has('street')) put('street', street(256, AH - STREET_TOP, city.look.street));
+        if (!scene.textures.exists('wheel')) {
+          pixTex(scene, 'wheel', wheelIcon());
+          pixTex(scene, 'shadow', shadow());
+        }
+      },
+    ],
+    [
+      'tagging the wall',
+      () => {
+        if (!has('wall')) put('wall', wallOf(city));
+      },
+    ],
   ];
 }
 /** Runs any of a city's steps that haven't run yet. */
-export function makeTextures(scene: Phaser.Scene, city: CityArt = NYC): void { for (const [, run] of textureSteps(scene, city)) run(); }
+export function makeTextures(scene: Phaser.Scene, city: CityArt = NYC): void {
+  for (const [, run] of textureSteps(scene, city)) run();
+}
 /** Is this city's backdrop painted yet? */
-export const cityReady = (scene: Phaser.Scene, city: CityArt): boolean => scene.textures.exists(cityKey('wall', city)) && scene.textures.exists(cityKey('sky', city));
+export const cityReady = (scene: Phaser.Scene, city: CityArt): boolean =>
+  scene.textures.exists(cityKey('wall', city)) && scene.textures.exists(cityKey('sky', city));
 
 /** Each city's wall tile as painted, kept so slopes can cut tilted pieces of it (T-24a). */
 const wallArt = new Map<string, Pix>();
 function wallOf(city: CityArt): Pix {
   let p = wallArt.get(city.id);
-  if (!p) wallArt.set(city.id, p = graffitiWall(city));
+  if (!p) wallArt.set(city.id, (p = graffitiWall(city)));
   return p;
 }
 function graffitiWall(city: CityArt): Pix {
-  const { pix, segs } = city.wall(WALL_W, WALL_H), r = new Rng(77);
+  const { pix, segs } = city.wall(WALL_W, WALL_H),
+    r = new Rng(77);
   const { words, every, knock } = city.tags;
-  const cans: [number, number][] = [[0xff3d6e, 0xffd23f], [0x00d9ff, 0x7b2ff7], [0x3dff8f, 0x00a0c8], [0xffd23f, 0xff7b00], [0xf5f5f5, 0x00d9ff], [0xff7b00, 0xc2255c]];
-  let wi = 0, n = 0;
+  const cans: [number, number][] = [
+    [0xff3d6e, 0xffd23f],
+    [0x00d9ff, 0x7b2ff7],
+    [0x3dff8f, 0x00a0c8],
+    [0xffd23f, 0xff7b00],
+    [0xf5f5f5, 0x00d9ff],
+    [0xff7b00, 0xc2255c],
+  ];
+  let wi = 0,
+    n = 0;
   for (const s of segs) {
-    if (s.kind === 'fence' || s.kind === 'alley' || s.kind === 'mural' || s.x + 250 > WALL_W) continue;   // keep pieces off the tile seam
+    if (s.kind === 'fence' || s.kind === 'alley' || s.kind === 'mural' || s.x + 250 > WALL_W) continue; // keep pieces off the tile seam
     if (n++ % every) continue;
-    const [c1, c2] = cans[wi % cans.length], big = s.kind !== 'shutter' && s.kind !== 'stucco';
+    const [c1, c2] = cans[wi % cans.length],
+      big = s.kind !== 'shutter' && s.kind !== 'stucco';
     piece(pix, s.x + r.int(14, 30), r.int(12, 22), words[wi % words.length], big ? FONT.spray : FONT.piece, big ? 46 : 36, c1, c2, r);
-    if (big && s.w > 260) piece(pix, s.x + s.w - r.int(80, 100), r.int(40, 56), words[(wi + 5) % words.length].toLowerCase(), FONT.marker, 16, 0xf5f5f5, 0xf5f5f5, r);
+    if (big && s.w > 260)
+      piece(
+        pix,
+        s.x + s.w - r.int(80, 100),
+        r.int(40, 56),
+        words[(wi + 5) % words.length].toLowerCase(),
+        FONT.marker,
+        16,
+        0xf5f5f5,
+        0xf5f5f5,
+        r,
+      );
     wi++;
   }
   // knock the wall back so the play layer pops
-  pix.each((_x, y, c) => c === -1 ? -1 : mix(c, knock[0], knock[1] + (y / WALL_H) * knock[2]));
+  pix.each((_x, y, c) => (c === -1 ? -1 : mix(c, knock[0], knock[1] + (y / WALL_H) * knock[2])));
   return pix;
 }
 
@@ -130,10 +203,17 @@ export function skaterTex(scene: Phaser.Scene, id: string, frame: SkaterFrame): 
   const key = `sk-${id}-${frame}`;
   if (!scene.textures.exists(key)) {
     const sk = skaterById(id);
-    pixTex(scene, key, frame.startsWith('spin') ? drawSpin(sk, (Number(frame.slice(4)) * 360) / SPIN_FRAMES)
-      : frame.startsWith('fk') ? drawFakie(sk, Number(frame.slice(2)))
-      : frame.startsWith('fg-') ? drawSkater(sk, POSES[frame.slice(3) as PoseName], true)
-      : drawSkater(sk, POSES[frame as PoseName]));
+    pixTex(
+      scene,
+      key,
+      frame.startsWith('spin')
+        ? drawSpin(sk, (Number(frame.slice(4)) * 360) / SPIN_FRAMES)
+        : frame.startsWith('fk')
+          ? drawFakie(sk, Number(frame.slice(2)))
+          : frame.startsWith('fg-')
+            ? drawSkater(sk, POSES[frame.slice(3) as PoseName], true)
+            : drawSkater(sk, POSES[frame as PoseName]),
+    );
   }
   return key;
 }
@@ -151,13 +231,19 @@ export const GROUND_MAX_PX = 80;
 /** Rows of a street tile at street level. Fixed, whatever shape the screen is: nothing below row 360 of the world is ever shown. */
 const STREET_H = ART_H - STREET_TOP;
 /** What draws one slope: its sheared street and the piece of wall standing on it, the art px its high end is raised by, and its width. */
-export interface SlopeArt { street: string; wall: string; hi: number; w: number }
-const slopeArts = new WeakMap<Slope, SlopeArt>(), streetDeep = new Map<string, Pix>();
+export interface SlopeArt {
+  street: string;
+  wall: string;
+  hi: number;
+  w: number;
+}
+const slopeArts = new WeakMap<Slope, SlopeArt>(),
+  streetDeep = new Map<string, Pix>();
 /** Texture key of the raised street tile (the street with road enough under it for any height the ground reaches). */
 export const streetHighKey = (city: CityArt = NYC): string => cityKey('street-high', city);
 function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
   let p = streetDeep.get(city.id);
-  if (!p) streetDeep.set(city.id, p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street));
+  if (!p) streetDeep.set(city.id, (p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street)));
   if (!scene.textures.exists(streetHighKey(city))) pixTex(scene, streetHighKey(city), p);
   return p;
 }
@@ -171,13 +257,24 @@ function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
 export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): SlopeArt {
   let a = slopeArts.get(sl);
   if (a && scene.textures.exists(a.street) && scene.textures.exists(a.wall)) return a;
-  const w = Math.round(sl.w * K), x0 = Math.round(sl.x * K), hi = Math.round(K * Math.max(sl.y0, sl.y1)), lo = Math.round(K * Math.min(sl.y0, sl.y1));
-  const shape = `${w}-${sl.y0}-${sl.y1}`, ph = ((x0 % 256) + 256) % 256, wph = ((x0 % WALL_W) + WALL_W) % WALL_W;
+  const w = Math.round(sl.w * K),
+    x0 = Math.round(sl.x * K),
+    hi = Math.round(K * Math.max(sl.y0, sl.y1)),
+    lo = Math.round(K * Math.min(sl.y0, sl.y1));
+  const shape = `${w}-${sl.y0}-${sl.y1}`,
+    ph = ((x0 % 256) + 256) % 256,
+    wph = ((x0 % WALL_W) + WALL_W) % WALL_W;
   a = { street: `slope${city.sfx}-${ph}-${shape}`, wall: `wall-slope${city.sfx}-${wph}-${shape}`, hi, w };
   if (!scene.textures.exists(a.street)) pixTex(scene, a.street, streetOnSlope(deepStreet(scene, city), w, sl.y0, sl.y1, ph));
   if (!scene.textures.exists(a.wall)) {
-    const art = wallOf(city), lift = slopeLift(w, sl.y0, sl.y1), p = new Pix(w, WALL_H + hi - lo);
-    for (let x = 0; x < w; x++) { const top = hi - lift(x), sx = (wph + x) % WALL_W; for (let y = 0; y < WALL_H; y++) p.set(x, top + y, art.get(sx, y)); }
+    const art = wallOf(city),
+      lift = slopeLift(w, sl.y0, sl.y1),
+      p = new Pix(w, WALL_H + hi - lo);
+    for (let x = 0; x < w; x++) {
+      const top = hi - lift(x),
+        sx = (wph + x) % WALL_W;
+      for (let y = 0; y < WALL_H; y++) p.set(x, top + y, art.get(sx, y));
+    }
     pixTex(scene, a.wall, p);
   }
   slopeArts.set(sl, a);
@@ -192,7 +289,9 @@ export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): S
 export function terrainTextures(scene: Phaser.Scene, terrain: readonly Slope[], city: CityArt = NYC, endless = false): void {
   deepStreet(scene, city);
   for (const sl of terrain) slopeArt(scene, sl, city);
-  if (endless) for (let x = 0, n = 0; n < WALL_W / gcd(WALL_W, 256); n++, x += SLOPE_RUN) for (const up of [true, false]) slopeArt(scene, { x, w: SLOPE_RUN, y0: up ? 0 : SLOPE_RISE, y1: up ? SLOPE_RISE : 0 }, city);
+  if (endless)
+    for (let x = 0, n = 0; n < WALL_W / gcd(WALL_W, 256); n++, x += SLOPE_RUN)
+      for (const up of [true, false]) slopeArt(scene, { x, w: SLOPE_RUN, y0: up ? 0 : SLOPE_RISE, y1: up ? SLOPE_RISE : 0 }, city);
 }
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -209,8 +308,16 @@ export function pickupTextures(scene: Phaser.Scene): void {
 
 const artCache = new Map<string, { ox: number; oy: number }>();
 /** A one-off piece of world art (finish gate, checkpoint flag), drawn the first time it is asked for. */
-export function artTexture(scene: Phaser.Scene, key: string, make: () => { pix: Pix; ox: number; oy: number }): { key: string; ox: number; oy: number } {
-  if (!scene.textures.exists(key) || !artCache.has(key)) { const s = make(); pixTex(scene, key, s.pix); artCache.set(key, { ox: s.ox, oy: s.oy }); }
+export function artTexture(
+  scene: Phaser.Scene,
+  key: string,
+  make: () => { pix: Pix; ox: number; oy: number },
+): { key: string; ox: number; oy: number } {
+  if (!scene.textures.exists(key) || !artCache.has(key)) {
+    const s = make();
+    pixTex(scene, key, s.pix);
+    artCache.set(key, { ox: s.ox, oy: s.oy });
+  }
   const a = artCache.get(key)!;
   return { key, ox: a.ox, oy: a.oy };
 }
@@ -219,7 +326,12 @@ const featCache = new Map<number, { ox: number; oy: number }>();
 /** Lazily builds the sprite for one level feature. Returns its texture key and anchor. */
 export function featureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): { key: string; ox: number; oy: number } {
   const key = `feat${city.sfx}-${f.kind}-${f.kind === 'cone' || f.kind === 'barrier' ? 0 : f.id}`;
-  if (!scene.textures.exists(key) || !featCache.has(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)) { const s = featureSpriteIn(f, city.look); pixTex(scene, key, s.pix); featCache.set(f.id, s); if (f.kind === 'cone' || f.kind === 'barrier') featCache.set(f.kind === 'cone' ? -1 : -2, s); }
+  if (!scene.textures.exists(key) || !featCache.has(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)) {
+    const s = featureSpriteIn(f, city.look);
+    pixTex(scene, key, s.pix);
+    featCache.set(f.id, s);
+    if (f.kind === 'cone' || f.kind === 'barrier') featCache.set(f.kind === 'cone' ? -1 : -2, s);
+  }
   const a = featCache.get(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)!;
   return { key, ox: a.ox, oy: a.oy };
 }

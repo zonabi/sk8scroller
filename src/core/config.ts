@@ -26,8 +26,8 @@ const DEF = {
   halfW: 5,
   // grind balance (inverted pendulum: lean accelerates the lean)
   balanceInstability: 10.5, // 8 before P-16, 12 until P-20 (recordings carry their own value)
-  balanceTimeRamp: 0.2,     // was 0.25 before P-20
-  balanceNoise: 16,         // 8 before P-16, 20 until P-20
+  balanceTimeRamp: 0.2, // was 0.25 before P-20
+  balanceNoise: 16, // 8 before P-16, 20 until P-20
   balanceControl: 6,
   balanceDamp: 6, // was 4 before P-01 (recordings carry their own value)
   grindPointsRate: 1.0, // fraction of a trick's points earned per second held
@@ -43,133 +43,133 @@ const DEF = {
   // ---- playtest changes (docs/PLAYTEST.md). Each key needs a LEGACY value below. ----
   // P-01 balance you can actually save
   balanceControlScale: 0.9, // steering strength as a fraction of the stance's own pull (never below balanceControl)
-  balanceSettleMs: 250,     // after locking into a stance, the lean takes this long to start running away (400 before P-16, 200 until P-20)
-  switchUpKick: 0.25,       // shove a switch-up gives the lean, × stance difficulty
+  balanceSettleMs: 250, // after locking into a stance, the lean takes this long to start running away (400 before P-16, 200 until P-20)
+  switchUpKick: 0.25, // shove a switch-up gives the lean, × stance difficulty
   // P-02 rail landings: your swipe picks the grind
-  railIntentMs: 100,        // a swipe this close before touching a rail means "grind in this stance", not an air trick
-  railTrickPicksGrind: 1,   // a completed air trick's direction picks the stance you lock into
+  railIntentMs: 100, // a swipe this close before touching a rail means "grind in this stance", not an air trick
+  railTrickPicksGrind: 1, // a completed air trick's direction picks the stance you lock into
   // P-03 near-miss landings count
-  landGraceMs: 100,         // a trick this close to finished when you touch down lands clean
+  landGraceMs: 100, // a trick this close to finished when you touch down lands clean
   // P-04 inputs that used to do nothing
-  trickBufferMs: 150,       // a swipe made while a trick is finishing fires as soon as it ends, if it ends within this
-  coyoteMs: 110,            // you can still jump this long after a rail runs out under you
-  allSlotsFromStart: 1,     // every swipe direction has a trick from level 1
+  trickBufferMs: 150, // a swipe made while a trick is finishing fires as soon as it ends, if it ends within this
+  coyoteMs: 110, // you can still jump this long after a rail runs out under you
+  allSlotsFromStart: 1, // every swipe direction has a trick from level 1
   // P-07 trick pressed just before take-off
-  preJumpMs: 140,           // a swipe on the ground this close before a jump fires as the jump leaves
+  preJumpMs: 140, // a swipe on the ground this close before a jump fires as the jump leaves
   // P-05 push for a burst of speed
-  pushBoost: 0.22,          // extra speed while a push lasts, as a fraction (0 = pushing disabled)
-  pushSecs: 1.5,            // how long one push lasts
-  pushCooldown: 4,          // seconds from one push to the next (P-05b: 2.2 → 4, so the P-23 jump bonus, which lasts 2.5 s, cannot be kept up by pushing non-stop)
+  pushBoost: 0.22, // extra speed while a push lasts, as a fraction (0 = pushing disabled)
+  pushSecs: 1.5, // how long one push lasts
+  pushCooldown: 4, // seconds from one push to the next (P-05b: 2.2 → 4, so the P-23 jump bonus, which lasts 2.5 s, cannot be kept up by pushing non-stop)
   // P-06 fakie: roll backwards, same direction
-  fakieEnabled: 1,          // turning round, and 180s/540s leaving you fakie
-  fakieBonus: 0.15,         // extra points for anything done fakie, as a fraction (0.25 until P-26; recordings carry their own value)
-  fakieBalance: 0.15,       // how much faster a lean runs away when grinding fakie
+  fakieEnabled: 1, // turning round, and 180s/540s leaving you fakie
+  fakieBonus: 0.15, // extra points for anything done fakie, as a fraction (0.25 until P-26; recordings carry their own value)
+  fakieBalance: 0.15, // how much faster a lean runs away when grinding fakie
   // P-12 turn round in the air; jump on the very last frame of a rail
-  airTurn: 1,               // the turn input in the air does a 180 (always available, whatever the left trick slot holds)
-  railEndJump: 1,           // a jump pressed on the frame the rail runs out still jumps
+  airTurn: 1, // the turn input in the air does a 180 (always available, whatever the left trick slot holds)
+  railEndJump: 1, // a jump pressed on the frame the rail runs out still jumps
   // P-13 touch controls that mirror the keyboard (read by game/input.ts and game/pads.ts; the sim never looks at these)
-  touchLayout: 1,           // 0 = thumb zones and swipes · 1 = two on-screen button pads (left = arrow keys, right = W A S D)
-  padAlpha: 0.34,           // how visible the pads are on a phone (0 = invisible, 1 = solid). Was 0.22 before P-13c
-  padY: 0.38,               // height of the pads' centre as a fraction of the screen, from the top
-  padSize: 64,              // button diameter on a phone, art px (the screen is 360 tall). Was 44 before P-13a, 52 before P-13c
+  touchLayout: 1, // 0 = thumb zones and swipes · 1 = two on-screen button pads (left = arrow keys, right = W A S D)
+  padAlpha: 0.34, // how visible the pads are on a phone (0 = invisible, 1 = solid). Was 0.22 before P-13c
+  padY: 0.38, // height of the pads' centre as a fraction of the screen, from the top
+  padSize: 64, // button diameter on a phone, art px (the screen is 360 tall). Was 44 before P-13a, 52 before P-13c
   // P-13b tablets: pads in the lower corners, where the hands hold it. Smaller in art px because a tablet shows each art px much bigger.
-  padYTablet: 0.72,         // height of the pads' centre on a tablet (was padY's 0.38 before P-13b)
-  padSizeTablet: 44,        // button diameter on a tablet, art px (was padSize's 52)
-  padInsetTablet: 8,        // gap from the side of the screen on a tablet, art px (was padInset's 26)
-  padAlphaTablet: 0.22,     // how visible the pads are on a tablet (P-13c gave phones their own, stronger value; tablets keep this one)
-  padInset: 26,             // gap from the side of the screen to the pad, art px. Was 14 before P-13a
+  padYTablet: 0.72, // height of the pads' centre on a tablet (was padY's 0.38 before P-13b)
+  padSizeTablet: 44, // button diameter on a tablet, art px (was padSize's 52)
+  padInsetTablet: 8, // gap from the side of the screen on a tablet, art px (was padInset's 26)
+  padAlphaTablet: 0.22, // how visible the pads are on a tablet (P-13c gave phones their own, stronger value; tablets keep this one)
+  padInset: 26, // gap from the side of the screen to the pad, art px. Was 14 before P-13a
   // T-33 the picture fits the screen (read by game/view.ts; the sim never looks at these)
-  viewFill: 1,              // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
-  viewZoom: 1.67,           // T-33d (was 1.33: "character is still too small — zoom in more"). T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
-  playerAt: 0.27,           // T-33a, phones only: where the skater sits, as a fraction of the screen's width from the left: just clear of the left pad. 0.234 = as before (150 of 640)
+  viewFill: 1, // 1 = on a screen wider than 16:9 the picture widens to fill it (up to 2.37:1). 0 = always 640 wide with bars at the sides, as before
+  viewZoom: 1.67, // T-33d (was 1.33: "character is still too small — zoom in more"). T-33a, phones only: how much bigger the world is drawn (snaps to whole pixels: 1, 1.33, 1.67 on most phones). 1 = as before
+  playerAt: 0.27, // T-33a, phones only: where the skater sits, as a fraction of the screen's width from the left: just clear of the left pad. 0.234 = as before (150 of 640)
   // T-34 portrait on a phone: the game in the top of the screen, the pads on a deck below it, like a handheld
-  portrait: 1,              // 1 = a phone held upright plays that way. 0 = it asks you to turn the phone, as before
-  portraitDeck: 0.33,       // how much of the screen's height the deck with the pads takes
-  portraitZoom: 1.33,       // how much bigger the world is drawn upright (snaps to whole pixels like viewZoom). The screen is narrow: 1.33 shows 300 art px of street (sideways: 585), 1 shows 400 with a smaller skater
-  playerAtPortrait: 0.17,   // where the skater sits upright, as a fraction of the screen's width from the left
-  padSizePortrait: 66,      // button diameter on the deck, art px (the screen is 400 wide)
+  portrait: 1, // 1 = a phone held upright plays that way. 0 = it asks you to turn the phone, as before
+  portraitDeck: 0.33, // how much of the screen's height the deck with the pads takes
+  portraitZoom: 1.33, // how much bigger the world is drawn upright (snaps to whole pixels like viewZoom). The screen is narrow: 1.33 shows 300 art px of street (sideways: 585), 1 shows 400 with a smaller skater
+  playerAtPortrait: 0.17, // where the skater sits upright, as a fraction of the screen's width from the left
+  padSizePortrait: 66, // button diameter on the deck, art px (the screen is 400 wide)
   // P-14 one thumb across two trick buttons presses both
-  padChordDeg: 15,          // a touch within this many degrees of the line between two trick buttons presses both; also lets a rolling thumb press the next button. 0 = off
+  padChordDeg: 15, // a touch within this many degrees of the line between two trick buttons presses both; also lets a rolling thumb press the next button. 0 = off
   // P-15 jamming trick buttons on a rail costs balance
-  rushMs: 200,              // a switch-up this soon after the previous one is rushed; under half of this it is rushed twice over. 0 = off
-  rushKick: 1,              // extra shove to the lean per rushed switch-up (doubled under half the window)
+  rushMs: 200, // a switch-up this soon after the previous one is rushed; under half of this it is rushed twice over. 0 = off
+  rushKick: 1, // extra shove to the lean per rushed switch-up (doubled under half the window)
   // P-15a mashing escalates
-  rushChain: 1,             // each further rushed switch-up in a row adds this many more shoves (0 = every rushed one costs the same)
+  rushChain: 1, // each further rushed switch-up in a row adds this many more shoves (0 = every rushed one costs the same)
   // P-17 step down off a rail
-  railDrop: 1,              // ↓ while grinding drops you off the rail to whatever is below
+  railDrop: 1, // ↓ while grinding drops you off the rail to whatever is below
   // P-18 the lean follows you from rail to rail
-  balanceCarryMs: 3000,     // a new grind this soon after the last one starts with the lean you left on, fading to nothing over this time. 0 = off
-  balanceCarry: 0.5,        // how much of that wobble (lean, tipping speed, the landing jolt) comes back at once. 1 = all of it, as before P-18a
-  relockKick: 1,            // landing back on a rail inside the window shoves the lean further the way it already leans
-  stanceHardness: 0.4,      // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
+  balanceCarryMs: 3000, // a new grind this soon after the last one starts with the lean you left on, fading to nothing over this time. 0 = off
+  balanceCarry: 0.5, // how much of that wobble (lean, tipping speed, the landing jolt) comes back at once. 1 = all of it, as before P-18a
+  relockKick: 1, // landing back on a rail inside the window shoves the lean further the way it already leans
+  stanceHardness: 0.4, // how much of a stance's difficulty speeds up the lean (1 = all of it, 0 = every stance tips like the easiest)
   // T-23 finite stages (only read on the 'stage' course, so no LEGACY value: older recordings never get there)
-  checkpointLives: 1,       // lives handed back when you pass a checkpoint (never above the starting number)
+  checkpointLives: 1, // lives handed back when you pass a checkpoint (never above the starting number)
   // T-29 apartment blocks on STREET and STACKS: a stoop, a shop awning and fire-escape balconies two and three floors up
-  apartments: 1,            // 0 = the courses as they were laid out before T-29 (older recordings replay with 0)
+  apartments: 1, // 0 = the courses as they were laid out before T-29 (older recordings replay with 0)
   // T-25 the camera follows you up (view only: no rule reads these)
-  camGround: 1,             // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
-  camFollow: 0.7,           // how much of your height above that the camera climbs, once you are past the dead zone
-  camDeadzone: 100,         // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
-  camSpeed: 4,              // how fast the camera catches up, per second
+  camGround: 1, // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
+  camFollow: 0.7, // how much of your height above that the camera climbs, once you are past the dead zone
+  camDeadzone: 100, // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
+  camSpeed: 4, // how fast the camera catches up, per second
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
-  slopeSpeed: 2.0,          // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±31%). Was 1.6 (±25%) before T-24b
-  slopeMax: 0.4,            // the most a slope may add or take, as a fraction (0.3 before T-24b)
-  slopeJump: 1.5,           // a jump leaves along the slope: this much of the ground's own climb is added to (or taken off) the jump
+  slopeSpeed: 2.0, // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±31%). Was 1.6 (±25%) before T-24b
+  slopeMax: 0.4, // the most a slope may add or take, as a fraction (0.3 before T-24b)
+  slopeJump: 1.5, // a jump leaves along the slope: this much of the ground's own climb is added to (or taken off) the jump
   // T-23a being sent back has to be felt: you start again from nearly standing, a little before the checkpoint, and roll through it
-  respawnBack: 180,         // how far before the checkpoint you are put back, world px (the street there is kept clear)
+  respawnBack: 180, // how far before the checkpoint you are put back, world px (the street there is kept clear)
   // T-24c a short climb costs nothing: uphill only slows you once it has gone on a while, and then gently
-  slopeUpDelay: 2,          // seconds of continuous uphill before it starts to slow you (a slope today takes about a second, so none of them do). 0 = at once, as before
-  slopeUpScale: 0.4,        // how much of the slope's speed change an uphill takes once it does (1 = as much as a downhill gives, as before)
+  slopeUpDelay: 2, // seconds of continuous uphill before it starts to slow you (a slope today takes about a second, so none of them do). 0 = at once, as before
+  slopeUpScale: 0.4, // how much of the slope's speed change an uphill takes once it does (1 = as much as a downhill gives, as before)
   // P-23 a push carries into the jump off a ramp
-  pushJump: 0.06,           // extra take-off speed, as a fraction, for a jump off an up-slope or a kicker launch made while a push is still going (about an eighth higher). 0 = none, as before
-  pushJumpSecs: 2.5,        // P-23a: how long after a push that bonus is still there (it used to end with the push itself, 1.5 s — and a ramp comes into view about 2 s out)
-  pushJumpLip: 0.5,         // P-23c: how much of that bonus you get for rolling off a kicker's lip without pressing jump (1 = all of it, as before)
+  pushJump: 0.06, // extra take-off speed, as a fraction, for a jump off an up-slope or a kicker launch made while a push is still going (about an eighth higher). 0 = none, as before
+  pushJumpSecs: 2.5, // P-23a: how long after a push that bonus is still there (it used to end with the push itself, 1.5 s — and a ramp comes into view about 2 s out)
+  pushJumpLip: 0.5, // P-23c: how much of that bonus you get for rolling off a kicker's lip without pressing jump (1 = all of it, as before)
   // P-24 a jump pressed on a kicker is the kicker's launch
-  kickerJump: 1,            // 1 = pressing jump anywhere on a kicker launches you as its lip would (with the push bonus). 0 = it was an ordinary jump, weaker than the launch, as before
+  kickerJump: 1, // 1 = pressing jump anywhere on a kicker launches you as its lip would (with the push bonus). 0 = it was an ordinary jump, weaker than the launch, as before
   // P-21 a combo's multiplier stops growing
-  comboMultCap: 8,          // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
+  comboMultCap: 8, // the most a combo is multiplied by, however many tricks are in it (every trick still adds its own points). 0 = no cap, as before
   // P-22 no points for just rolling along
-  distancePoints: 0,        // 1 = the score also counts 1 point per 10 px rolled, as before. The distance itself is still measured and shown
+  distancePoints: 0, // 1 = the score also counts 1 point per 10 px rolled, as before. The distance itself is still measured and shown
   // T-37 nothing to hit where you come down from a high rail
-  dropClear: 0.5,           // seconds to see the street and react after landing from a rail 60 or more up: no cone, barrier or ledge is laid nearer than that. 0 = off, as before
+  dropClear: 0.5, // seconds to see the street and react after landing from a rail 60 or more up: no cone, barrier or ledge is laid nearer than that. 0 = off, as before
   // T-23b buildings on a stage
-  stageBlocks: 1,           // 1 = stages mix shops and apartment blocks into the street patterns. 0 = street patterns only, as STAGE 1 was first laid out (only the first set's STAGE 1 reads it: `stageSet` 1)
+  stageBlocks: 1, // 1 = stages mix shops and apartment blocks into the street patterns. 0 = street patterns only, as STAGE 1 was first laid out (only the first set's STAGE 1 reads it: `stageSet` 1)
   // T-34b a tablet held upright: the pads' buttons a little further apart, and the pads a little further in from the sides (their height is unchanged)
-  padSpreadTabletUp: 0.88,  // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
-  padInTabletUp: 16,        // extra gap from the side of the screen, art px (0 before)
+  padSpreadTabletUp: 0.88, // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
+  padInTabletUp: 16, // extra gap from the side of the screen, art px (0 before)
   // P-13e the trick pad's buttons each get a colour, faintly
-  padColors: 1,             // 1 = X cyan · A pink · B yellow · Y green (ring, letter and the glow when pressed). 0 = all yellow, as before
+  padColors: 1, // 1 = X cyan · A pink · B yellow · Y green (ring, letter and the glow when pressed). 0 = all yellow, as before
   // A-01 the sounds for points
-  soundSet: 1,              // 1 = landed tricks, switch-ups and banked combos are lower and grittier (a thump and bass stabs). 0 = the first set (high chimes), as before
+  soundSet: 1, // 1 = landed tricks, switch-ups and banked combos are lower and grittier (a thump and bass stabs). 0 = the first set (high chimes), as before
   // T-26 pick-ups on stages: steadier balance, a bigger jump, an extra life. They last until the stage ends (a checkpoint restart keeps them)
-  pickups: 1,               // 1 = stages lay pick-ups on their harder lines. 0 = none are laid, as before
-  pickupBalance: 0.8,       // each balance pick-up makes the lean run away this much slower (× per pick-up, never below half)
-  pickupAir: 0.05,          // each air pick-up adds this share to every take-off, jumps and kicker launches alike (three count at most)
-  pickupReach: 14,          // how near the skater's body a pick-up is collected, world px
-  pickupLives: 5,           // the most lives an extra-life pick-up can take you to (a checkpoint still only refills to the starting number)
+  pickups: 1, // 1 = stages lay pick-ups on their harder lines. 0 = none are laid, as before
+  pickupBalance: 0.8, // each balance pick-up makes the lean run away this much slower (× per pick-up, never below half)
+  pickupAir: 0.05, // each air pick-up adds this share to every take-off, jumps and kicker launches alike (three count at most)
+  pickupReach: 14, // how near the skater's body a pick-up is collected, world px
+  pickupLives: 5, // the most lives an extra-life pick-up can take you to (a checkpoint still only refills to the starting number)
   // T-27a something to grind at street level under the tall buildings
-  groundLines: 1,           // 1 = a low rail along the foot of every apartment block's fire-escape wall. 0 = the street there is empty, as before
+  groundLines: 1, // 1 = a low rail along the foot of every apartment block's fire-escape wall. 0 = the street there is empty, as before
   // T-24d hills with bends (only on stages that ask for hills: Austin)
-  stageHills: 1,            // 1 = those stages' ground climbs and drops in bent, lopsided hills. 0 = the same stages laid flat
+  stageHills: 1, // 1 = those stages' ground climbs and drops in bent, lopsided hills. 0 = the same stages laid flat
   // T-32c planters: shop front steps dressed as planters (looks only on STREET, STACKS and STAGE 1; the newer stages also lay rows of tubs)
-  planters: 1,              // 1 = about half the shop steps are planters. 0 = every step is the plain one, as before
-  respawnSpeed: 0.1,        // the speed you start again with, as a fraction of the starting speed
+  planters: 1, // 1 = about half the shop steps are planters. 0 = every step is the plain one, as before
+  respawnSpeed: 0.1, // the speed you start again with, as a fraction of the starting speed
   // T-27b the stages, second set (his notes after S15: "too easy", "longer courses, more variation, more buildings esp towards the ends")
-  stageSet: 2,              // 2 = the six stages as rebuilt after S15: longer, harder toward the end, a finale, tall lines in Austin. 1 = the six stages as first laid out (0.25.0), which is what earlier recordings were played on
+  stageSet: 2, // 2 = the six stages as rebuilt after S15: longer, harder toward the end, a finale, tall lines in Austin. 1 = the six stages as first laid out (0.25.0), which is what earlier recordings were played on
   // T-27c the third star is for the pick-ups
-  starPickups: 1,           // 1 = the third star is every pick-up collected by the finish. 0 = it is "no restarts", as before (also what a stage with no pick-ups falls back to)
+  starPickups: 1, // 1 = the third star is every pick-up collected by the finish. 0 = it is "no restarts", as before (also what a stage with no pick-ups falls back to)
   // P-25 held grabs: keep the trick button down and the grab is held, earning more the longer it is
-  grabHold: 1,              // 1 = a grab (TrickDef.grab) whose button is still down when it would finish is held instead, until the button is let go. 0 = every air trick ends on its own, as before
-  grabHoldRate: 1.5,        // share of the grab's own points earned per second held past its normal length (like grindPointsRate for grinds)
-  grabTuckMs: 100,          // letting go ends the grab this long afterwards (the tuck-out). With landGraceMs at 100 a release on any step up to the touchdown itself lands clean; still holding at touchdown is a slam
+  grabHold: 1, // 1 = a grab (TrickDef.grab) whose button is still down when it would finish is held instead, until the button is let go. 0 = every air trick ends on its own, as before
+  grabHoldRate: 1.5, // share of the grab's own points earned per second held past its normal length (like grindPointsRate for grinds)
+  grabTuckMs: 100, // letting go ends the grab this long afterwards (the tuck-out). With landGraceMs at 100 a release on any step up to the touchdown itself lands clean; still holding at touchdown is a slam
   // P-28 only different tricks build the multiplier
-  comboDistinct: 1,         // 1 = a combo is multiplied by the number of DIFFERENT tricks in it (a fakie version counts as its own trick), up to comboMultCap. 0 = by the number of tricks, as before
+  comboDistinct: 1, // 1 = a combo is multiplied by the number of DIFFERENT tricks in it (a fakie version counts as its own trick), up to comboMultCap. 0 = by the number of tricks, as before
   // T-27d stars: the first is a combo goal, the third is five pick-ups
-  starFlawless: 1,          // T-27e: 1 = the first star is a flawless run: finish with no bails (his pick). 0 = whatever starCombo says
-  starCombo: 1,             // 1 = the first star is "bank a ×N combo" (StageDef.multGoal: ×4, ×5, ×6 by stage number). 0 = it is "finish", as before
-  starPickupsNeed: 5,       // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
+  starFlawless: 1, // T-27e: 1 = the first star is a flawless run: finish with no bails (his pick). 0 = whatever starCombo says
+  starCombo: 1, // 1 = the first star is "bank a ×N combo" (StageDef.multGoal: ×4, ×5, ×6 by stage number). 0 = it is "finish", as before
+  starPickupsNeed: 5, // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
   // T-32d tub planters come back: one or two, set back against the wall, nothing to hit
-  planterTubs: 1,           // 1 = on the second set some shops have one or two tub planters you roll past (and can grind); 'shop-tubs' lays one or two set-back tubs instead of a row of 3–4 blocking ones. 0 = the layouts as before
+  planterTubs: 1, // 1 = on the second set some shops have one or two tub planters you roll past (and can grind); 'shop-tubs' lays one or two set-back tubs instead of a row of 3–4 blocking ones. 0 = the layouts as before
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
@@ -177,6 +177,7 @@ export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF
 export const CFG: Record<CfgKey, number> = { ...DEF };
 
 /** Pre-change values for keys introduced by a playtest change (see header). */
+// prettier-ignore
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
   grabHold: 0, comboDistinct: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
@@ -188,13 +189,18 @@ export const LEGACY: Partial<Record<CfgKey, number>> = {
 
 /** A control shown in the tuning panel. */
 export interface Knob {
-  key: CfgKey; group: string; label: string;
+  key: CfgKey;
+  group: string;
+  label: string;
   kind: 'toggle' | 'slider';
-  min?: number; max?: number; step?: number;
+  min?: number;
+  max?: number;
+  step?: number;
   /** One line on what it does, in player terms. */
   hint?: string;
 }
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
+// prettier-ignore
 export const KNOBS: Knob[] = [
   { key: 'grabHold', group: 'P-25 Held grabs', label: 'Hold a grab for more points', kind: 'toggle', hint: 'Keep the trick button down and the grab is held; let go before you land. Still holding at touchdown is a slam. Off = every grab ends on its own (before)' },
   { key: 'grabHoldRate', group: 'P-25 Held grabs', label: 'Points per second held', kind: 'slider', min: 0, max: 4, step: 0.1, hint: 'As a share of the grab\'s own points. 1.5 = half a second held is worth three quarters of the trick again' },
@@ -299,7 +305,9 @@ const known = (k: string): k is CfgKey => k in DEF && k !== 'dt';
 export function setTuning(over: Record<string, unknown>): void {
   for (const [k, v] of Object.entries(over)) if (known(k) && typeof v === 'number' && Number.isFinite(v)) CFG[k] = v;
 }
-export function resetTuning(): void { Object.assign(CFG, DEFAULTS); }
+export function resetTuning(): void {
+  Object.assign(CFG, DEFAULTS);
+}
 /** Only the keys that currently differ from the defaults. */
 export function tuningOverrides(): Partial<Record<CfgKey, number>> {
   const o: Partial<Record<CfgKey, number>> = {};
@@ -320,5 +328,9 @@ export function recordedTuning(cfg: Record<string, number>): Record<CfgKey, numb
 export function withTuning<T>(cfg: Record<string, number>, fn: () => T): T {
   const saved = { ...CFG };
   Object.assign(CFG, recordedTuning(cfg));
-  try { return fn(); } finally { Object.assign(CFG, saved); }
+  try {
+    return fn();
+  } finally {
+    Object.assign(CFG, saved);
+  }
 }
