@@ -127,9 +127,9 @@ for (const [name, query, secs, drive, view, save] of SCENARIOS) {
   await wait(1200);
   await page.keyboard.press('Space');
   await wait(400);
-  let driven = !drive, frames = 0;
+  let frames = 0;
   const end = Date.now() + secs * 1000;
-  const driving = drive ? drive(page).then(() => { driven = true; }, e => { errors.push(String(e)); driven = true; }) : null;
+  const driving = drive ? drive(page).catch(e => { errors.push(String(e)); }) : null;
   while (Date.now() < end) {
     const r = await page.evaluate(() => { const g = window.__sk8.scene.getScene('game'); return g?.sim && g.audit ? { bad: g.audit(), t: g.sim.s.t } : null; });
     if (r) { frames++; for (const b of r.bad) { const key = b.replace(/-?\d+/g, 'N'); if (!found.has(key)) found.set(key, `${b}  (first at ${r.t.toFixed(2)} s into the run)`); } }

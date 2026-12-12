@@ -70,8 +70,11 @@ export class Recorder {
   mark(): void { if (this.marks[this.marks.length - 1] !== this.n) this.marks.push(this.n); }
   get length(): number { return this.n; }
   finish(meta: Pick<Recording, 'app' | 'device' | 'seed' | 'skaterId' | 'playerLevel' | 'longRail' | 'course' | 'stage' | 'perf'>, sim: Sim): Recording {
+    // the one clock read in src/core: a label on the saved file, never read by the sim or the replay
+    // eslint-disable-next-line no-restricted-globals
+    const at = new Date().toISOString();
     return {
-      v: 1, at: new Date().toISOString(), ...meta, cfg: { ...CFG }, steps: this.steps, marks: this.marks,
+      v: 1, at, ...meta, cfg: { ...CFG }, steps: this.steps, marks: this.marks,
       result: { steps: this.n, score: sim.totalScore, distance: sim.distance, lives: sim.s.lives, over: sim.s.mode === 'over', ...(sim.s.finished ? { finished: true } : {}) },
     };
   }

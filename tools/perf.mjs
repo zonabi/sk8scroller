@@ -39,7 +39,7 @@ const p0 = await page.evaluate(() => ({ ...window.__sk8perf }));
 await cdp.send('Profiler.start');
 const frames = await page.evaluate(() => new Promise(res => {
   const ts = []; let last = performance.now();
-  const tick = now => { ts.push(now - last); last = now; ts.length < 240 && now < 20000 + performance.timeOrigin ? requestAnimationFrame(tick) : res(ts); };
+  const tick = now => { ts.push(now - last); last = now; if (ts.length < 240 && now < 20000 + performance.timeOrigin) requestAnimationFrame(tick); else res(ts); };
   requestAnimationFrame(tick); setTimeout(() => res(ts), 12000);
 }));
 const prof = (await cdp.send('Profiler.stop')).profile;
