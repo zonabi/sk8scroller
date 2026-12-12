@@ -22,6 +22,7 @@
     "board": "tsx tools/board.ts",
     "replay": "tsx tools/replay.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run sim && npm run replay -- --verify",
+    "check:fast": "npm run typecheck && npm run lint && npm run test && npm run sim -- 20 && npm run replay -- --verify",
     "shots": "npm run build && node tools/shot.mjs",
     "phone": "npm run build && node tools/phone.mjs",
     "perf": "npm run build && node tools/perf.mjs",
