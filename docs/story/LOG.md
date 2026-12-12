@@ -51,3 +51,18 @@ lettering (the game's graffiti fonts are browser-only); no sound (the `sound` li
 1. User watches the animatic and gives notes as `intro S## @ time: note`.
 2. Story room: answer Q-01…Q-04 in `BIBLE.md` (crew name, comp, setups, what they want it for).
 3. Fix the intro from his notes. Then decide how it goes into the game (`CRAFT.md`, "From animatic to game").
+
+## 2026-12-10 → 12-11 — intro revision 5, on the branch `intro-midlayer` (waiting for his review; not on main)
+
+**His notes (2026-12-10):** "intro needs the middle background layer added"; then, for the shot where the four skate down the street together: different speeds that vary as they go, one speeds up and passes another, one turns fakie early; extend the scene a little and bring in the new art (planters, stores), "show them weaving around and riding lines having fun"; the jump at the end slightly varied, "very subtle".
+
+**Built:**
+- The game's block behind the street (`backstreet()`, T-31) in S01, S09 and S11 through `city()` in `src/cine/art.ts`, between wall and skylines at a parallax share of 0.75.
+- S09 is 13.0 s (was 8.0); the intro is 34.9 s (was 29.9). S10 and S11 start 5 s later, unchanged. Beats: RIO turns fakie at about 1.5 s and rolls backwards; DEX speeds up and passes NOVA at about 3.4 s; RIO slaloms three cones fakie; DEX grinds a low rail; NOVA takes a kicker onto the TACOS awning while TANK grinds the concrete planter under it; RIO turns forward again at about 7.8 s; all four take the long rail (order now RIO, DEX, NOVA, TANK); the jump is staggered by 1–3 frames and a few pixels.
+- `tools/film.ts` (`npm run film -- --scene intro --out …`, also `--shot S09`, `--speed 0.5`) films a scene to mp4 with ffmpeg. Videos in `docs/story/video/`: `intro-midlayer.mp4` (layer only), `intro-v2.mp4`, `intro-v2-street.mp4`, `intro-v2-street-slow.mp4`. Dense strips: `npm run board -- intro --shot S09 --every 0.25`.
+
+**Sent to him:** the three videos and a before/after sheet. Checked in stills only, never in motion and never inside the game.
+
+**For him to judge:** the tricks chosen (DEX fishbrain on the low rail, NOVA mizou on the awning with a Liu Kang off it, TANK frontside on the planter); RIO fakie for about 6.3 s (`FAKIE9.to` in `intro.ts` shortens it); the pass overlaps for about 0.3 s; the turn reads as a small hop-turn; a chain-link fence now sits behind the rail close-up's approach; S01's opening and flyer close-up change a little more than a gap fill.
+
+**If he approves:** bring `src/cine/**`, `tools/board.ts`, `tools/film.ts` and the `film` script to main — **not the mp4s** (80 MB); update README's status (34.9 s) and `scenes/00-intro.md` as revision 5; measure S09's wider street layer in the game (it builds in 50–85 ms in Node, mid-S08).
