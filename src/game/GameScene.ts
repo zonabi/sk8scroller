@@ -23,7 +23,8 @@ import { PICKUP_KEYS, SPRITE, WALL_H, artTexture, cityKey, cityReady, dropFeatur
 import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
-import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, Z_KEY, ux, uy, viewStale } from './view';
+import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, ux, uy, viewStale } from './view';
+import { loadZCap, saveZCap, zCapAfterRun } from './quality';
 
 // for tools (tools/stageshots.mjs): which stages this build has
 (window as unknown as { __sk8stages: unknown }).__sk8stages = STAGES;
@@ -885,8 +886,9 @@ export class GameScene extends Phaser.Scene {
     save.xp += gained; save.best = Math.max(save.best, real ? total : 0);
     writeSave(save);
     const after = levelForXp(save.xp);
-    // couldn't hold 60fps for a good part of a real run → render one zoom step lower from the next launch
-    if (!this.bot && this.runMs > 8000 && this.slowMs / this.runMs > 0.3 && Z > 2) localStorage.setItem(Z_KEY, String(Z - 1));
+    // couldn't hold 60fps for a good part of a real run → one zoom step lower from the next launch; a few clean runs → back up (quality.ts)
+    const cap = loadZCap(), capNow = zCapAfterRun(cap, { runMs: this.runMs, slowMs: this.slowMs, z: Z, bot: !real });
+    if (capNow !== cap) saveZCap(capNow);
 
     const st = this.sim.stage, cleared = !!st && this.sim.s.finished;
     // T-34: upright, the results sit in the middle of the game picture and the buttons go down on the deck, under the thumbs

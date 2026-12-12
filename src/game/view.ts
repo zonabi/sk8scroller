@@ -6,6 +6,7 @@
  * Scenes work in ART units; the camera zooms by Z.
  */
 import { CFG } from '../core/config';
+import { Z_MAX, loadZCap } from './quality';
 
 /** The grid the pixel art is authored on, and the frame the world is positioned in (street at the bottom, row 360). Never changes. */
 export const ART_W = 640;
@@ -28,13 +29,12 @@ export const PORTRAIT_W = 400, PORTRAIT_MIN = 620, PORTRAIT_MAX = 900;
  * wider view would show the 640-wide skyline tiles twice over. Past these the sides are letterboxed again.
  */
 export const MAX_W = 1120, WIDE_W = 852;
-export const Z_KEY = 'sk8scroller.zcap';
 /** Integer zoom picked once at boot from the device's real pixel size. */
 export const Z = (() => {
   const forced = Number(new URLSearchParams(location.search).get('z'));
   if (forced >= 1 && forced <= 4) return Math.floor(forced);
-  // the game lowers this itself if a device can't hold 60fps at full sharpness (see GameScene.finish)
-  const cap = Number(localStorage.getItem(Z_KEY)) || 4;
+  // the game lowers this itself if a device can't hold 60fps at full sharpness, and raises it again after clean runs (quality.ts)
+  const cap = loadZCap()?.z ?? Z_MAX;
   const dpr = window.devicePixelRatio || 1;
   // T-33b: on a phone go by the screen, not the window. Sideways in Safari the toolbar takes about 50 of the 393 px of height,
   // which was enough to drop an iPhone from Z3 to Z2 for the whole session (seen in the recordings of 2026-12-08)

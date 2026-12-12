@@ -2,6 +2,7 @@ import { sfx } from './audio';
 import { openHowTo } from './howto';
 import { InputController } from './input';
 import { actionOf, openPanel } from './panels';
+import { Z_MAX, loadZCap, saveZCap } from './quality';
 import { loadSave, writeSave } from './storage';
 
 /** The in-game pause button (HTML, top centre beside the flag). GameScene binds what it does for the length of a run. */
@@ -45,17 +46,18 @@ export function openTutorialDone(on: { skate: () => void; again: () => void; men
  * `onClose(reset)` — reset is true when progress was wiped, so the menu can redraw.
  */
 export function openSettings(onClose: (reset: boolean) => void, midRun = false): void {
-  let armed = false, wiped = false;
+  let armed = false, wiped = false, sharpened = false;
   const done = () => { p.close(); onClose(wiped); };
   const p = openPanel('settings-sheet', e => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); done(); } });
   const row = (a: string, label: string, hint: string, on: boolean) =>
     `<div class="set"><div><b>${label}</b><small>${hint}</small></div><button data-a="${a}" class="${on ? 'x' : ''}">${on ? 'ON' : 'off'}</button></div>`;
   const draw = () => {
-    const s = loadSave();
+    const s = loadSave(), cap = loadZCap(), soft = !!cap && cap.z < Z_MAX;
     p.root.innerHTML = `<div class="box narrow"><header><h2>SETTINGS</h2><button data-a="close" class="x">done</button></header>
       ${row('sound', 'Sound', 'M on a keyboard', !s.mute)}
       ${row('lefty', 'Left-handed pads', `tricks under the left thumb, jump and steer under the right${midRun ? ' · from your next run' : ''}`, s.lefty)}
       ${row('tilt', 'Tilt to balance', `tip the phone to lean on rails${midRun ? ' · from your next run' : ''}`, s.tilt)}
+      ${soft ? `<div class="set"><div><b>Picture</b><small>drawn softer after slow runs, to keep it smooth · sharpens again by itself after a few smooth ones</small></div><button data-a="sharp">sharpen now</button></div>` : sharpened ? `<div class="set"><div><b>Picture</b><small>full sharpness the next time the game loads</small></div></div>` : ''}
       ${midRun ? '' : `<div class="set"><div><b>Progress</b><small>${wiped ? 'wiped: back to level 1' : 'back to level 1, best score cleared'}</small></div><button data-a="wipe" class="${armed ? 'warn' : ''}">${armed ? 'tap again to wipe' : 'reset'}</button></div>`}
     </div>`;
   };
@@ -65,6 +67,8 @@ export function openSettings(onClose: (reset: boolean) => void, midRun = false):
     const s = loadSave();
     if (a === 'sound') { s.mute = !s.mute; sfx.setMuted(s.mute); }
     if (a === 'lefty') s.lefty = !s.lefty;
+    // ER-P4: the player's own way back to full sharpness. The step-down count is kept, so a device that cannot hold it settles lower again
+    if (a === 'sharp') { const c = loadZCap(); if (c) saveZCap({ z: Z_MAX, clean: 0, fails: c.fails }); sharpened = true; }
     if (a === 'tilt') s.tilt = !s.tilt && (await InputController.requestTilt());
     if (a === 'wipe') { if (armed) { s.xp = 0; s.best = 0; wiped = true; armed = false; } else armed = true; } else armed = false;
     writeSave(s); sfx.play('tap'); draw();
