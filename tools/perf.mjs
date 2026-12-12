@@ -51,7 +51,9 @@ const cpu = (p1.cpuMs - p0.cpuMs) / (p1.frames - p0.frames), stamps = p1.stamps 
 console.log(`  CPU per frame (step+render JS): ${cpu.toFixed(2)} ms   text stamps during run: ${stamps} (${(p1.stampMs - p0.stampMs).toFixed(1)} ms)`);
 console.log(top(prof));
 // Budgets. Frame *pacing* above is from software GL here and only meaningful on real hardware; these two are hardware-independent.
-if (cpu > 3 || stamps > 12) { console.error('PERF BUDGET EXCEEDED: cpu/frame must be < 3 ms and text stamps during a run must stay rare'); process.exitCode = 1; }
+// PERF_CPU_BUDGET loosens the CPU figure for a slow shared machine (the CI runner); the default is the budget in CLAUDE.md.
+const budget = Number(process.env.PERF_CPU_BUDGET) || 3;
+if (cpu > budget || stamps > 12) { console.error(`PERF BUDGET EXCEEDED: cpu/frame must be < ${budget} ms and text stamps during a run must stay rare`); process.exitCode = 1; }
 // every sound must produce signal and stay under full scale
 const audio = await page.evaluate(() => window.__sk8audio.selfTest());
 const bad = Object.entries(audio).filter(([, a]) => a.peak < 0.02 || a.peak > 1.5);

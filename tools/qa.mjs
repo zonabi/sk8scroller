@@ -115,7 +115,11 @@ const SCENARIOS = [
 ];
 
 let failed = 0;
-for (const [name, query, secs, drive, view, save] of SCENARIOS) {
+// QA_SHARD=k/n plays every n-th scenario starting at the k-th (k from 0): CI plays the list as n jobs side by side, since a
+// scenario takes the seconds it watches for, however fast the machine is.
+const [shard, shards] = (process.env.QA_SHARD ?? '0/1').split('/').map(Number);
+for (const [index, [name, query, secs, drive, view, save]] of SCENARIOS.entries()) {
+  if (index % shards !== shard) continue;
   if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;   // ONLY="phone turned" npm run qa plays just the scenarios whose name has that in it
   const page = await browser.newPage();
   await page.setViewport(view ?? { width: 1280, height: 720 });

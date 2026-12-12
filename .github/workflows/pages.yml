@@ -1,5 +1,12 @@
-# Builds the game and publishes it to GitHub Pages on every push to main.
+# Checks the game, then builds it and publishes it to GitHub Pages, on every push to main.
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+#
+# Three sets of checks run side by side and ALL must pass before anything is published (ER-D2):
+#   rules    npm run check   typecheck, lint, tests, the bot sim, the golden replays
+#   qa       the game played in headless Chrome, asking every frame whether a sprite is where it does not belong
+#   browser  perf (CPU per frame, text drawn mid-run) and review (every stage's layout and lines)
+# After a publish the commit is tagged v<version> the first time that version goes out, so a build testers had can be
+# found again (git checkout v0.27.0) and published again (run this workflow by hand on the tag).
 name: Deploy to GitHub Pages
 
 on:
@@ -9,15 +16,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,16 +32,87 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  # qa watches each scenario for the seconds it lists (16 minutes end to end), so it is played as four jobs side by side
+  qa:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
+      # the tools find Chrome at /usr/bin/google-chrome, which the runner image has
+      - run: node tools/qa.mjs
+        env:
+          QA_SHARD: ${{ matrix.shard }}/4
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run review -- --all
+      - run: npm run build
+      # a shared runner is slower and noisier than a laptop: the budget here catches a regression, not a millisecond
+      - run: node tools/perf.mjs && VIEW=phone node tools/perf.mjs && VIEW=upright node tools/perf.mjs
+        env:
+          PERF_CPU_BUDGET: 4
+
+  build:
+    needs: [rules, qa, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # ER-D1: where a testers' build sends its runs (collector/README.md). Unset = runs stay on the device.
+          VITE_RUN_COLLECTOR: ${{ vars.RUN_COLLECTOR_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  tag:
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the first publish of each version
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$v" >/dev/null; then
+            echo "$v is already tagged"
+          else
+            git tag "$v" && git push origin "$v" && echo "tagged $v"
+          fi
