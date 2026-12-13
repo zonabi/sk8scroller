@@ -32,8 +32,9 @@ const DEFAULT: Save = {
   mute: false,
   seenHow: false,
   lefty: false,
-  course: 'street',
-  stage: 'stage1',
+  // what SKATE plays for a new player: the first Austin stage (his call, 2026-12-13). The endless courses are on the course sheet
+  course: 'stage',
+  stage: 'atx1',
   stages: {},
 };
 
@@ -42,7 +43,7 @@ export function loadSave(): Save {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>;
     // P-11 changed what XP is worth: an older save keeps the level it had reached, at the start of that level
     if (raw.v !== 2 && typeof raw.xp === 'number') raw.xp = xpForLevel(legacyLevelForXp(raw.xp));
-    // a save from before stages could be picked has no `stage`, and one edited by hand might have anything: fall back to the first
+    // a save from before stages could be picked has no `stage`, and one edited by hand might have anything: fall back to the default
     const sameSet = raw.stageSet === STAGE_SET;
     return {
       ...DEFAULT,

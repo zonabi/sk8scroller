@@ -44,7 +44,7 @@ const top = (profile, n = 12) => {
 await cdp.send('Profiler.enable');
 await cdp.send('Profiler.start');
 const t0 = Date.now();
-await page.goto('http://localhost:4178/?bot&fps&seed=7' + (process.argv[2] ?? ''));
+await page.goto('http://localhost:4178/?bot&fps&seed=7&course=street' + (process.argv[2] ?? ''));
 await page.waitForFunction(() => window.__sk8?.scene?.isActive('menu'), { timeout: 120000 });
 await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log(

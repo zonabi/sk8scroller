@@ -74,8 +74,8 @@ const backFromCard = async (page, how) => {
 };
 /** name, url query, seconds to watch, optional driver run once the game scene is up, optional viewport (default: a 1280×720 desktop), optional save to start from (localStorage, cleared afterwards) */
 const SCENARIOS = [
-  ['street, bot', '?bot&seed=7', 25],
-  ['street, no input (slams, game over)', '?seed=7', 14],
+  ['street, bot', '?bot&seed=7&course=street', 25],
+  ['street, no input (slams, game over)', '?seed=7&course=street', 14],
   ['stacks, bot', '?bot&seed=7&course=stacks', 25],
   ['stacks, no input', '?seed=3&course=stacks', 14],
   ['slopes, bot', '?bot&seed=7&course=slopes', 30],
@@ -83,14 +83,14 @@ const SCENARIOS = [
   ['steps, bot', '?bot&seed=7&course=steps', 25],
   ['steps, no input', '?seed=7&course=steps', 20],
   // the climbing bot goes up every apartment block: tall sprites, three decks, the camera climbing and coming back
-  ['street, climbing bot', '?bot=climb&seed=7', 40],
+  ['street, climbing bot', '?bot=climb&seed=7&course=street', 40],
   ['stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 40],
-  ['stage, bot to the finish', '?bot&seed=7&course=stage', 75],
-  ['stage, no input (sent back to the start)', '?seed=7&course=stage', 30],
+  ['stage, bot to the finish', '?bot&seed=7&course=stage&stage=stage1', 75],
+  ['stage, no input (sent back to the start)', '?seed=7&course=stage&stage=stage1', 30],
   // the bug this tool was written for: out of lives on a rail far down the stage, sent back with that rail still on screen
   [
     'stage, last life lost on a rail after a checkpoint',
-    '?bot&seed=7&course=stage',
+    '?bot&seed=7&course=stage&stage=stage1',
     45,
     async page => {
       for (let i = 0; i < 900; i++) {
@@ -127,7 +127,7 @@ const SCENARIOS = [
   ['phone sideways: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, PHONE],
   ['phone sideways: slopes, bot', '?bot&seed=7&course=slopes', 25, null, PHONE],
   ['phone upright: stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 30, null, UPRIGHT],
-  ['phone upright: stage, no input (sent back to the start)', '?seed=7&course=stage', 25, null, UPRIGHT],
+  ['phone upright: stage, no input (sent back to the start)', '?seed=7&course=stage&stage=stage1', 25, null, UPRIGHT],
   // T-33c: Safari sideways with both bars showing (the widest picture); T-34a: a tablet upright
   ['phone sideways, squat window: slopes, bot', '?bot&seed=7&course=slopes&z=3', 25, null, { ...PHONE, width: 852, height: 283 }],
   [
@@ -229,7 +229,7 @@ const SCENARIOS = [
   // turning the phone mid-run lays the picture out again; nothing may be left where the old layout had it
   [
     'phone turned upright and back mid-run',
-    '?bot&seed=7',
+    '?bot&seed=7&course=street',
     20,
     async page => {
       await wait(4000);
@@ -310,7 +310,7 @@ for (const [index, [name, query, secs, drive, view, save]] of SCENARIOS.entries(
 {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
-  await page.goto(base + '?bot&seed=7');
+  await page.goto(base + '?bot&seed=7&course=street');
   await wait(1200);
   await page.keyboard.press('Space');
   await wait(1500);

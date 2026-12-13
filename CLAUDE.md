@@ -26,7 +26,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run doors` — a shop and an apartment block's ground floor with a skater standing at each door, to `shots/doors.png`. Look at it after changing a building's ground floor: doors are sized against the skater (60 art px standing).
 - `npm run block` — the two three-storey blocks (the long one and the stacked one), each after a shop and an alley, skaters on the line, to `shots/block.png`. Look at it after touching `fireEscape()`.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
-- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`, `steps`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
+- `npm run dev` — dev server. With no `?course`, the game plays what the save says, and a new player's save says the stage AUSTIN 1 (2026-12-13): a tool or a link that means the endless street says `?course=street`, and one that means a stage names it (`?course=stage&stage=stage1`). `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`, `steps`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
 
 ## Architecture — the one rule
 

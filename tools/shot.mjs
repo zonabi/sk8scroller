@@ -23,7 +23,7 @@ page.on('console', m => {
 await page.setViewport({ width: 1280, height: 720 });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-await page.goto('http://localhost:4179/?bot&seed=7');
+await page.goto('http://localhost:4179/?bot&seed=7&course=street');
 await wait(1500);
 await page.screenshot({ path: `${out}/menu.png` });
 await page.keyboard.press('Space');
@@ -39,7 +39,7 @@ for (const [name, ms] of [
   await page.screenshot({ path: `${out}/${name}.png` });
 }
 // P-13: the touch button pads (?pads shows them without a touch screen)
-await page.goto('http://localhost:4179/?bot&seed=7&pads');
+await page.goto('http://localhost:4179/?bot&seed=7&course=street&pads');
 await wait(1200);
 await page.keyboard.press('Space');
 await wait(2500);
@@ -143,7 +143,7 @@ for (const [name, step] of [
   await page.screenshot({ path: `${out}/${name}.png` });
 }
 // T-23: a finite stage — the start, a checkpoint with its crew pal, the finish gate, the results
-await page.goto('http://localhost:4179/?bot&seed=7&course=stage');
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=stage1');
 await wait(1200);
 await page.keyboard.press('Space');
 const stageX = () =>
@@ -164,7 +164,7 @@ for (let i = 0; i < 200 && !(await page.evaluate(() => window.__sk8.scene.getSce
 await wait(1200);
 await page.screenshot({ path: `${out}/stage-clear.png` });
 // T-18: the course sheet, and an Austin stage (hills, planters, pick-ups)
-await page.goto('http://localhost:4179/?bot&seed=7');
+await page.goto('http://localhost:4179/?bot&seed=7&course=street');
 await wait(1500);
 await page.evaluate(() =>
   window.__sk8.scene
@@ -218,14 +218,14 @@ await page.waitForFunction(() => !window.__sk8.scene.getScene('game').card, { ti
 await wait(250);
 await page.screenshot({ path: `${out}/card-go.png` });
 // no input on a stage: slams until the lives run out, and is sent back to the start instead of ending
-await page.goto('http://localhost:4179/?seed=7&course=stage');
+await page.goto('http://localhost:4179/?seed=7&course=stage&stage=stage1');
 await wait(1200);
 await page.keyboard.press('Space');
 for (let i = 0; i < 400 && !(await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.continues > 0)); i++) await wait(100);
 await wait(150);
 await page.screenshot({ path: `${out}/stage-respawn.png` });
 // no-input run: the skater slams until the run ends, to capture the results screen
-await page.goto('http://localhost:4179/?seed=7');
+await page.goto('http://localhost:4179/?seed=7&course=street');
 await wait(1200);
 await page.keyboard.press('Space');
 for (let i = 0; i < 80; i++) {

@@ -47,7 +47,7 @@ for (const [name, [width, height, dsf, q]] of Object.entries(SIZES)) {
   const skate = async () => {
     await page.evaluate(() => window.__sk8.scene.getScene('menu').scene.start('game', { tutorial: false }));
   };
-  await start('&bot&fps');
+  await start('&bot&fps&course=street');
   await shot('menu');
   console.log(
     name,

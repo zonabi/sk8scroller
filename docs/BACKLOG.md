@@ -6,7 +6,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
-- **Run collector: deployed 2026-12-13 at `https://sk8scroller-runs.zonabi.workers.dev`.** Still to confirm by a real run: the repo variable `RUN_COLLECTOR_URL` is set, a tester's run arrives, `npm run pull` brings it down. What the card said before:
+- **Run collector: deployed and confirmed 2026-12-13** (`https://sk8scroller-runs.zonabi.workers.dev`): his AUSTIN 1 run on the Pages build came down with `npm run pull`. Not yet seen: a run from a phone, and the queue when a phone is offline. What the card said before:
 - ~~**[H] Deploy the run collector (ER-D1, 0.27.1) — about five minutes, needs his Cloudflare login.**~~ Steps in `collector/README.md`: create the KV namespace, set the read token, `wrangler deploy`, then the repo variable `RUN_COLLECTOR_URL` on GitHub and `.env.local` on the Mac. Until then the testers' build behaves as before (runs stay on the device). After: `npm run pull`. The worker is tested against a stand-in for KV and end to end against a local copy, never on Cloudflare itself — the first real run through it is the test.
 - **Sharpness recovery (ER-P4, 0.27.1): tested as rules, seen in settings in a desktop browser only.** On his phone: is "Picture" in settings understandable when it shows, and after a deliberately bad run (another app busy) does the picture come back sharp after three good ones? A device stepped down before 0.27.1 keeps its cap and starts counting clean runs from now.
 - **The tester notice on the how-to card (ER-D1): wording is mine.** "Testers' build: each run you play (button presses, score, frame rate, device type) is sent to the developer to tune the game. Nothing that says who you are." It shows only in a build that has the collector set. Say if it should read differently, or sit somewhere else.
@@ -71,6 +71,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 - [x] **ER-P4 sharpness recovers** (2026-12-12). `game/quality.ts`, `tests/quality.test.ts`, a row in settings.
 - [x] **ER-D1 testers' runs** (2026-12-12). `collector/`, `npm run pull`, the build posts when `VITE_RUN_COLLECTOR` is set. **Not deployed: see the [H] card at the top.**
 - [x] **ER-H2 formatter and linter** (2026-12-12). Prettier at 140 columns over `src` (not `src/cine` yet), `tests`, `tools`, `collector`; ESLint; both in `check`. 25 data tables kept as rows.
+- [x] **A new player starts on AUSTIN 1** (2026-12-13, 0.27.2, his call). `DEFAULT` in `game/storage.ts`: course `stage`, stage `atx1` (was the endless STREET, with NEW YORK 1 as the stage picked). Saves that exist keep what they had picked. The tools' links name their course now.
 - [x] **ER-D2 browser checks and tags in CI** (2026-12-12). qa ×4, perf ×3, review gate the publish; `v<version>` tags.
 
 ## M1 — Feel
