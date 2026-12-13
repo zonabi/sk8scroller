@@ -2,6 +2,9 @@
 name = "sk8scroller-runs"
 main = "src/worker.ts"
 compatibility_date = "2026-11-01"
+# Served at https://sk8scroller-runs.zonabi.workers.dev (deployed 2026-12-13). No preview URLs: one address is enough.
+workers_dev = true
+preview_urls = false
 
 [vars]
 # Where the game is served from. Runs posted from any other site are refused.
@@ -9,5 +12,5 @@ ALLOW_ORIGIN = "https://zonabi.github.io"
 
 [[kv_namespaces]]
 binding = "RUNS"
-# Paste the id printed by:  npx wrangler kv namespace create RUNS
-id = "PASTE_THE_KV_NAMESPACE_ID_HERE"
+# The namespace "RUNS" (npx wrangler kv namespace list shows it). Not a secret.
+id = "05e9934f092d46fca4420dcea1d877cd"
