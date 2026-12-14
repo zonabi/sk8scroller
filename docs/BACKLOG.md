@@ -6,6 +6,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
+- **[H] Mac jitter, worst at the start of a stage (2026-12-14, his report; T-35a measures it since 0.27.3).** One AUSTIN 1 run on his laptop in Safari on 0.27.3, then `npm run pull` and `npm run replay`: read the two new lines (`frame clock, unsmoothed` and `uneven frames per 10 s`). Uneven frames bunched in the first windows = the accumulator-at-the-edge theory in DECISIONS (2026-12-14) holds, and the fix is a decision for him (blend the draw between steps, or start half a step in). None = look at the compositor and display instead. A run in Chrome on the same laptop is the comparison (its clock is finer). No change to stepping or drawing has been made.
 - **Run collector: deployed and confirmed 2026-12-13** (`https://sk8scroller-runs.zonabi.workers.dev`): his AUSTIN 1 run on the Pages build came down with `npm run pull`. Not yet seen: a run from a phone, and the queue when a phone is offline. What the card said before:
 - ~~**[H] Deploy the run collector (ER-D1, 0.27.1) — about five minutes, needs his Cloudflare login.**~~ Steps in `collector/README.md`: create the KV namespace, set the read token, `wrangler deploy`, then the repo variable `RUN_COLLECTOR_URL` on GitHub and `.env.local` on the Mac. Until then the testers' build behaves as before (runs stay on the device). After: `npm run pull`. The worker is tested against a stand-in for KV and end to end against a local copy, never on Cloudflare itself — the first real run through it is the test.
 - **Sharpness recovery (ER-P4, 0.27.1): tested as rules, seen in settings in a desktop browser only.** On his phone: is "Picture" in settings understandable when it shows, and after a deliberately bad run (another app busy) does the picture come back sharp after three good ones? A device stepped down before 0.27.1 keeps its cap and starts counting clean runs from now.
@@ -61,6 +62,7 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Tooling done
 
+- [x] **T-35a the frame beat in every recording** (2026-12-14, 0.27.3). `perf.raw` (the unsmoothed frame clock, first second included) and `perf.pace` (per 10 s: frames with no step / two or more / over 25 ms, and the accumulator's phase); `npm run replay` prints both, `--all` shows the uneven count. Measurement only.
 - [x] **Run recording + replay analysis** (2026-11-19). `npm run replay`, `?replay=`, flag button.
 - [x] **Live tuning panel + change switches** (2026-11-19, P-00). See PLAYTEST.md.
 - [x] **Playtest triage skill** (2026-11-19). Proposed to the user as `playtest-feedback-triage`; the method itself is in PLAYTEST.md.

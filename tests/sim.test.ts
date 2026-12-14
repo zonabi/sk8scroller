@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_BIT, Sim, comboKinds, comboMult, comboValue, grabBonus, NO_INPUT, type Input } from '../src/core/sim';
 import { botInput, climberInput, runBot, varietyInput } from '../src/core/bot';
-import { Recorder, analyse, inputsOf, report } from '../src/core/replay';
+import { Recorder, analyse, inputsOf, report, unevenFrames } from '../src/core/replay';
 import { SKATERS } from '../src/core/skaters';
 import { MAX_LEVEL, legacyLevelForXp, levelForXp, xpForLevel, xpFromRun } from '../src/core/progression';
 import { TRICKS, trickForSlot } from '../src/core/tricks';
@@ -303,6 +303,24 @@ describe('recording', () => {
     expect(a.grinds.length).toBeGreaterThan(0);
     expect(a.marks.length).toBe(1);
     expect(report(saved, a)).toContain('exact match');
+  });
+  it('reports the unsmoothed frame clock and the uneven frames of a run that has them (T-35a)', () => {
+    const sim = new Sim({ seed: 9, skater: SKATERS[1], playerLevel: 4 });
+    const rec = new Recorder();
+    for (let i = 0; i < 120; i++) sim.step(rec.push(botInput(sim)));
+    const saved = rec.finish({ app: 't', device: 't', seed: 9, skaterId: SKATERS[1].id, playerLevel: 4, longRail: false }, sim);
+    expect(unevenFrames(saved)).toBe(-1); // older recordings have no count
+    expect(report(saved)).not.toContain('uneven frames');
+    // prettier-ignore
+    saved.perf = {
+      frames: 1140, fps: 59, avgMs: 17, p95Ms: 17, worstMs: 17, slowPct: 0, cpuMs: 1.7, view: 't', bootMs: 0, boot: '', hitches: [],
+      raw: { frames: 1200, avgMs: 16.67, p95Ms: 17, worstMs: 34, late: 1 },
+      pace: [12, 11, 1, 0, 0, 0, 0, 37],
+    };
+    expect(unevenFrames(saved)).toBe(23);
+    const text = report(saved);
+    expect(text).toContain('worst 34 ms · 1 over 25 ms');
+    expect(text).toContain('12/11/1 @0 · 0/0/0 @37');
   });
   it('flags a jump pressed just before landing', () => {
     const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 });

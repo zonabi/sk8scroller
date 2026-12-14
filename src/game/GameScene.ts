@@ -93,6 +93,9 @@ const PICKUP_TEXT: Record<PickupKind, string> = { balance: 'STEADY!', air: 'BIG 
 const BOB = Int8Array.from({ length: 32 }, (_, i) => Math.round(Math.sin((i / 32) * Math.PI * 2) * 3));
 /** The most pick-ups ever drawn at once (a stage has a handful, spread along it). */
 const PICKUP_POOL = 6;
+// T-35a: the pacing record covers 5 minutes in 10 s windows (the last one takes whatever is left), four numbers a window
+const PACE_WINDOWS = 30;
+const PACE_FIELDS = 4;
 const STREET_H = ART_H - STREET_TOP;
 const X_N = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'];
 const HYPE = [PAL.white, PAL.white, PAL.cyan, PAL.green, PAL.yellow, PAL.orange, PAL.pink];
@@ -124,6 +127,16 @@ export class GameScene extends Phaser.Scene {
   private worstMs = 0;
   private perfFrames = 0;
   private hitches: number[] = [];
+  // T-35a: the frame clock as the browser gave it (Phaser hands scenes a 10-frame average), and per 10 s of play how many frames
+  // took no step or more than one. Unlike the numbers above these count the run's first second too.
+  private rawHist = new Uint32Array(121);
+  private rawSum = 0;
+  private rawN = 0;
+  private rawWorst = 0;
+  private rawLate = 0;
+  private pace = new Uint16Array(PACE_WINDOWS * PACE_FIELDS);
+  private paceMs = 0;
+  private paceUsed = 0;
   private cpu0 = 0;
   private cpuF0 = 0;
   private fpsEl: HTMLElement | null = null;
@@ -420,6 +433,11 @@ export class GameScene extends Phaser.Scene {
     this.worstMs = 0;
     this.perfFrames = 0;
     this.hitches.length = 0;
+    this.rawHist.fill(0);
+    this.rawSum = this.rawN = this.rawWorst = this.rawLate = 0;
+    this.pace.fill(0);
+    this.paceMs = 0;
+    this.paceUsed = 0;
     this.cpu0 = uiPerf.cpuMs;
     this.cpuF0 = uiPerf.frames;
     this.fpsEl = q.has('fps') ? document.getElementById('fps') : null;
@@ -568,7 +586,8 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
     // frame pacing stats: drives the ?fps readout and the auto quality step-down
     this.frameMs += (deltaMs - this.frameMs) * 0.05;
-    if (!document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over') {
+    const counted = !document.hidden && deltaMs < 250 && this.sim.s.mode !== 'over';
+    if (counted) {
       this.runMs += deltaMs;
       if (deltaMs > 22) this.slowMs += deltaMs;
       // the first second is the scene settling in, not play
@@ -587,8 +606,11 @@ export class GameScene extends Phaser.Scene {
     }
     this.acc += Math.min(deltaMs, 100) / 1000;
     this.dtDraw = Math.min(deltaMs, 100) / 1000;
+    const phase = this.acc / CFG.dt;
+    let steps = 0;
     while (this.acc >= CFG.dt) {
       this.acc -= CFG.dt;
+      steps++;
       if (this.frozen) {
         this.acc = 0;
         break;
@@ -617,6 +639,7 @@ export class GameScene extends Phaser.Scene {
       if (this.pushAnim > 0) this.pushAnim -= CFG.dt;
       if (this.turnAnim > 0) this.turnAnim -= CFG.dt;
     }
+    if (counted && !this.frozen) this.paceFrame(steps, phase);
     const s = this.sim.s;
     sfx.frame(s.finished ? 'over' : s.mode, s.speed, s.grind ? (s.grind.kind as 'rail' | 'ledge') : null, s.balance);
     this.draw();
@@ -1432,6 +1455,28 @@ export class GameScene extends Phaser.Scene {
 
   // ---- end of run -----------------------------------------------------------
   /** T-35: the run's frame times, summed up for the recording. */
+  /** T-35a: one frame of the pacing record (no allocation). `phase` is the time owed to the sim before this frame's steps, in steps. */
+  private paceFrame(steps: number, phase: number): void {
+    const raw = this.game.loop.rawDelta;
+    if (raw > 0 && raw < 250) {
+      this.rawHist[Math.min(120, Math.round(raw))]++;
+      this.rawSum += raw;
+      this.rawN++;
+      if (raw > this.rawWorst) this.rawWorst = raw;
+      if (raw > 25) this.rawLate++;
+    }
+    const w = Math.min(PACE_WINDOWS - 1, Math.floor(this.paceMs / 10000)),
+      i = w * PACE_FIELDS;
+    if (w >= this.paceUsed) {
+      this.paceUsed = w + 1;
+      // where the accumulator stood as the window opened: near 100 or 200 is the edge where a frame takes 0 or 2 steps
+      this.pace[i + 3] = Math.min(999, Math.round(phase * 100));
+    }
+    if (steps === 0) this.pace[i]++;
+    else if (steps > 1) this.pace[i + 1]++;
+    if (raw > 25 && raw < 250) this.pace[i + 2]++;
+    this.paceMs += Math.min(raw > 0 ? raw : 16.7, 250);
+  }
   private perfSummary(): NonNullable<import('../core/replay').Recording['perf']> {
     const n = this.perfFrames || 1,
       h = this.frameHist,
@@ -1460,6 +1505,24 @@ export class GameScene extends Phaser.Scene {
       bootMs: Math.round(uiPerf.bootMs),
       boot: bootSummary(),
       hitches: this.hitches.slice(),
+      raw: this.rawSummary(),
+      pace: Array.from(this.pace.subarray(0, this.paceUsed * PACE_FIELDS)),
+    };
+  }
+  private rawSummary(): { frames: number; avgMs: number; p95Ms: number; worstMs: number; late: number } {
+    const n = this.rawN || 1;
+    let seen = 0,
+      p95 = 0;
+    for (let ms = 0; this.rawN > 0 && ms < this.rawHist.length && seen < n * 0.95; ms++) {
+      seen += this.rawHist[ms];
+      p95 = ms;
+    }
+    return {
+      frames: this.rawN,
+      avgMs: Math.round((this.rawSum / n) * 100) / 100,
+      p95Ms: p95,
+      worstMs: Math.round(this.rawWorst),
+      late: this.rawLate,
     };
   }
   private snapshot() {

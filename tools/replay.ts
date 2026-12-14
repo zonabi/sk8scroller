@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyse, report, type Recording } from '../src/core/replay';
+import { analyse, report, unevenFrames, type Recording } from '../src/core/replay';
 
 const dir = path.resolve('runs'),
   arg = process.argv[2];
@@ -63,7 +63,7 @@ if (arg === '--verify') {
     add('grinds', a.grinds.length);
     add('grinds ended by bail', a.grinds.filter(g => g.end === 'bail').length);
     console.log(
-      `${path.basename(f)}  ${a.seconds.toFixed(0).padStart(4)}s ${String(a.distance).padStart(5)}m ${String(a.score).padStart(7)}pts  bails ${a.bails.map(b => b.kind[0]).join('') || '-'}  flags ${a.marks.length}${rec.perf ? `  ${rec.perf.fps} fps p95 ${rec.perf.p95Ms} ms${rec.perf.hitches.length ? ` ${rec.perf.hitches.length / 2} hitches` : ''} ${rec.perf.view}` : ''}${a.exact ? '' : '  (INEXACT replay)'}`,
+      `${path.basename(f)}  ${a.seconds.toFixed(0).padStart(4)}s ${String(a.distance).padStart(5)}m ${String(a.score).padStart(7)}pts  bails ${a.bails.map(b => b.kind[0]).join('') || '-'}  flags ${a.marks.length}${rec.perf ? `  ${rec.perf.fps} fps p95 ${rec.perf.p95Ms} ms${rec.perf.hitches.length ? ` ${rec.perf.hitches.length / 2} hitches` : ''}${unevenFrames(rec) >= 0 ? ` ${unevenFrames(rec)} uneven` : ''} ${rec.perf.view}` : ''}${a.exact ? '' : '  (INEXACT replay)'}`,
     );
   }
   console.log(`\n${files.length} runs, ${(secs / 60).toFixed(1)} minutes of play`);

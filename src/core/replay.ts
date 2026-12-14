@@ -52,6 +52,17 @@ export interface Recording {
     boot: string;
     /** Frames longer than 33 ms: [seconds into the run, ms], flattened; the first 30. */
     hitches: number[];
+    /**
+     * T-35a: the frame clock as the browser gave it, unsmoothed, the run's first second included (the numbers above are from
+     * the engine's 10-frame average and skip that second). `late` counts frames over 25 ms. Absent before 0.27.3.
+     */
+    raw?: { frames: number; avgMs: number; p95Ms: number; worstMs: number; late: number };
+    /**
+     * T-35a: per 10 s of play, flattened [frames that took no sim step, frames that took two or more, frames over 25 ms,
+     * the time owed to the sim as the window opened in hundredths of a step]. A frame with no step shows the same picture twice
+     * and the next one jumps: stutter at a steady frame rate.
+     */
+    pace?: number[];
   };
   /** Step indices the player flagged with "that felt wrong". */
   marks: number[];
@@ -175,6 +186,14 @@ export interface Analysis {
 const ms = (steps: number) => Math.round(steps * CFG.dt * 1000);
 
 /** Replays a recording (under the tuning it was played with) and extracts the things that explain how a run *felt*. */
+/** T-35a: frames of a run that took no sim step or more than one (stutter at a steady frame rate); -1 when the recording has no count. */
+export function unevenFrames(rec: Recording): number {
+  const p = rec.perf?.pace;
+  if (!p) return -1;
+  let n = 0;
+  for (let i = 0; i < p.length; i += 4) n += p[i] + p[i + 1];
+  return n;
+}
 export function analyse(rec: Recording): Analysis {
   return withTuning(rec.cfg, () => analyseNow(rec));
 }
@@ -405,6 +424,15 @@ export function report(rec: Recording, a: Analysis = analyse(rec)): string {
       const h: string[] = [];
       for (let i = 0; i < p.hitches.length; i += 2) h.push(`${p.hitches[i]}s ${p.hitches[i + 1]} ms`);
       L.push(`hitches (frames over 33 ms): ${h.join(' · ')}`);
+    }
+    if (p.raw)
+      L.push(
+        `frame clock, unsmoothed, first second included: ${p.raw.frames} frames · avg ${p.raw.avgMs} ms · p95 ${p.raw.p95Ms} ms · worst ${p.raw.worstMs} ms · ${p.raw.late} over 25 ms`,
+      );
+    if (p.pace?.length) {
+      const w: string[] = [];
+      for (let i = 0; i < p.pace.length; i += 4) w.push(`${p.pace[i]}/${p.pace[i + 1]}/${p.pace[i + 2]} @${p.pace[i + 3]}`);
+      L.push(`uneven frames per 10 s (no step / two or more / over 25 ms @ owed to the sim, % of a step): ${w.join(' · ')}`);
     }
   }
   L.push(

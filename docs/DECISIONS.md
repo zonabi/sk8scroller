@@ -2,6 +2,19 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-14 — Measure the frame beat before touching it (T-35a, 0.27.3)
+He felt the Mac (Safari) jitter more than before, worst at the start of a stage, while his recordings were the cleanest yet
+(worst frame 17 ms, 0% slow). Two blind spots explain how both can be true: the frame time a scene gets from Phaser is a
+10-frame average (one dropped frame reads as "worst 18", and the hitch list has never had an entry), and the first 60 frames
+of a run were left out. And one suspect the old numbers could not see: steps are fixed at 1/60 s and drawn without blending,
+and the accumulator is set to exactly 0 as a run starts, which is the edge where clock noise gives a frame no step and the next
+one two. A model of it (Safari's whole-millisecond clock, a display a hair off 60 Hz) gives a rough first 10 s that clears and
+can come back; it is a model, not a measurement. So this change only measures: the unsmoothed frame clock and, per 10 s, frames
+with no step, with two or more, over 25 ms, and where the accumulator stood. Nothing about how the game steps or draws changed.
+`?z=2` and Safari zoom reset did not change the feel for him, which is why sharpness (Z2 → Z4 since ER-P4) is not the first
+suspect. Would change our mind: his next run showing no uneven frames — then the cause is in the compositor or the display, not
+in our loop. If it shows them: the candidates are blending the draw between steps, or starting the accumulator at half a step.
+
 ## 2026-12-12 — The code is formatted by Prettier, tables excepted, and the intro's files wait (ER-H2)
 One mechanical commit (in `.git-blame-ignore-revs`): 12,600 lines became 20,500, and lines over 160 characters went from 512 to
 the 89 that are comments and strings. Proof that nothing changed: the built bundle has the same hash before and after, the sim
