@@ -98,3 +98,18 @@ His words, unchanged:
    → S01 is 4.6 s (was 3.6): the tilt lands on a street corner — the TACOS shop under its awning, a planter box and a tub at its foot, a bench planter — with TANK (arms folded) and NOVA at the flyer, DEX down on one knee at the planter doing up a buckle (the next shot), and RIO rolling up from the right. NOVA points at the flyer, and the push-in goes past her arm. New standing poses are cutscene-only (`STAND`, `POINT`, `FOLDED` in `intro.ts`).
 
 The intro is 35.9 s. Checked as stills and strips; not watched in motion and not run inside the game. Videos: `intro-v3*.mp4` (sent to him, not committed).
+
+
+### 2026-12-14 (later) — his notes on the revision 6 video (`intro-v3.mp4`) → revision 7
+
+"much better, still some tweaks"
+
+1. Spread: "their distance and speed should vary more, throughout the whole scene (includin the end)"
+   → Slot keys widened again and carried through the rail and the jump: RIO no longer sits at the front mark (−30 to +40), DEX closes to within about 45 of him on the rail and falls back, NOVA and TANK swing 104–146 and 176–214. The small per-skater beats stay on (at 40%) on the rail. The jump is staggered more: DEX 0.10 s early and lower, NOVA 0.12 s late and highest, TANK 0.22 s late.
+2. RIO's fakie hop and fakie grind: "good".
+3. Standing poses, DEX's crouch: "seems ok. didnt register a crouch will watch it again" — open.
+4. Freeze-frame: "yes fakie" → RIO is fakie in S10 (the game's fakie version of his grab, mirrored).
+5. "Their shadows look a bit weird sometimes, i think theyre supposed to fade when they are high on a rail etc. and Nova on the awning shold have no shadow"
+   → S09: the street shadow shrinks with height (to 35%) and is not drawn above 76 px; none while on the awning, a planter or the kicker (`Line9.solid`). It had been drawn full size under everyone at all times, including across the face of the planter TANK grinds.
+
+Checked as stills and strips, not in motion. Videos: `intro-v4*.mp4` (sent to him, not committed).

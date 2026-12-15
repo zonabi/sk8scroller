@@ -197,7 +197,7 @@ function track(keys: Key9[], at: number): number {
   return keys[keys.length - 1][1];
 }
 /** Something ridden: jump from x0 (at height h0) to lock on at x1, grind at height h to x2, pop off and land at x3. `ramp`: a kicker ridden up first. */
-interface Line9 { x0: number; x1: number; x2: number; x3: number; h: number; h0?: number; up: number; down: number; grind?: PoseName; air?: PoseName }
+interface Line9 { x0: number; x1: number; x2: number; x3: number; h: number; h0?: number; up: number; down: number; grind?: PoseName; air?: PoseName; /** it has a top you stand over (a planter, an awning): no shadow reaches the street from it */ solid?: boolean }
 /** The rail all four take, exactly as approved: same hop on, same pop off, each their own grind and grab. */
 const RAIL9: Line9 = { x0: RA - 70, x1: RA, x2: RB, x3: RB + 110, h: RH, up: 22, down: 40 };
 // the street's furniture, in art pixels along the street
@@ -205,38 +205,38 @@ const BENCH9 = { x: 884, w: 110 }, LOW9 = { x: 1010, w: 150, h: 19 }, BRICK9 = {
 const SHOP_B9 = { x: 1690, w: 400 }, BOX9 = { x: 1740, w: 260 }, SHOP_A9 = { x: 2122, w: 200 }, TUBS9 = [2150, 2243];
 const FAKIE9 = { from: 1900, turn: 72 };                             // RIO: where the turn to fakie starts and how much street it takes; he does not turn back
 interface Part9 { slot: Key9[]; sway: [amp: number, secs: number]; lane: Key9[]; lines: Line9[]; jump: [late: number, high: number] }
-/** In CAST order: RIO, NOVA, DEX, TANK. On the rail the order is RIO, DEX, NOVA, TANK, 50 / 78 / 52 apart. */
+/** In CAST order: RIO, NOVA, DEX, TANK. On the rail the order is RIO, DEX, NOVA, TANK, and the gaps keep moving there too (his note, 2026-12-14: "vary more, throughout the whole scene, including the end"): never closer than about 40. */
 const PARTS9: Part9[] = [
   { // RIO, all-rounder: pumps ahead for the low rail, coasts while the others catch up, turns fakie past the taco shop and takes the big rail backwards
-    slot: [[0, 0], [2, 0], [3.4, -26], [5, 8], [6.5, 34], [8.6, 0], [13, 0]], sway: [6, 3.1],
+    slot: [[0, 0], [2, 0], [3.4, -30], [5, 12], [6.5, 40], [8.2, -6], [9.6, -22], [11, 6], [12.2, -12], [13, -4]], sway: [6, 3.1],
     lane: [[900, 0], [1220, 0], [1330, 3], [2200, 3], [2290, 0]],
     lines: [{ x0: LOW9.x - 50, x1: LOW9.x, x2: LOW9.x + LOW9.w, x3: LOW9.x + LOW9.w + 60, h: LOW9.h, up: 16, down: 16, grind: 'soul', air: 'jump' }, RAIL9],
     jump: [0, 1],
   },
   { // NOVA, big air: right on RIO's heels at first, eases off and lets DEX by, then sprints at the kicker that throws her up onto the shop's awning
-    slot: [[0, 52], [2.2, 60], [4, 120], [5.3, 96], [6.6, 70], [8.2, 110], [9.2, 124], [11.5, 134], [13, 128]], sway: [7, 2.3],
+    slot: [[0, 52], [2.2, 64], [4, 128], [5.3, 96], [6.6, 66], [8.2, 118], [9.4, 146], [10.6, 104], [11.8, 132], [13, 112]], sway: [7, 2.3],
     lane: [[900, 1], [1480, 1], [1590, 0]],
-    lines: [{ x0: KICK9.x + KICK9.w, x1: SHOP_B9.x + 70, x2: SHOP_B9.x + 350, x3: SHOP_B9.x + 500, h: AWNING_UP, h0: KICK9.h, up: 14, down: 30, grind: 'mizou', air: 'liukang' }, RAIL9],
-    jump: [0.03, 1.24],
+    lines: [{ x0: KICK9.x + KICK9.w, x1: SHOP_B9.x + 70, x2: SHOP_B9.x + 350, x3: SHOP_B9.x + 500, h: AWNING_UP, h0: KICK9.h, up: 14, down: 30, grind: 'mizou', air: 'liukang', solid: true }, RAIL9],
+    jump: [0.12, 1.3],
   },
   { // DEX, the fast one: starts well back, winds up, swings out past NOVA, cuts in to grind the brick planter, then drifts and closes again
-    slot: [[0, 150], [1.6, 150], [3.6, 64], [4.8, 46], [6, 66], [7.4, 90], [8.6, 58], [11, 46], [13, 50]], sway: [5, 2.9],
+    slot: [[0, 150], [1.6, 156], [3.6, 60], [4.8, 44], [6, 74], [7.4, 104], [8.6, 70], [10, 26], [11.2, 58], [12.3, 40], [13, 52]], sway: [5, 2.9],
     lane: [[700, 5], [1150, 5], [1215, BRICK9.lane], [1400, BRICK9.lane], [1500, 4], [2180, 4], [2290, 0]],
-    lines: [{ x0: BRICK9.x - 50, x1: BRICK9.x, x2: BRICK9.x + BRICK9.w, x3: BRICK9.x + BRICK9.w + 56, h: PLANTER_UP, up: 14, down: 14, grind: 'fishbrain', air: 'jump' }, RAIL9],
-    jump: [-0.07, 1.08],
+    lines: [{ x0: BRICK9.x - 50, x1: BRICK9.x, x2: BRICK9.x + BRICK9.w, x3: BRICK9.x + BRICK9.w + 56, h: PLANTER_UP, up: 14, down: 14, grind: 'fishbrain', air: 'jump', solid: true }, RAIL9],
+    jump: [-0.1, 0.94],
   },
   { // TANK, locked-in grinds: drops a long way back taking it easy, then puts his head down, catches them and takes the whole planter under NOVA's awning
-    slot: [[0, 205], [2.5, 215], [4, 250], [5.6, 196], [7.2, 186], [8.6, 170], [9.5, 190], [13, 180]], sway: [5, 3.7],
+    slot: [[0, 205], [2.5, 218], [4, 262], [5.6, 196], [7.2, 180], [8.6, 178], [9.8, 214], [11, 176], [12.2, 200], [13, 186]], sway: [5, 3.7],
     lane: [[900, 2], [1560, 2], [1670, BACK_LANE], [2062, BACK_LANE], [2132, 0]],
-    lines: [{ x0: BOX9.x - 50, x1: BOX9.x, x2: BOX9.x + BOX9.w, x3: BOX9.x + BOX9.w + 56, h: PLANTER_UP, up: 12, down: 12, grind: 'frontside', air: 'jump' }, RAIL9],
-    jump: [0.1, 1.17],
+    lines: [{ x0: BOX9.x - 50, x1: BOX9.x, x2: BOX9.x + BOX9.w, x3: BOX9.x + BOX9.w + 56, h: PLANTER_UP, up: 12, down: 12, grind: 'frontside', air: 'jump', solid: true }, RAIL9],
+    jump: [0.22, 1.14],
   },
 ];
 /** How far behind the front of the pack skater i is at second s. The sway (a few pixels, each to their own slow beat) only starts once the camera has left the close-up. */
 const slot9 = (i: number, s: number): number => {
   const P = PARTS9[i], w = (s * Math.PI * 2) / P.sway[1] + i * 1.7;
-  // nobody holds a pace exactly: two slow beats on top of the keyed gaps, from the pull-out until they are lining up for the rail
-  return track(P.slot, s) + P.sway[0] * (Math.sin(w) + 0.5 * Math.sin(w * 2.3 + i)) * ramp01(s, 1.6, 3.2, 'io') * (1 - ramp01(s, 7.8, 8.8, 'io'));
+  // nobody holds a pace exactly: two slow beats on top of the keyed gaps, from the pull-out on; smaller on the rail, where the keys do the work
+  return track(P.slot, s) + P.sway[0] * (Math.sin(w) + 0.5 * Math.sin(w * 2.3 + i)) * ramp01(s, 1.6, 3.2, 'io') * (1 - 0.6 * ramp01(s, 7.8, 8.8, 'io'));
 };
 const fk = (sk: SkaterDef, n: number): Pix => once(`fk|${sk.id}|${n}`, () => drawFakie(sk, n));
 /** A pose done fakie: the game's own fakie version (head turned toward travel), to be drawn mirrored. */
@@ -278,16 +278,16 @@ const s09: Shot = {
     if (near(KICK9.x, KICK9.w)) items.push({ at: 0, draw: () => out.push(at9(prop('kicker', KICK9.w, KICK9.h), KICK9.x)) });
     for (let i = CAST.length - 1; i >= 0; i--) {
       const { sk, grind, air } = CAST[i], P = PARTS9[i], gap = slot9(i, c.s), x = lead - gap, lane = track(P.lane, x);
-      let h = 0, rot = 0, sparkY = -1, pn: PoseName | null = null, turning: Pix | null = null;
+      let h = 0, rot = 0, sparkY = -1, over = false, pn: PoseName | null = null, turning: Pix | null = null;
       // RIO turns fakie with the game's own turn frames and stays that way: its fakie roll, and every pose after it done fakie (never a plain mirror)
       const back = i === 0 && x > FAKIE9.from + FAKIE9.turn;
       if (i === 0 && x > FAKIE9.from && !back) turning = spin(sk, Math.round(((x - FAKIE9.from) / FAKIE9.turn) * (SPIN_FRAMES / 2)));
-      if (i === 1 && x > KICK9.x && x <= KICK9.x + KICK9.w) { h = (KICK9.h * (x - KICK9.x)) / KICK9.w; rot = -18; pn = 'roll0'; }   // up the kicker
+      if (i === 1 && x > KICK9.x && x <= KICK9.x + KICK9.w) { h = (KICK9.h * (x - KICK9.x)) / KICK9.w; rot = -18; pn = 'roll0'; over = true; }   // up the kicker
       for (const L of P.lines) {
         if (x <= L.x0 || x > L.x3 + 30) continue;
         const g = L.grind ?? grind, a = L.air ?? air;
         if (x <= L.x1) { const u = (x - L.x0) / (L.x1 - L.x0); h = lerp(L.h0 ?? 0, L.h, u) + L.up * Math.sin(Math.PI * u); pn = 'jump'; }
-        else if (x <= L.x2) { h = L.h; pn = g; sparkY = GROUND + lane - L.h; }
+        else if (x <= L.x2) { h = L.h; pn = g; sparkY = GROUND + lane - L.h; over = !!L.solid; }
         else if (x <= L.x3) { const u = (x - L.x2) / (L.x3 - L.x2); h = L.h * (1 - u) + L.down * Math.sin(Math.PI * u); pn = u < 0.75 ? a : 'fall'; }
         else pn = 'land';
       }
@@ -296,7 +296,8 @@ const s09: Shot = {
       if (js > 0) { const u = js / 1.4; h = 64 * Math.sin(Math.PI * u) * P.jump[1]; pn = u < 0.2 ? 'jump' : air; }
       // the stride keeps time with the street going by, so whoever is making up ground is also skating harder
       const pix = pn ? (back ? ffr(sk, pn) : frame(sk, pn)) : turning ?? (back ? fk(sk, Math.floor(c.s * 5) % FAKIE_FRAMES) : frame(sk, ROLL[(Math.floor(c.s * 9 + ((i * GAP - gap) * 9) / V) + i) % 4])), flip = back && pn !== null;
-      out.push({ pix: shadow(), x, y: GROUND + lane + 2 });
+      // the shadow on the street shrinks as they leave it and is gone high up; over a planter or an awning there is none to see (his note, 2026-12-14)
+      if (!over && h < 76) out.push({ pix: shadow(), x, y: GROUND + lane + 2, scale: Math.max(0.35, 1 - h / 100) });
       items.push({ at: lane + (h > 0 ? 0.5 : 0.25), draw: () => {
         out.push({ pix, x, y: GROUND + lane - h, ax: flip ? 71 - OX : OX, ay: GY, rot, flip });
         if (sparkY !== -1) sparks(out, x - 8, sparkY, c.time + i * 0.3, 6, 2, 26);
@@ -311,13 +312,14 @@ const s09: Shot = {
 // ---- S10: freeze ---------------------------------------------------------------------------------------------------
 const s10: Shot = {
   id: 'S10', type: 'WS (freeze-frame)', move: 'static, punch-in settle', dur: 1.8,
-  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab. Their name slams in: this is the crew.',
+  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab, RIO fakie. Their name slams in: this is the crew.',
   sound: 'Music cuts to one held chord. Record-scratch stab.',
   cam: [[0, { x: 320, y: 180, z: 1.3 }], [0.14, { x: 320, y: 180, z: 1 }, 'back'], [1, { x: 320, y: 176, z: 1.05 }, 'lin']],
   layers: () => [{ pix: burst(SW, SH, 320, 210, 0x54206e, 0x26134c), par: 1 }],
   sprites: c => {
     const out: Sprite[] = CAST.map(({ sk, air }, i) => ({
-      pix: frame(sk, air), x: 110 + i * 140, y: [250, 204, 224, 266][i] - c.t * 6, ax: OX, ay: GY,
+      // RIO left the rail fakie, so he is fakie in the freeze too (his answer, 2026-12-14)
+      pix: i === 0 ? ffr(sk, air) : frame(sk, air), flip: i === 0, x: 110 + i * 140, y: [250, 204, 224, 266][i] - c.t * 6, ax: i === 0 ? 71 - OX : OX, ay: GY,
       scale: 3 * ramp01(c.t, i * 0.04, 0.12 + i * 0.04, 'back'),
     })).filter(s => s.scale > 0.05);
     // the crew's name lands under them

@@ -78,3 +78,7 @@ lettering (the game's graffiti fonts are browser-only); no sound (the `sound` li
 **For him to judge:** whether the spread now reads as natural or as too strung out; RIO's fakie hop onto the rail and his fakie soul grind; the crew's standing poses in S01 (new, cutscene-only) and whether DEX's crouch reads as buckling up; S10 still freezes RIO forward.
 
 **If he approves:** as under revision 5, plus: S01 now builds a shop and three planters and S09 a wider dressed street — measure both in the game.
+
+## 2026-12-14 (later) — intro revision 7, same branch, waiting for his review
+
+His notes on revision 6 ("much better, still some tweaks") and what changed are in `scenes/00-intro.md`: more variation in gaps and pace through the rail and the jump; RIO fakie in the S10 freeze; street shadows shrink with height and are gone on the awning, planters and kicker. Approved by him in passing: RIO's fakie hop and grind. Still open: whether DEX's crouch in S01 reads. Sent: `intro-v4.mp4`, `intro-v4-street.mp4` (+ slow).
