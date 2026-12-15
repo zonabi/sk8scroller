@@ -2,7 +2,7 @@
  * SCENE 00 — INTRO / TITLE SEQUENCE (proof of concept).
  * Storyboard, intent and open notes: docs/story/scenes/00-intro.md. Shot table: `npm run board -- intro`.
  *
- * Structure in four beats, ~35 s at 120 bpm (one bar = 2 s; cuts land on bars or half-bars):
+ * Structure in four beats, ~36 s at 120 bpm (one bar = 2 s; cuts land on bars or half-bars):
  *   1. THE GOAL      S01        the flyer: there is a comp, and a crown
  *   2. GEAR UP       S02–S03    buckles snap shut
  *   3. ROLL CALL     S04–S07    four cards: face, name, what they ride
@@ -10,7 +10,7 @@
  */
 import { SKATERS, type SkaterDef } from '../../core/skaters';
 import { INK, Pix, mix } from '../../game/art/pixel';
-import { FAKIE_FRAMES, GY, OX, POSES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from '../../game/art/skater';
+import { FAKIE_FRAMES, GY, OX, POSES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type Pose, type PoseName } from '../../game/art/skater';
 import { AWNING_UP, BACK_LANE, GROUND, PLANTER_UP, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, city, flyer, portrait, leg, rail, railAt, railSeg, skate3At, skate3q, speedCard, prop, stand, type Prop, LEG_AX, LEG_AY, RAIL_AX, RAIL_AY, SKATE3_LOCK, SKATE3_MID } from '../art';
 import { SH, SW, camAt, lerp, once, ramp01, type Cam, type CamKey, type Ctx, type Scene, type Shot, type Sprite } from '../engine';
 import { label, tag } from '../font';
@@ -47,16 +47,39 @@ function sparks(out: Sprite[], x: number, y: number, time: number, n: number, si
 }
 
 // ---- S01: the flyer -----------------------------------------------------------------------------------------------
-const LIFT = 200, FLYER_X = 150;
+const LIFT = 200, FLYER_X = 150, SHOP1 = { x: 392, w: 230 };
+// Revision 6 (his note, 2026-12-14: "make it a shop or store front, with the crew standing there too, planters"): the tilt lands on a
+// corner of the game's street — a shop under its awning, planters at its foot — with the crew gathered at the flyer; then the push-in.
+const STAND: Pose = { hip: [0, 30], lean: 2, footF: [4, 0], footB: [-5, 0], handF: [6, 30], handB: [-6, 30] };
+const POINT: Pose = { hip: [0, 30], lean: 6, footF: [5, 0], footB: [-5, 0], handF: [15, 45], handB: [-7, 30] };       // "look at this"
+const FOLDED: Pose = { hip: [-1, 30], lean: -3, footF: [6, 0], footB: [-4, 0], handF: [4, 37], handB: [-3, 36] };     // arms crossed, weight back
+const still = (sk: SkaterDef, key: string, pose: Pose): Pix => once(`st|${sk.id}|${key}`, () => drawSkater(sk, pose));
 const s01: Shot = {
-  id: 'S01', type: 'ELS > INSERT', move: 'tilt down, push-in', dur: 3.6, letterbox: true,
-  note: 'Night city. We drop from the rooftops to a flyer taped to a wall: there is a comp. That is the goal.',
-  sound: 'City hum, distant train. Kick drum starts on the push-in.',
+  id: 'S01', type: 'ELS > WS > INSERT', move: 'tilt down, hold on the corner, push-in', dur: 4.6, letterbox: true,
+  note: 'Night city. We drop from the rooftops to a street corner: a shop, planters, and the crew gathered at a flyer taped to the wall. One rolls up, one points. Push in: there is a comp. That is the goal.',
+  sound: 'City hum, distant train. Wheels rolling up and a stop. Kick drum starts on the push-in.',
   cam: [
-    [0, { x: 320, y: 180, z: 1 }], [0.42, { x: 320, y: 180 + LIFT, z: 1 }, 'io'], [0.55, { x: 320, y: 180 + LIFT, z: 1 }],
-    [0.92, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
+    [0, { x: 320, y: 180, z: 1 }], [0.36, { x: 320, y: 180 + LIFT, z: 1 }, 'io'], [0.6, { x: 312, y: 184 + LIFT, z: 1.06 }, 'lin'],
+    [0.93, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
   ],
-  layers: () => city(900, LIFT, (p, dy) => p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), FLYER_X, WALL_TOP + dy + 2)).layers,
+  layers: () => city(900, LIFT, (p, dy) => {
+    p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), FLYER_X, WALL_TOP + dy + 2);
+    stand(p, prop('rail', SHOP1.w, AWNING_UP, { id: 1, skin: 'awning' }), SHOP1.x, 0, dy);
+    stand(p, prop('ledge', 130, PLANTER_UP, { id: 2, look: 'planter-box' }), SHOP1.x + 22, BACK_LANE, dy);
+    stand(p, prop('ledge', 53, PLANTER_UP, { id: 1, look: 'planter-tub' }), SHOP1.x + 170, BACK_LANE, dy);
+    stand(p, prop('ledge', 110, PLANTER_UP, { id: 3, look: 'planter-bench' }), 18, BACK_LANE, dy);
+  }).layers,
+  sprites: c => {
+    const G = GROUND + LIFT, out: Sprite[] = [];
+    const put = (pix: Pix, x: number, lane: number): void => { out.push({ pix: shadow(), x, y: G + lane + 2 }, { pix, x, y: G + lane, ax: OX, ay: GY, flip: true }); };
+    // RIO rolls up from the right and stops with the others; NOVA points the flyer out as he gets there
+    const u = ramp01(c.t, 0.3, 0.6, 'out'), rx = lerp(720, 352, u);
+    put(still(TANK, 'folded', FOLDED), 306, -1);
+    put(frame(DEX, 'land'), 400, -2);                       // down on one knee at the planter, doing up a buckle: the next shot
+    put(still(NOVA, c.t > 0.5 ? 'point' : 'stand', c.t > 0.5 ? POINT : STAND), 262, 1);
+    put(u < 1 ? frame(RIO, ROLL[Math.floor(c.s * 9 * (1 - u * 0.6)) % 4]) : still(RIO, 'stand', STAND), rx, 3);
+    return out;
+  },
 };
 
 // ---- S02–S03: buckles ---------------------------------------------------------------------------------------------
@@ -148,9 +171,14 @@ const s08: Shot = (() => {
 
 // ---- S09: the roll-out --------------------------------------------------------------------------------------------
 /**
- * Revision 5 (his notes, 2026-12-10): the four no longer roll as one block. Each keeps their own pace, DEX speeds up and
- * passes NOVA, RIO turns fakie early, and the shot is 5 s longer so they can play on the street the game has now — cones,
- * a low rail, a kicker into a shop awning, a planter — before the rail they all take and the jump (both as approved).
+ * Revision 5 (his notes, 2026-12-10): the four no longer roll as one block, and the shot is 5 s longer so they can play on the
+ * street the game has now before the rail they all take and the jump (both as approved).
+ * Revision 6 (his notes on the video, 2026-12-14): "still the same exact speed and same exact distance" — so the gaps are uneven
+ * from the first frame and never stop changing (40 to 250 px, where revision 5 moved between 58 and 70), each rides at their own
+ * depth on the pavement, and the wide part of the shot is held closer so it can be seen. The cones and the weave are gone.
+ * RIO turns fakie late, a second before the rail, and STAYS fakie: hops on backwards, grinds it fakie, leaves it fakie.
+ * More of the stage furniture, and it is ridden: a low rail (RIO), a brick planter (DEX), a kicker onto a shop awning (NOVA),
+ * a concrete planter (TANK), with a bench planter and tubs along the wall.
  *
  * How it is built. `leadX(s)` is where the front of the pack would be at a steady roll; the camera follows that, as before.
  * A skater is `leadX − slot`: SLOT is how far behind the front each one is, keyed in seconds and eased between keys, so a
@@ -173,39 +201,46 @@ interface Line9 { x0: number; x1: number; x2: number; x3: number; h: number; h0?
 /** The rail all four take, exactly as approved: same hop on, same pop off, each their own grind and grab. */
 const RAIL9: Line9 = { x0: RA - 70, x1: RA, x2: RB, x3: RB + 110, h: RH, up: 22, down: 40 };
 // the street's furniture, in art pixels along the street
-const CONES9 = [1000, 1095, 1190], LOW9 = { x: 1315, w: 150, h: 19 }, KICK9 = { x: 1610, w: 53, h: 24 };
-const BRICK9 = { x: 1470, w: 130 }, SHOP_B9 = { x: 1690, w: 400 }, BOX9 = { x: 1740, w: 260 }, SHOP_A9 = { x: 2122, w: 200 }, TUBS9 = [2150, 2243];
-const FAKIE9 = { from: 620, to: 2190, turn: 72 };                    // RIO: where the turn to fakie starts, where the turn back starts, how much street a turn takes
+const BENCH9 = { x: 884, w: 110 }, LOW9 = { x: 1010, w: 150, h: 19 }, BRICK9 = { x: 1250, w: 130, lane: -3 }, TUBS9A = [1440, 1502], KICK9 = { x: 1610, w: 53, h: 24 };
+const SHOP_B9 = { x: 1690, w: 400 }, BOX9 = { x: 1740, w: 260 }, SHOP_A9 = { x: 2122, w: 200 }, TUBS9 = [2150, 2243];
+const FAKIE9 = { from: 1900, turn: 72 };                             // RIO: where the turn to fakie starts and how much street it takes; he does not turn back
 interface Part9 { slot: Key9[]; sway: [amp: number, secs: number]; lane: Key9[]; lines: Line9[]; jump: [late: number, high: number] }
-/** In CAST order: RIO, NOVA, DEX, TANK. They start in that order, 64 apart; DEX is ahead of NOVA by the time they reach the rail. */
+/** In CAST order: RIO, NOVA, DEX, TANK. On the rail the order is RIO, DEX, NOVA, TANK, 50 / 78 / 52 apart. */
 const PARTS9: Part9[] = [
-  { // RIO, all-rounder: turns fakie as the camera pulls out, slaloms the cones backwards, rolls backwards past the shops watching the others, turns back for the rail
-    slot: [[0, 0], [2.2, 0], [3.6, 6], [5, -6], [6.6, -12], [8.3, 0]], sway: [3, 3.1],
-    lane: [[960, 0], [1000, 4], [1095, -4], [1190, 4], [1560, 4], [2150, 3], [2290, 0]],
-    lines: [RAIL9], jump: [0, 1],
+  { // RIO, all-rounder: pumps ahead for the low rail, coasts while the others catch up, turns fakie past the taco shop and takes the big rail backwards
+    slot: [[0, 0], [2, 0], [3.4, -26], [5, 8], [6.5, 34], [8.6, 0], [13, 0]], sway: [6, 3.1],
+    lane: [[900, 0], [1220, 0], [1330, 3], [2200, 3], [2290, 0]],
+    lines: [{ x0: LOW9.x - 50, x1: LOW9.x, x2: LOW9.x + LOW9.w, x3: LOW9.x + LOW9.w + 60, h: LOW9.h, up: 16, down: 16, grind: 'soul', air: 'jump' }, RAIL9],
+    jump: [0, 1],
   },
-  { // NOVA, big air: eases off, lets DEX by, then the kicker throws her up onto the shop's awning
-    slot: [[0, 64], [2.5, 64], [4.5, 122], [6.2, 118], [8.6, 126], [13, 128]], sway: [4, 2.3],
-    lane: [[900, 0], [985, -4], [1200, -4], [1300, -3], [1480, -3], [1590, 0]],
+  { // NOVA, big air: right on RIO's heels at first, eases off and lets DEX by, then sprints at the kicker that throws her up onto the shop's awning
+    slot: [[0, 52], [2.2, 60], [4, 120], [5.3, 96], [6.6, 70], [8.2, 110], [9.2, 124], [11.5, 134], [13, 128]], sway: [7, 2.3],
+    lane: [[900, 1], [1480, 1], [1590, 0]],
     lines: [{ x0: KICK9.x + KICK9.w, x1: SHOP_B9.x + 70, x2: SHOP_B9.x + 350, x3: SHOP_B9.x + 500, h: AWNING_UP, h0: KICK9.h, up: 14, down: 30, grind: 'mizou', air: 'liukang' }, RAIL9],
     jump: [0.03, 1.24],
   },
-  { // DEX, the fast one: winds up, swings out round the cones and past NOVA, cuts back in for a quick one on the low rail
-    slot: [[0, 128], [2.3, 128], [4.3, 62], [5.6, 66], [7.2, 74], [8.5, 62], [13, 60]], sway: [4, 2.9],
-    lane: [[800, 0], [930, 6], [1195, 6], [1255, 0], [1530, 0], [1605, 4], [1900, 5], [2060, 2], [2180, 5], [2290, 0]],
-    lines: [{ x0: LOW9.x - 50, x1: LOW9.x, x2: LOW9.x + LOW9.w, x3: LOW9.x + LOW9.w + 60, h: LOW9.h, up: 16, down: 16, grind: 'fishbrain', air: 'jump' }, RAIL9],
+  { // DEX, the fast one: starts well back, winds up, swings out past NOVA, cuts in to grind the brick planter, then drifts and closes again
+    slot: [[0, 150], [1.6, 150], [3.6, 64], [4.8, 46], [6, 66], [7.4, 90], [8.6, 58], [11, 46], [13, 50]], sway: [5, 2.9],
+    lane: [[700, 5], [1150, 5], [1215, BRICK9.lane], [1400, BRICK9.lane], [1500, 4], [2180, 4], [2290, 0]],
+    lines: [{ x0: BRICK9.x - 50, x1: BRICK9.x, x2: BRICK9.x + BRICK9.w, x3: BRICK9.x + BRICK9.w + 56, h: PLANTER_UP, up: 14, down: 14, grind: 'fishbrain', air: 'jump' }, RAIL9],
     jump: [-0.07, 1.08],
   },
-  { // TANK, locked-in grinds: steady at the back, then the whole length of the planter under NOVA's awning
-    slot: [[0, 192], [3, 192], [5, 204], [6.6, 190], [8.6, 194], [13, 196]], sway: [3, 3.7],
-    lane: [[900, 0], [985, -4], [1200, -4], [1300, -3], [1560, -3], [1670, BACK_LANE], [2062, BACK_LANE], [2132, 0]],
+  { // TANK, locked-in grinds: drops a long way back taking it easy, then puts his head down, catches them and takes the whole planter under NOVA's awning
+    slot: [[0, 205], [2.5, 215], [4, 250], [5.6, 196], [7.2, 186], [8.6, 170], [9.5, 190], [13, 180]], sway: [5, 3.7],
+    lane: [[900, 2], [1560, 2], [1670, BACK_LANE], [2062, BACK_LANE], [2132, 0]],
     lines: [{ x0: BOX9.x - 50, x1: BOX9.x, x2: BOX9.x + BOX9.w, x3: BOX9.x + BOX9.w + 56, h: PLANTER_UP, up: 12, down: 12, grind: 'frontside', air: 'jump' }, RAIL9],
     jump: [0.1, 1.17],
   },
 ];
 /** How far behind the front of the pack skater i is at second s. The sway (a few pixels, each to their own slow beat) only starts once the camera has left the close-up. */
-const slot9 = (i: number, s: number): number => { const P = PARTS9[i]; return track(P.slot, s) + P.sway[0] * Math.sin((s * Math.PI * 2) / P.sway[1] + i * 1.7) * ramp01(s, 1.6, 3.2, 'io'); };
+const slot9 = (i: number, s: number): number => {
+  const P = PARTS9[i], w = (s * Math.PI * 2) / P.sway[1] + i * 1.7;
+  // nobody holds a pace exactly: two slow beats on top of the keyed gaps, from the pull-out until they are lining up for the rail
+  return track(P.slot, s) + P.sway[0] * (Math.sin(w) + 0.5 * Math.sin(w * 2.3 + i)) * ramp01(s, 1.6, 3.2, 'io') * (1 - ramp01(s, 7.8, 8.8, 'io'));
+};
 const fk = (sk: SkaterDef, n: number): Pix => once(`fk|${sk.id}|${n}`, () => drawFakie(sk, n));
+/** A pose done fakie: the game's own fakie version (head turned toward travel), to be drawn mirrored. */
+const ffr = (sk: SkaterDef, pose: PoseName): Pix => once(`fg|${sk.id}|${pose}`, () => drawSkater(sk, POSES[pose], true));
 const spin = (sk: SkaterDef, n: number): Pix => once(`spin|${sk.id}|${n % SPIN_FRAMES}`, () => drawSpin(sk, ((n % SPIN_FRAMES) * 360) / SPIN_FRAMES));
 const at9 = (f: Prop, x: number, lane = 0): Sprite => ({ pix: f.pix, x, y: GROUND + lane, ax: f.ox, ay: f.oy });
 const SEC9 = (s: number): number => s / DUR9;
@@ -213,58 +248,57 @@ const SEC9 = (s: number): number => s / DUR9;
 // their old moments, the ending 5 s later; between them the camera stays wide so the street and all four can be read.
 const CAM9: CamKey[] = [
   [0, { x: 6, y: GROUND - 36, z: 2.6, r: -5 }], [SEC9(1.28), { x: -6, y: GROUND - 40, z: 2.3, r: -2 }, 'lin'],
-  [SEC9(2.88), { x: -70, y: 180, z: 1, r: 0 }, 'io'], [SEC9(4 + ADD9), { x: -86, y: 180, z: 1, r: 0 }, 'lin'],
+  [SEC9(2.88), { x: -78, y: 196, z: 1.2, r: 0 }, 'io'], [SEC9(4 + ADD9), { x: -92, y: 196, z: 1.2, r: 0 }, 'lin'],
   [SEC9(5.28 + ADD9), { x: -100, y: 232, z: 1.75, r: 6 }, 'io'], [SEC9(6.4 + ADD9), { x: -84, y: 214, z: 1.4, r: -3 }, 'io'],
   [SEC9(7.44 + ADD9), { x: -40, y: 180, z: 1, r: 0 }, 'io'], [1, { x: 10, y: 196, z: 1.25, r: -4 }, 'in'],
 ];
 const s09: Shot = {
-  id: 'S09', type: 'CU > WS > MS > WS', move: 'tracking; pull-out to reveal the crew; holds wide down the street; dutch push-in on the grind; pull-out; punch on the jump', dur: DUR9, in: 'wipe',
-  note: 'Tight on one skater. Pull out: four of them, each at their own pace. RIO turns fakie, DEX speeds past NOVA, and they play down the street — cones, a low rail, a kicker up to a shop awning, a planter — then take the same rail one after another and launch together.',
+  id: 'S09', type: 'CU > WS > MS > WS', move: 'tracking; pull-out to reveal the crew; follows them down the street; dutch push-in on the grind; pull-out; punch on the jump', dur: DUR9, in: 'wipe',
+  note: 'Tight on one skater. Pull out: four of them, strung out, each at their own pace and never the same distance apart. DEX speeds past NOVA, TANK drops back and catches up, and they play down the street — a low rail, a brick planter, a kicker up to a shop awning, a long planter — then RIO turns fakie and they take the same rail one after another, RIO backwards, and launch together.',
   sound: 'Full beat drops on the pull-out. Wheel rumble, short grind hisses as each takes a line, four stacking up on the rail, silence in the air.',
   cam: (c: Ctx): Cam => { const k = camAt(CAM9, c.t); return { ...k, x: Math.min(W9 - 330, k.x + leadX(c.s)) }; },
   layers: () => city(W9, 0, p => {
     rail(p, RA, RB - RA, RH);
     p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), 780, WALL_TOP + 2);
     // two of the game's shops in the wall's line, and its planters at their feet: nobody goes behind these, so they are part of the street
+    stand(p, prop('ledge', BENCH9.w, PLANTER_UP, { id: 3, look: 'planter-bench' }), BENCH9.x, BACK_LANE);
+    stand(p, prop('ledge', BRICK9.w, PLANTER_UP, { id: 1, look: 'planter-brick' }), BRICK9.x, BRICK9.lane);
+    TUBS9A.forEach((x, k) => stand(p, prop('ledge', 53, PLANTER_UP, { id: k + 4, look: 'planter-tub' }), x, BACK_LANE));
     stand(p, prop('rail', SHOP_A9.w, AWNING_UP, { id: 3, skin: 'awning' }), SHOP_A9.x);
     TUBS9.forEach((x, k) => stand(p, prop('ledge', 53, PLANTER_UP, { id: k, look: 'planter-tub' }), x, BACK_LANE));
     stand(p, prop('rail', SHOP_B9.w, AWNING_UP, { id: 1, skin: 'awning' }), SHOP_B9.x);
     stand(p, prop('ledge', BOX9.w, PLANTER_UP, { id: 2, look: 'planter-box' }), BOX9.x, BACK_LANE);
-    stand(p, prop('ledge', BRICK9.w, PLANTER_UP, { id: 1, look: 'planter-brick' }), BRICK9.x, BACK_LANE);
   }).layers,
   sprites: c => {
     const out: Sprite[] = [], lead = leadX(c.s);
     // things on the skating line that somebody passes behind: drawn in depth order with the skaters (the rail's `at`: 0 = the line itself)
     const items: { at: number; draw: () => void }[] = [];
     const near = (x: number, w: number): boolean => x + w > lead - 900 && x < lead + 700;
-    for (const x of CONES9) if (near(x, 20)) items.push({ at: 0, draw: () => out.push(at9(prop('cone', 11, 13), x - 5)) });
     if (near(LOW9.x, LOW9.w)) items.push({ at: 0, draw: () => out.push(at9(prop('rail', LOW9.w, LOW9.h), LOW9.x)) });
     if (near(KICK9.x, KICK9.w)) items.push({ at: 0, draw: () => out.push(at9(prop('kicker', KICK9.w, KICK9.h), KICK9.x)) });
     for (let i = CAST.length - 1; i >= 0; i--) {
       const { sk, grind, air } = CAST[i], P = PARTS9[i], gap = slot9(i, c.s), x = lead - gap, lane = track(P.lane, x);
-      // the stride keeps time with the street going by, so whoever is making up ground is also skating harder
-      let h = 0, rot = 0, sparkY = -1, pix = frame(sk, ROLL[(Math.floor(c.s * 9 + ((i * GAP - gap) * 9) / V) + i) % 4]);
-      if (i === 0 && x > FAKIE9.from && x <= FAKIE9.to + FAKIE9.turn) {
-        // RIO rolling backwards: the game's own turn frames, then its fakie roll (never a mirrored sprite), then the turn back
-        if (x <= FAKIE9.from + FAKIE9.turn) pix = spin(sk, Math.round(((x - FAKIE9.from) / FAKIE9.turn) * (SPIN_FRAMES / 2)));
-        else if (x <= FAKIE9.to) pix = fk(sk, Math.floor(c.s * 5) % FAKIE_FRAMES);
-        else pix = spin(sk, SPIN_FRAMES / 2 + Math.round(((x - FAKIE9.to) / FAKIE9.turn) * (SPIN_FRAMES / 2)));
-      }
-      if (i === 1 && x > KICK9.x && x <= KICK9.x + KICK9.w) { h = (KICK9.h * (x - KICK9.x)) / KICK9.w; rot = -18; pix = frame(sk, 'roll0'); }   // up the kicker
+      let h = 0, rot = 0, sparkY = -1, pn: PoseName | null = null, turning: Pix | null = null;
+      // RIO turns fakie with the game's own turn frames and stays that way: its fakie roll, and every pose after it done fakie (never a plain mirror)
+      const back = i === 0 && x > FAKIE9.from + FAKIE9.turn;
+      if (i === 0 && x > FAKIE9.from && !back) turning = spin(sk, Math.round(((x - FAKIE9.from) / FAKIE9.turn) * (SPIN_FRAMES / 2)));
+      if (i === 1 && x > KICK9.x && x <= KICK9.x + KICK9.w) { h = (KICK9.h * (x - KICK9.x)) / KICK9.w; rot = -18; pn = 'roll0'; }   // up the kicker
       for (const L of P.lines) {
         if (x <= L.x0 || x > L.x3 + 30) continue;
         const g = L.grind ?? grind, a = L.air ?? air;
-        if (x <= L.x1) { const u = (x - L.x0) / (L.x1 - L.x0); h = lerp(L.h0 ?? 0, L.h, u) + L.up * Math.sin(Math.PI * u); pix = frame(sk, 'jump'); }
-        else if (x <= L.x2) { h = L.h; pix = frame(sk, g); sparkY = GROUND + lane - L.h; }
-        else if (x <= L.x3) { const u = (x - L.x2) / (L.x3 - L.x2); h = L.h * (1 - u) + L.down * Math.sin(Math.PI * u); pix = frame(sk, u < 0.75 ? a : 'fall'); }
-        else pix = frame(sk, 'land');
+        if (x <= L.x1) { const u = (x - L.x0) / (L.x1 - L.x0); h = lerp(L.h0 ?? 0, L.h, u) + L.up * Math.sin(Math.PI * u); pn = 'jump'; }
+        else if (x <= L.x2) { h = L.h; pn = g; sparkY = GROUND + lane - L.h; }
+        else if (x <= L.x3) { const u = (x - L.x2) / (L.x3 - L.x2); h = L.h * (1 - u) + L.down * Math.sin(Math.PI * u); pn = u < 0.75 ? a : 'fall'; }
+        else pn = 'land';
       }
       // the jump: together, but not as one — a frame or two early or late, a few pixels higher or lower
       const js = c.s - JUMP_AT - P.jump[0];
-      if (js > 0) { const u = js / 1.4; h = 64 * Math.sin(Math.PI * u) * P.jump[1]; pix = frame(sk, u < 0.2 ? 'jump' : air); }
+      if (js > 0) { const u = js / 1.4; h = 64 * Math.sin(Math.PI * u) * P.jump[1]; pn = u < 0.2 ? 'jump' : air; }
+      // the stride keeps time with the street going by, so whoever is making up ground is also skating harder
+      const pix = pn ? (back ? ffr(sk, pn) : frame(sk, pn)) : turning ?? (back ? fk(sk, Math.floor(c.s * 5) % FAKIE_FRAMES) : frame(sk, ROLL[(Math.floor(c.s * 9 + ((i * GAP - gap) * 9) / V) + i) % 4])), flip = back && pn !== null;
       out.push({ pix: shadow(), x, y: GROUND + lane + 2 });
       items.push({ at: lane + (h > 0 ? 0.5 : 0.25), draw: () => {
-        out.push({ pix, x, y: GROUND + lane - h, ax: OX, ay: GY, rot });
+        out.push({ pix, x, y: GROUND + lane - h, ax: flip ? 71 - OX : OX, ay: GY, rot, flip });
         if (sparkY !== -1) sparks(out, x - 8, sparkY, c.time + i * 0.3, 6, 2, 26);
       } });
     }

@@ -79,3 +79,22 @@ Judgement call to check: to show the legs at all, the camera now eases back duri
 "It's beautiful, you nailed it! Last edit and we can push it to the game build."
 
 13. "On S08… want the skates a touch higher, you can see the h block is clipping into the rail, think we just scoot the legs up a touch." → both skates and legs lifted 7 skate pixels (`LIFT` in S08), so the H-block sits on top of the rail.
+
+
+### 2026-12-14 — his notes on the revision 5 video (`intro-v2.mp4`) → revision 6
+
+His words, unchanged:
+
+1. "good first pass"
+2. "the skaters all still skate at the same exact speed and same exact distance, it feels unnatural, have they vary"
+   → S09: the gaps are uneven from the first frame (0 / 52 / 150 / 205 behind the front) and keep changing through the shot, between about 40 and 250 px (revision 5 moved them between 58 and 70). DEX starts well back and sprints past NOVA; TANK drops a long way back and catches up; RIO pumps ahead then coasts. Each has two slow beats of their own on top. On the rail they are 50 / 78 / 52 apart, still drifting. Each rides at their own depth on the pavement. The wide part of the shot is held closer (zoom 1.2, was 1) so this can be seen. `PARTS9`, `slot9`, `CAM9`.
+3. "remove those cones in the beggining, i dont want them weaving around like that"
+   → Cones and RIO's slalom removed.
+4. "have them keep fakie and jump into a grind fakie—so maybe he waits longer to start fakie closer to his grind - whatever u think is best."
+   → RIO rides forward until past the taco shop, turns fakie about 1.5 s before the rail (`FAKIE9.from`), and stays fakie: hops on backwards, grinds the rail fakie, pops off fakie, and is fakie in the last jump. Poses are the game's fakie versions (`drawSkater(…, true)`, mirrored), never a plain mirror. S10's freeze still shows him forward.
+5. "i thought we also discussed adding in some of the new city furniture/objects like planters etc … bring in some of the new art and objects from the test levels"
+   → They were in revision 5 but set back against the shops and read as scenery. Now they start as soon as the camera is wide and are ridden: a bench planter, a low rail (RIO, soul), a brick planter (DEX, fishbrain), two tubs, the kicker onto the TACOS awning (NOVA), the long concrete planter under it (TANK), NOODLES with two tubs. Not yet in: apartment blocks and fire escapes (a three-storey block would need the camera to climb), hills, barriers.
+6. "make that first scene where it pans down, more interesting. make it a shop or store front, w the crew standing there too, planters, etc"
+   → S01 is 4.6 s (was 3.6): the tilt lands on a street corner — the TACOS shop under its awning, a planter box and a tub at its foot, a bench planter — with TANK (arms folded) and NOVA at the flyer, DEX down on one knee at the planter doing up a buckle (the next shot), and RIO rolling up from the right. NOVA points at the flyer, and the push-in goes past her arm. New standing poses are cutscene-only (`STAND`, `POINT`, `FOLDED` in `intro.ts`).
+
+The intro is 35.9 s. Checked as stills and strips; not watched in motion and not run inside the game. Videos: `intro-v3*.mp4` (sent to him, not committed).

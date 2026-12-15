@@ -66,3 +66,15 @@ lettering (the game's graffiti fonts are browser-only); no sound (the `sound` li
 **For him to judge:** the tricks chosen (DEX fishbrain on the low rail, NOVA mizou on the awning with a Liu Kang off it, TANK frontside on the planter); RIO fakie for about 6.3 s (`FAKIE9.to` in `intro.ts` shortens it); the pass overlaps for about 0.3 s; the turn reads as a small hop-turn; a chain-link fence now sits behind the rail close-up's approach; S01's opening and flyer close-up change a little more than a gap fill.
 
 **If he approves:** bring `src/cine/**`, `tools/board.ts`, `tools/film.ts` and the `film` script to main — **not the mp4s** (80 MB); update README's status (34.9 s) and `scenes/00-intro.md` as revision 5; measure S09's wider street layer in the game (it builds in 50–85 ms in Node, mid-S08).
+
+## 2026-12-14 — intro revision 6, on the branch `intro-midlayer` (waiting for his review; not on main)
+
+**His notes on the revision 5 video** are in `scenes/00-intro.md` word for word: a good first pass; the four still read as one speed and one spacing; no cones or weaving; RIO should stay fakie into a fakie grind; more of the stage furniture; a more interesting opening — a shopfront with the crew and planters.
+
+**Built:** S09 — uneven, always-changing gaps (40–250 px), own depth per skater, wide part held at zoom 1.2; cones gone; RIO turns fakie 1.5 s before the rail and stays fakie through the grind and the jump; furniture from the first wide second and ridden (low rail, brick planter, kicker to awning, long planter; bench and tubs along the wall). S01 — 4.6 s, tilts down to a shop corner with the crew at the flyer, RIO rolling up, NOVA pointing; push-in as before. Intro 35.9 s. `main` merged into the branch first (0.27.4).
+
+**Sent to him:** `intro-v3.mp4`, `intro-v3-street.mp4` (+ slow), `intro-v3-opening.mp4`, filmed with `npm run film`; kept out of git this time (the four revision 5 mp4s are still on the branch and must not reach main).
+
+**For him to judge:** whether the spread now reads as natural or as too strung out; RIO's fakie hop onto the rail and his fakie soul grind; the crew's standing poses in S01 (new, cutscene-only) and whether DEX's crouch reads as buckling up; S10 still freezes RIO forward.
+
+**If he approves:** as under revision 5, plus: S01 now builds a shop and three planters and S09 a wider dressed street — measure both in the game.
