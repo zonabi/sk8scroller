@@ -78,7 +78,7 @@ Nothing found is on fire.  Device recordings show 58 to 59 fps with no frame ove
 
 Get tester data flowing, put the browser checks in CI, make the gate fast and the layer rule mechanical.  None of these change the game.
 
-- **D1** Runs from the testers' build never reach you (Built in 0.27.1 · collector needs deploying)
+- **D1** Runs from the testers' build never reach you (Done in 0.27.1 · collector live since 2026-12-13)
 - **D2** Nothing stands between a push to main and the testers (Done in 0.27.1)
 - **H1** npm run check takes 4 min 39 s (Done in 0.27.1)
 - **A5** The layer rule is enforced by convention only (Done in 0.27.1)
@@ -89,11 +89,11 @@ Get tester data flowing, put the browser checks in CI, make the gate fast and th
 
 Bake stages, cut a ruleset epoch, pass tuning into the sim, pre-paint stage textures, give the save real migrations.  Do A2 before A1 so shipped stages survive the cleanup.
 
-- **A2** Shipped stages are regenerated from pattern code, not stored
-- **A1** Old behaviours never retire: 56 legacy switches and growing
-- **A3** The core reads one global, mutable CFG
-- **P1** Feature textures are still painted and uploaded mid-run
-- **D3** Save data is prototype-grade
+- **A2** Shipped stages are regenerated from pattern code, not stored (Done in 0.30.0)
+- **A1** Old behaviours never retire: 56 legacy switches and growing (Waiting on his go: it ends replaying recordings from before the epoch)
+- **A3** The core reads one global, mutable CFG (Done in 0.30.0 · switches are still numbers, the STAGES proxy goes with A1)
+- **P1** Feature textures are still painted and uploaded mid-run (Done in 0.30.0 for stages · no atlas yet)
+- **D3** Save data is prototype-grade (Done in 0.30.0 · the native store itself comes with the Capacitor build)
 
 ### Later: before a store release
 
@@ -121,7 +121,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### A2. Shipped stages are regenerated from pattern code, not stored
 
-**Severity High · Value 5/5 · Effort Medium**
+**Severity High · Value 5/5 · Effort Medium · Done in 0.30.0**
 
 - **Evidence.**  A stage is a seed plus a pattern pool (core/stage.ts).  The agent guide says a change to any pattern a stage draws on means a new seed search and new star targets, and a test fails when a target is stale.  Six stages exist; docs/concept holds art for five cities.
 - **Why it matters.**  Every pattern edit can silently move every shipped stage: its layout, its pick-ups, its star targets and the validity of players' saved stars.  At 6 stages this is a chore.  At 15 to 30 it blocks pattern work, and after launch it changes levels players have already learned.
@@ -129,7 +129,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### A3. The core reads one global, mutable CFG
 
-**Severity High · Value 4/5 · Effort Medium**
+**Severity High · Value 4/5 · Effort Medium · Done in 0.30.0**
 
 - **Evidence.**  CFG is a module-level object that sim, level and bot read at use.  withTuning() and GameScene.makeSim swap its contents for a replay and restore them afterwards.  Tests assign to it and reset it in hooks.  Every value is typed number, including the on/off switches.
 - **Why it matters.**  Two sims with different tuning cannot exist in one process, so side-by-side rescoring, ghost replays and a replay viewer inside a live session all depend on swap-and-restore discipline.  A missed restore corrupts later runs without an error.
@@ -179,7 +179,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### P1. Feature textures are still painted and uploaded mid-run
 
-**Severity Medium · Value 4/5 · Effort Medium**
+**Severity Medium · Value 4/5 · Effort Medium · Done in 0.30.0 (stages)**
 
 - **Evidence.**  featureTexture() keys rails, ledges and kickers by feature id.  GameScene.draw() calls it the first time a feature scrolls in, which paints the sprite in JavaScript and uploads a new GPU texture, then removes it about half a second after the feature leaves.  With maxTextures: 1, every distinct texture is also its own draw call.
 - **Why it matters.**  This is the pattern the performance rules forbid (nothing generated mid-run).  Recordings show no frame over 33 ms yet, but the median worst frame is 29 ms on the iPhone, and apartment blocks are the largest sprites.  It is the most likely source of the remaining uneven frames, though that is not proven.
@@ -245,7 +245,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### D3. Save data is prototype-grade
 
-**Severity High · Value 4/5 · Effort Medium**
+**Severity High · Value 4/5 · Effort Medium · Done in 0.30.0**
 
 - **Evidence.**  The save is one localStorage blob (storage.ts).  Versioning is ad hoc: v: 2 for the XP curve, and a stageSet number that drops all stars and bests when it changes.  Only the stage field is validated on load.  The file lives in src/game and has no tests.
 - **Why it matters.**  Fine while every player is a tester.  After launch, a stage-set bump erases progress, a malformed value can reach the menu, and iOS can evict web storage for a wrapped app.

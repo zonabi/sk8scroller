@@ -4,7 +4,7 @@ import type { BakedStage } from '../baked';
 
 export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
   "stage1": {
-    id: "stage1", seed: 98, version: "0.29.0",
+    id: "stage1", seed: 98, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"cone","x":500,"w":8,"h":10},
@@ -91,7 +91,7 @@ export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
     ],
   },
   "nyc2": {
-    id: "nyc2", seed: 67, version: "0.29.0",
+    id: "nyc2", seed: 67, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"rail","x":500,"w":363,"h":24},
@@ -215,7 +215,7 @@ export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
     ],
   },
   "nyc3": {
-    id: "nyc3", seed: 257, version: "0.29.0",
+    id: "nyc3", seed: 257, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"ledge","x":500,"w":157,"h":16},
@@ -372,7 +372,7 @@ export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
     ],
   },
   "atx1": {
-    id: "atx1", seed: 213, version: "0.29.0",
+    id: "atx1", seed: 213, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"rail","x":500,"w":485,"h":25},
@@ -458,7 +458,7 @@ export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
     ],
   },
   "atx2": {
-    id: "atx2", seed: 805, version: "0.29.0",
+    id: "atx2", seed: 805, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"rail","x":500,"w":285,"h":34,"h2":18},
@@ -580,7 +580,7 @@ export const BAKED_SET2: Readonly<Record<string, BakedStage>> = {
     ],
   },
   "atx3": {
-    id: "atx3", seed: 22, version: "0.29.0",
+    id: "atx3", seed: 22, version: "0.30.0",
     knobs: {"stageSet":2,"stageBlocks":1,"stageHills":1,"planters":1,"planterTubs":1,"pickups":1,"groundLines":1},
     features: [
       {"id":1,"kind":"ledge","x":500,"w":259,"h":16},

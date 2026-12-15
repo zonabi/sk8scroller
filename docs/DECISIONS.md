@@ -2,6 +2,32 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — The review's second batch: baked stages, tuning passed in, stage art painted up front, a careful save (0.30.0)
+- **ER-A2. A baked stage is used only while the layout switches are what they were at the bake** (`LAYOUT_KNOBS` in
+  `core/baked.ts`: stage set, blocks, hills, planters, tubs, pick-ups, ground rails), the seed is the stage's own and
+  `stageBaked` is on; otherwise the generator lays it out, as before. Physics knobs are deliberately not in that list, though
+  the generator reads them for landing room (T-37): a shipped stage stays put when a feel number moves, and the bots and the
+  review say whether it still plays. `stageBaked` has LEGACY 0, so every recording made before today replays on a generated
+  stage: all 105 golden runs do. **Procedural levels are not given up** (he asked): the generator is the authoring tool
+  (`npm run bake`), the endless courses are generated every run, and an unbaked stage plays straight from its seed — so a daily
+  or random stage is a `StageDef` with a seed and nothing stored. No test compares baked data with the generator: that would
+  fail the day a pattern changes, which is the day baking is for; `npm run bake` reports drift instead, and re-baking is by name.
+  Stars are kept when one stage is re-baked (it is still that stage); `npm run retarget` moves its second star and DECISIONS
+  should say so when it does. What would change our mind: wanting hand-edited stages — then the data wants an editor, not a tool.
+- **ER-A3. The sim's tuning defaults to the live `CFG` object itself, not a copy**, so the tuning panel and every test that
+  assigns to `CFG` work as they did, and only a sim handed its own tuning is independent. The view still swaps `CFG` for a
+  replay (it reads view knobs from it in many places); the analysis code (`core/review.ts`, `core/replay.ts`) still reads the
+  live values. A test plays two sims under different rules step for step against the same two run alone.
+- **ER-P1. A stage's textures are kept for the whole scene and across a retry, and dropped when another stage or course
+  starts** (a tag of stage id and layout). Measured in headless Chrome: New York 3 holds 68 feature textures from the first
+  frame to the last (99 features: cones and barriers are one each, plain rails share by shape); before, each was painted and
+  uploaded as it scrolled in and removed half a second after it left. Not measured: what this does to frame times on his
+  devices — his next stage recordings will say. No atlas yet: with `maxTextures: 1` each texture is still its own draw call.
+- **ER-D3. The save stayed in `src/game/storage.ts`** (pure functions, tested; moving it to `core` buys nothing while the
+  lint already lets tests reach it). A blob put aside is never overwritten by a later one: the first is the one worth having.
+- **ER-A1 was not done: it is the one item of the batch that is big and risky** (his rule). It ends replaying old recordings
+  on `main`. The card in BACKLOG says what to ask him.
+
 ## 2026-12-15 — The menu is two screens of the same pieces; progress belongs to the skater (0.29.0)
 His notes: the level is tied to the skater chosen; the select screen loses the level, the course sticker and the footer; after
 picking a skater their tag slides aside, the others fan out behind it, and the space shows the skater's numbers and a map of
