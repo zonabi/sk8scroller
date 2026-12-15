@@ -6,7 +6,7 @@ How feel changes are made on this project, and the record of each one.
 
 1. **Evidence first.** Find the note in recorded runs (`npm run replay -- --all`) and state it as a number.
 2. **One change, one ID, one commit.** Commit subject starts with the ID (`P-03: …`), so `git revert` or `git log --grep P-03` isolates it.
-3. **Every change sits behind a switch** in `src/core/config.ts`: a key in `DEFAULTS` (the new behaviour), the pre-change value in `LEGACY`, and a `KNOBS` entry so it appears in the tuning panel.
+3. **Every change sits behind a switch** in `src/core/config.ts` while it is on trial: a key in `DEFAULTS` (the new behaviour), the pre-change value in `TRIAL_OFF`, and a `KNOBS` entry so it appears in the tuning panel. (Until 0.30.0 the table was `LEGACY` and switches were never removed; ruleset 2, 0.31.0, retired them all — see DECISIONS 2026-12-15. The IDs and rows below are the history; a switch named in them may no longer exist. Once a change is settled, delete its switch.)
 4. **Old runs must still replay exactly.** `npm run replay -- --verify` (part of `npm run check`) replays the committed sessions in `tests/golden-runs/` under their own settings. A mismatch means a change leaked outside its switch.
 5. **Predict, then confirm.** Where possible, count how many recorded incidents the change would have prevented before shipping; after the next session, compare.
 6. **The player decides.** Status moves `trial → kept / tuned / reverted` only on the player's word. A reverted change keeps its switch (default off) until it is clear it won't come back, then the code is removed.
@@ -17,7 +17,7 @@ How feel changes are made on this project, and the record of each one.
 |---|---|
 | Try the game without one change | Menu → *tuning* → flip its switch. Applies to the next run, on that device only. |
 | Compare against the game before all changes | Tuning → *everything as before*. |
-| Make a rollback permanent | Set the key's `DEFAULTS` value to its `LEGACY` value, note it here. |
+| Make a rollback permanent | Set the key's `DEFAULTS` value to its `TRIAL_OFF` value, note it here. |
 | Remove a change entirely | `git revert` the `P-xx` commit. |
 | See what a run was played with | `npm run replay -- <file>` lists settings that differ from the current game. |
 

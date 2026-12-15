@@ -2,6 +2,36 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — Ruleset 2: the old behaviours are retired (ER-A1, 0.31.0)
+His go: "Yes proceed w A1 and yes keep your suggestion switches". What that turned into:
+- **Deleted, each frozen at its default:** 20 on/off switches (`railTrickPicksGrind`, `allSlotsFromStart`, `fakieEnabled`,
+  `airTurn`, `railEndJump`, `railDrop`, `apartments`, `kickerJump`, `distancePoints`, `stageBlocks`, `pickups`, `groundLines`,
+  `stageHills`, `planters`, `stageSet`, `starPickups`, `grabHold`, `comboDistinct`, `starFlawless`, `starCombo`), the `LEGACY`
+  table, stage set 1 with its pools, `layOutStage`, `layOutPool`, the first hill and pick-up placers, `scoreTargetWas`, the
+  `STAGES` proxy, `legacyLevel` on tricks. `level.ts` 1,680 → 1,422 lines, `stage.ts` 306 → 187, the two big test files
+  3,331 → 2,868.
+- **Kept as switches on his word:** `portrait`, `touchLayout`, `planterTubs`, the STEPS trial ledges. **Left by my choice:**
+  `stageBaked` (new, and the bake tool's way to the generator); the view-only switches `viewFill`, `padColors`, `soundSet`
+  (no rule reads them, no recording depends on them, and taking them out is view work with nothing to verify it but stills);
+  every numeric knob whose 0 still means "off" (`coyoteMs`, `pushBoost`, `rushMs`…): those are tuning, and the panel still
+  offers them.
+- **The first star is a flawless run, full stop.** `starCombo(def)` stays as a function because the bot reports measure the
+  ×4/×5/×6 goal; it is no longer a star.
+- **Which recordings replay.** A recording now carries `ruleset`. One without it is taken as ruleset 2 when it was played
+  with every retired rule switch at its frozen value (`RETIRED`, `rulesetOf`) — in practice a run on the defaults from 0.27.0
+  on. All 22 of his runs from 0.27.0–0.27.4 replay to the same score, so his recent play is not lost; about 180 older runs in
+  `runs/` are ruleset 1 and replay only on the tag `v0.30.0`. The star switches are not in `RETIRED`: a star is worked out
+  after the run and decides nothing a replay checks.
+- **The golden set was seeded again:** 30 bot runs through the game's own recorder (`npm run golden`: 12 on the endless and
+  test courses, 18 stage runs to the finish by the climbing, collecting and variety bots, skaters and levels turned about)
+  and 8 of his runs (three on the iPhone, five on the Mac; all six stages; one quit early). The 105 old ones are in the
+  tag. Bot runs are weaker evidence than human ones — a bot never presses late or mashes — so human runs of ruleset 2 should
+  be added as they come.
+- **Evidence that no rule moved:** `npm run sim` prints the same report line for line before and after; `npm run bake` says
+  all six stored stages are still exactly what the generator lays; `npm run retarget` finds every second star current.
+- What would change our mind about epochs: needing to compare play across them often. Then keep a `tools/` script that checks
+  out the tag into a worktree and replays there, rather than carrying the old rules again.
+
 ## 2026-12-15 — The review's second batch: baked stages, tuning passed in, stage art painted up front, a careful save (0.30.0)
 - **ER-A2. A baked stage is used only while the layout switches are what they were at the bake** (`LAYOUT_KNOBS` in
   `core/baked.ts`: stage set, blocks, hills, planters, tubs, pick-ups, ground rails), the seed is the stage's own and

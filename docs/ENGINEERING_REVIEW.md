@@ -90,7 +90,7 @@ Get tester data flowing, put the browser checks in CI, make the gate fast and th
 Bake stages, cut a ruleset epoch, pass tuning into the sim, pre-paint stage textures, give the save real migrations.  Do A2 before A1 so shipped stages survive the cleanup.
 
 - **A2** Shipped stages are regenerated from pattern code, not stored (Done in 0.30.0)
-- **A1** Old behaviours never retire: 56 legacy switches and growing (Waiting on his go: it ends replaying recordings from before the epoch)
+- **A1** Old behaviours never retire: 56 legacy switches and growing (Done in 0.31.0: ruleset 2 · 20 switches and `LEGACY` gone · four kept on his word)
 - **A3** The core reads one global, mutable CFG (Done in 0.30.0 · switches are still numbers, the STAGES proxy goes with A1)
 - **P1** Feature textures are still painted and uploaded mid-run (Done in 0.30.0 for stages · no atlas yet)
 - **D3** Save data is prototype-grade (Done in 0.30.0 · the native store itself comes with the Capacitor build)
@@ -113,7 +113,7 @@ Break up GameScene and level.ts, add interpolation, split the bundle, add crash 
 
 #### A1. Old behaviours never retire: 56 legacy switches and growing
 
-**Severity High · Value 5/5 · Effort Medium**
+**Severity High · Value 5/5 · Effort Medium · Done in 0.31.0**
 
 - **Evidence.**  config.ts holds 110 tuning keys, 56 LEGACY values and 96 tuning-panel knobs.  sim.ts and level.ts branch on them throughout (CFG.comboDistinct, CFG.grabHold, CFG.apartments, CFG.stageBlocks and so on).  The 105 golden runs require every pre-change behaviour to keep replaying exactly.
 - **Why it matters.**  Each new rule must be written to coexist with every earlier one, and each is another path the tests have to cover.  level.ts already carries three generations of stage layout side by side (layOutStage, layOutPool, layOutActs; HILL and HILL2 tables; layPickups and layPickups2; dress and dress2).  This is the main reason core files are hard to read.
