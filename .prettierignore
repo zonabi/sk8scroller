@@ -11,9 +11,3 @@ package-lock.json
 *.html
 *.yml
 *.toml
-
-# In flight on the branch intro-midlayer (2026-12-12): formatting these on main would make that branch conflict line by
-# line. Whoever merges it removes these three lines and runs `npm run format`.
-src/cine
-tools/board.ts
-tools/film.ts
