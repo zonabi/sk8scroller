@@ -1,7 +1,7 @@
 {
   "name": "sk8scroller",
   "private": true,
-  "version": "0.28.0",
+  "version": "0.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -28,6 +28,7 @@
     "check:fast": "npm run typecheck && npm run lint && npm run test && npm run sim -- 20 && npm run replay -- --verify",
     "shots": "npm run build && node tools/shot.mjs",
     "phone": "npm run build && node tools/phone.mjs",
+    "menu": "npm run build && node tools/menu.mjs",
     "perf": "npm run build && node tools/perf.mjs",
     "qa": "npm run build && node tools/qa.mjs"
   },

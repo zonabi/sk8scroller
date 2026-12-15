@@ -6,6 +6,8 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## Needs human playtest (agents append observations here)
 
+- **0.29.0 (2026-12-15), the menu's two screens and progress per skater: seen in emulated stills and tapped by a tool only.** *The slide* (tag aside, the others fanned behind, sheet and map arriving): is 0.36 s the right length, does it read on a phone? *The fan:* are the three strips easy to hit with a thumb, and is it clear they are the other skaters? *The map:* pins and labels at phone size; is "SKATE LAB" the right name for the endless and test courses; are the three "soon" cities welcome? *Stars per skater:* does starting a second skater at 0 stars feel like more game or like lost progress? *SKATE! on the first screen* starts a run without showing the map: right, or should it open the skater's screen first? *The how-to card* as a paper sticker: does it belong now, and should pause and settings follow? Nothing here has been on a real device.
+
 - **The frame beat (T-35a, T-35b): played by him and settled 2026-12-14, 0.27.4.** "It feels good again", on the Mac in Safari and Chrome, on the laptop's own screen, and on the iPhone; the numbers agree (DECISIONS 2026-12-14, outcome) and are the bar in CLAUDE.md. Still his to do when he has it in hand: one run on the iPad (120 Hz: `(two in a row)` should stay near 0). Watch, not act: a rough first 10 s on the first Safari run after a page load (one run, 171 ms worst), and the handful of uneven frames that follow late frames on the phone.
 - **Run collector: deployed and confirmed 2026-12-13** (`https://sk8scroller-runs.zonabi.workers.dev`): his AUSTIN 1 run on the Pages build came down with `npm run pull`. Not yet seen: a run from a phone, and the queue when a phone is offline. What the card said before:
 - ~~**[H] Deploy the run collector (ER-D1, 0.27.1) — about five minutes, needs his Cloudflare login.**~~ Steps in `collector/README.md`: create the KV namespace, set the read token, `wrangler deploy`, then the repo variable `RUN_COLLECTOR_URL` on GitHub and `.env.local` on the Mac. Until then the testers' build behaves as before (runs stay on the device). After: `npm run pull`. The worker is tested against a stand-in for KV and end to end against a local copy, never on Cloudflare itself — the first real run through it is the test.
@@ -76,6 +78,14 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 - [x] **ER-H2 formatter and linter** (2026-12-12). Prettier at 140 columns over `src` (not `src/cine` yet), `tests`, `tools`, `collector`; ESLint; both in `check`. 25 data tables kept as rows.
 - [x] **A new player starts on AUSTIN 1** (2026-12-13, 0.27.2, his call). `DEFAULT` in `game/storage.ts`: course `stage`, stage `atx1` (was the endless STREET, with NEW YORK 1 as the stage picked). Saves that exist keep what they had picked. The tools' links name their course now.
 - [x] **ER-D2 browser checks and tags in CI** (2026-12-12). qa ×4, perf ×3, review gate the publish; `v<version>` tags.
+
+- [x] **UI-01 The crew renamed** (2026-12-15, 0.29.0): CRUZ, ROB, MARIA, SHEA, ids included, old saves and recordings carried (`FORMER_IDS`).
+- [x] **UI-02 Progress per skater** (0.29.0): level, best, stars and stage bests are each skater's own; save v3, `migrateSave` tested.
+- [x] **UI-03 The menu as two screens** (0.29.0): crew row cleaned up (no level, no course sticker, no footer; HOW TO PLAY left of SKATE! sideways; tuning under settings, experimental); a skater's screen with the slide and fan, the skater's sheet, the map with city pins and stage tickets, the SKATE LAB for the endless and test courses. `npm run menu`.
+- [x] **UI-04 How to play redrawn** (0.29.0) as a paper sticker, in four headed groups, with stages, stars, pick-ups, the push before a ramp and per-skater levels added.
+- [ ] **UI-05 Pause and settings in the sticker look**, to match the how-to card (they still wear the dark sheet).
+- [ ] **UI-06 End of a stage.** He named it for this round of polish (2026-12-15) and it is untouched: the results could show the skater's tag, the XP bar filling toward the next level and what it unlocks, the stars landing one by one, and the next stage's ticket.
+- [ ] **UI-07 The stage title card** could carry the skater's own best and stars on that stage more loudly, and say whose run it is.
 
 ## M1 — Feel
 

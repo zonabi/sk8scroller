@@ -18,7 +18,7 @@ import { CAM_MAX, World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
 import { bindFlag, downloadLastRun, playback, saveRun } from './recording';
-import { loadSave, starsGot, writeSave } from './storage';
+import { loadSave, peekProgress, progressOf, starsGot, writeSave } from './storage';
 import {
   PICKUP_KEYS,
   SPRITE,
@@ -240,7 +240,7 @@ export class GameScene extends Phaser.Scene {
       (q.has('card') || !(q.has('bot') || q.has('replay') || q.has('seed') || q.has('course') || q.has('stage')))
     ) {
       const fresh = !cityReady(this, this.city),
-        got = loadSave().stages[st.id];
+        got = peekProgress(loadSave()).stages[st.id];
       // "back" in its corner, or ESC, is the way out to the menu: the run has not begun, so nothing is recorded and nothing is saved
       const back = (): void => {
         if (!this.card || this.card.going || this.cardBack) return;
@@ -307,7 +307,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = new Sim({
       seed,
       skater: this.skater,
-      playerLevel: levelForXp(save.xp),
+      playerLevel: levelForXp(peekProgress(save).xp),
       longRail: q.has('rail'),
       course: wantTutorial ? 'tutorial' : picked,
       stage: q.get('stage') ?? save.stage,
@@ -1543,7 +1543,7 @@ export class GameScene extends Phaser.Scene {
         device: `${navigator.userAgent} · ${screen.width}x${screen.height}@${devicePixelRatio} · Z${Z} · ${V.portrait ? 'upright' : 'sideways'} ${AW}x${AH} x${V.s.toFixed(2)}`,
         seed: this.seed,
         skaterId: this.skater.id,
-        playerLevel: levelForXp(loadSave().xp),
+        playerLevel: levelForXp(peekProgress(loadSave(), this.skater.id).xp),
         longRail: new URLSearchParams(location.search).has('rail'),
         course: this.sim.level.course,
         ...(this.sim.stage ? { stage: this.sim.stage.id } : {}),
@@ -1575,15 +1575,17 @@ export class GameScene extends Phaser.Scene {
         if (!file) note.button(downloadLastRun);
       });
     }
+    // what the run earned goes to the skater who skated it (0.29.0): level, best and stage results are each skater's own
     const save = loadSave(),
+      mine = progressOf(save, this.skater.id),
       total = this.sim.totalScore,
-      before = levelForXp(save.xp);
+      before = levelForXp(mine.xp);
     const real = !this.bot && !playback;
     const gained = real ? xpFromRun(total, this.sim.s.t) : 0;
-    save.xp += gained;
-    save.best = Math.max(save.best, real ? total : 0);
-    writeSave(save);
-    const after = levelForXp(save.xp);
+    mine.xp += gained;
+    mine.best = Math.max(mine.best, real ? total : 0);
+    if (real) writeSave(save);
+    const after = levelForXp(mine.xp);
     // couldn't hold 60fps for a good part of a real run → one zoom step lower from the next launch; a few clean runs → back up (quality.ts)
     const cap = loadZCap(),
       capNow = zCapAfterRun(cap, { runMs: this.runMs, slowMs: this.slowMs, z: Z, bot: !real });
@@ -1603,7 +1605,7 @@ export class GameScene extends Phaser.Scene {
       const names: string[] = [];
       for (let l = before + 1; l <= after; l++) names.push(...unlocksAt(l).map(t => t.name));
       fit(
-        graf(this, AW / 2, y + oy, `LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), {
+        graf(this, AW / 2, y + oy, `${this.skater.name} · LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), {
           font: 'piece',
           size: 20,
           fill: [PAL.green, PAL.cyan],
@@ -1642,11 +1644,11 @@ export class GameScene extends Phaser.Scene {
       const stars = stageStars(st, r),
         labels = goalLabels(st);
       if (real) {
-        // each star stays earned once it has been: the title card and the course sheet show which ones you have
-        const old = save.stages[st.id],
+        // each star stays earned once it has been: the title card and the skater's screen show which ones you have
+        const old = mine.stages[st.id],
           had = starsGot(old),
           got = stars.map((on, i) => on || had[i]);
-        save.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(old?.best ?? 0, total), got };
+        mine.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(old?.best ?? 0, total), got };
         writeSave(save);
       }
       // which stage this was, on its own strip of tape clear of the piece under it

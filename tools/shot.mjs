@@ -163,17 +163,13 @@ for (const [name, x] of [
 for (let i = 0; i < 200 && !(await page.evaluate(() => window.__sk8.scene.getScene('game').sim?.s.finished)); i++) await wait(50);
 await wait(1200);
 await page.screenshot({ path: `${out}/stage-clear.png` });
-// T-18: the course sheet, and an Austin stage (hills, planters, pick-ups)
-await page.goto('http://localhost:4179/?bot&seed=7&course=street');
+// the skater's screen: their card, what they have earned, the map and the stages (0.29.0; `npm run menu` shows it on every kind of screen)
+await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=atx2');
 await wait(1500);
-await page.evaluate(() =>
-  window.__sk8.scene
-    .getScene('menu')
-    .children.list.find(o => o.type === 'Graphics' && o.input)
-    ?.emit('pointerdown'),
-);
+await page.evaluate(() => window.__sk8.scene.getScene('menu').showSkater());
 await wait(500);
-await page.screenshot({ path: `${out}/courses.png` });
+await page.screenshot({ path: `${out}/skater.png` });
+// an Austin stage (hills, planters, pick-ups)
 await page.goto('http://localhost:4179/?bot&seed=7&course=stage&stage=atx2');
 await wait(1500);
 await page.keyboard.press('Space');

@@ -17,6 +17,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run qa` — builds and plays its scenarios (desktop, phone sideways, phone upright) in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
 - `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.** `VIEW=phone npm run perf` and `VIEW=upright npm run perf` do the same on an iPhone-sized touch screen.
 - `npm run phone` — screenshots on an emulated iPhone, sideways and upright, to `shots/phone-*.png`: menu, a run, a third-floor balcony, the results, and the phone being turned mid-run. Look at them after any change to layout or HUD.
+- `npm run menu` — the menu's two screens (the crew, a skater's screen), the slide between them and the how-to card, on a desktop, a phone both ways up and a tablet, to `shots/menu-*.png`; then it taps every tag, pin and ticket and fails if one does not land. Look at them after any change to `MenuScene.ts`, `map.ts` or the how-to card.
 - `npm run sprites` — dumps every skater pose to `shots/sprites.png`. Look at it after touching `src/game/art/`.
 - `npm run cities` — repaints the concept art for the planned cities into `docs/concept/` and for terrain (see `docs/CITIES.md`, `docs/TERRAIN.md`). Concept only: the game does not use it.
 - `npm run mockups` — paints the review sheets for ideas he asked to see before building (`docs/concept/slopes-bends.png`, `docs/concept/ledge-planters.png`), from the game's own art. Concept only, like `cities`.
@@ -33,7 +34,7 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 ```
 src/core/   Game rules. Pure TypeScript. NO Phaser, NO DOM, NO Math.random, NO Date.
 src/game/   Phaser scenes, input, textures, storage. NO game rules.
-tests/      vitest: core, plus the few pure modules outside it (game/quality.ts, collector/).
+tests/      vitest: core, plus the few pure modules outside it (game/quality.ts, game/storage.ts, collector/).
 tools/      sim.ts (bot fairness report), shot.mjs (screenshots).
 ```
 
@@ -56,7 +57,9 @@ do not silence it (the one `eslint-disable` in core is the timestamp on a saved 
 | Feel / tuning numbers | `src/core/config.ts` (never inline magic numbers). `CFG` is live and mutable — the tuning panel overrides it — so read `CFG.x` at use, never cache it |
 | Combo scoring | `comboValue` / `comboMult` in `src/core/sim.ts`: tricks add their points (repeats decay), times the number of DIFFERENT tricks in the combo up to `comboMultCap`; a combo banks after `comboGrace` on the street. A held grab (`grab: true` in `tricks.ts`, `Input.trickDown`) earns per second held. Scoring switches do not change a run's path, so a recording can be rescored under new values to compare (see S16 in `PLAYTEST.md`) |
 | Add a trick | `src/core/tricks.ts` (+ row in `docs/TRICKS.md`) |
-| Add a skater | `src/core/skaters.ts` |
+| Add a skater | `src/core/skaters.ts`. An id is for good: saves and recordings carry it (a renamed skater goes in `FORMER_IDS` there, as the 2026-12-15 rename did) |
+| The menu: the crew, a skater's screen, the map | `src/game/MenuScene.ts` is both screens (`crew` and `skater`: the same pieces, placed twice; `arrange` moves between them). The map's continents and where each city's pin goes are `src/game/map.ts` (looks only: which cities have stages comes from `core/stage.ts`, and a city in `PLACES` without stages is drawn as "soon"). Tools find things to tap in `MenuScene.spots` |
+| What a skater has earned (level, best, stars) | `src/game/storage.ts`: progress is kept per skater (`Save.skaters`, `progressOf` to write, `peekProgress` to read), since 0.29.0. `migrateSave` is pure and tested (`tests/storage.test.ts`): a change to the save's shape goes through it with a new `v` |
 | Tutorial lessons | `src/core/tutorial.ts` (what each lesson lays out and what passes it) + `src/game/tutorialText.ts` (the prompt for pads / keys / zones) |
 | Stages (finish line, checkpoints, stars) | `src/core/stage.ts` — a stage is data (`STAGES`); `blockSeed` is the layout with buildings in it (T-23b, `CFG.stageBlocks`, pool `STAGE_BLOCKS` in `level.ts`); the rules are in `core/sim.ts` (`step` → `checkpoint` / `respawn` / `finish`), the layout in `Level.layOutStage`, the flags, gate and crew pals in `GameScene.buildStage`. `npm run sim` checks the bot finishes every stage without a restart |
 | Stage sets | `CFG.stageSet` picks which six layouts `STAGES` is (`STAGES_V1`, `STAGES_V2` in `core/stage.ts`; `STAGES` is a proxy that follows the switch — never copy it into a constant). Set 2 stages are acts plus a finale; their second-star targets are the climbing bot × 1.25 and a test fails when one is stale, so a change to any pattern a stage draws means a new seed search and new targets. Saves keep stars per set (`STAGE_SET` in `game/storage.ts`) |
@@ -76,9 +79,9 @@ do not silence it (the one `eslint-disable` in core is the timestamp on a saved 
 | Skater look / poses | `src/game/art/skater.ts` — poses are data (hip, feet, hands; IK does the rest) |
 | Scenery, rails, obstacles | `src/game/art/world.ts` |
 | Any text or UI | `graf()` in `src/game/ui.ts` — never raw `scene.add.text` with a system font |
-| Menus over the game (how to play, pause, settings) | HTML sheets: `src/game/panels.ts` + `howto.ts` / `pause.ts`, styled by `.panel` in `index.html`. Only open on the menu or while paused |
+| Menus over the game (how to play, pause, settings) | HTML sheets: `src/game/panels.ts` + `howto.ts` / `pause.ts`, styled by `.panel` in `index.html`. Only open on the menu or while paused. The how-to card is a paper sticker like the menu's name tags (`#how`); the tuning panel opens from settings, marked experimental |
 | HUD, layout | `src/game/` scenes — palette is `PAL` in `view.ts`, stay inside it. Positions go in `GameScene.placeHud()` |
-| How the picture fits the screen: wide phones, phone zoom, portrait | `measure()` in `src/game/view.ts` (the only place that decides it); knobs `viewFill` `viewZoom` `playerAt` (T-33) and `portrait*` (T-34) in `config.ts`. The deck under an upright game is drawn in `placeHud()`, its pads placed in `pads.ts` `geom()`; the upright menu is the `tall` branch at the top of `MenuScene.create` |
+| How the picture fits the screen: wide phones, phone zoom, portrait | `measure()` in `src/game/view.ts` (the only place that decides it); knobs `viewFill` `viewZoom` `playerAt` (T-33) and `portrait*` (T-34) in `config.ts`. The deck under an upright game is drawn in `placeHud()`, its pads placed in `pads.ts` `geom()`; the menu lays both its screens out for upright and sideways at the top of `MenuScene.create` (`tall`, `big`, `wide`) |
 | The game loop's beat (how much time a frame hands to the sim) | `snapDelta` in `src/game/pacing.ts` (pure, tested in `tests/pacing.test.ts`), called where `GameScene.update` feeds the accumulator; knob `frameSnapMs`. The picture is the latest step, not a blend of two: see DECISIONS 2026-12-14 before changing either |
 | Run recording / analysis | `src/core/replay.ts` (pure), `src/game/recording.ts`, collector in `vite.config.ts`, CLI in `tools/replay.ts` |
 | Story, cutscenes, storyboards | Start at `docs/story/README.md`. Scenes are data in `src/cine/scenes/`; engine, close-up art and lettering in `src/cine/` (pure TypeScript like `core/`: no Phaser, no DOM except `player.ts`). The intro plays in the game through `src/game/IntroScene.ts` (boot → intro → menu; `?nointro` skips it, `?intro` forces it, and `?bot` / `?seed` / `?replay` never show it); `cine.html` is the dev-only animatic player |

@@ -64,17 +64,45 @@ function body(v: View): string {
 }
 
 // the numbers are the live tuning, so the card never disagrees with the game (or with the tuning panel)
-const tips = (): string[] => [
-  'Jump onto a rail or ledge to <b>grind</b>. Keep the needle in the green with ◀ ▶.',
-  'Press a trick button just before you touch a rail to <b>pick your grind</b>; press another on the rail to <b>switch up</b>.',
-  'Tricks need air: land before one finishes and you <b>slam</b>. Jam trick buttons on a rail and you fall.',
-  ...(CFG.grabHold
-    ? ['<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.']
-    : []),
-  CFG.comboDistinct
-    ? `String <b>different</b> tricks together: each new one raises the <b>combo</b> multiplier, up to ×${CFG.comboMultCap || 8}; repeats add points but not the multiplier. It banks ${CFG.comboGrace < 0.6 ? 'a moment' : 'about a second'} after you land.`
-    : 'String tricks together. The <b>combo</b> banks about a second after you land.',
-  `<b>Fakie</b> (rolling backwards) scores ${Math.round(CFG.fakieBonus * 100)}% more${CFG.comboDistinct ? ', and a trick done fakie counts as a different trick' : ''}.`,
+const tips = (): [title: string, lines: string[]][] => [
+  [
+    'THE BASICS',
+    [
+      'Jump onto a rail or ledge to <b>grind</b>. Keep the needle in the green with ◀ ▶.',
+      'Press a trick button just before you touch a rail to <b>pick your grind</b>; press another on the rail to <b>switch up</b>.',
+      'Tricks need air: land before one finishes and you <b>slam</b>. Jam trick buttons on a rail and you fall.',
+      ...(CFG.pushJump ? ['<b>Push</b> just before a ramp or a hill and the jump off it goes higher.'] : []),
+    ],
+  ],
+  [
+    'SCORE BIG',
+    [
+      ...(CFG.grabHold
+        ? ['<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.']
+        : []),
+      CFG.comboDistinct
+        ? `String <b>different</b> tricks together: each new one raises the <b>combo</b> multiplier, up to ×${CFG.comboMultCap || 8}; repeats add points but not the multiplier. It banks ${CFG.comboGrace < 0.6 ? 'a moment' : 'about a second'} after you land.`
+        : 'String tricks together. The <b>combo</b> banks about a second after you land.',
+      `<b>Fakie</b> (rolling backwards) scores ${Math.round(CFG.fakieBonus * 100)}% more${CFG.comboDistinct ? ', and a trick done fakie counts as a different trick' : ''}.`,
+    ],
+  ],
+  [
+    'STAGES',
+    [
+      `Skate to the <b>finish line</b>. You start with ${CFG.lives} lives; a crew pal waits at each <b>checkpoint</b>${CFG.checkpointLives ? ' and hands one back' : ''}. Out of lives, you start again from the last one you passed.`,
+      `Every stage has three <b>stars</b>: ${CFG.starFlawless ? 'finish without a bail' : 'a combo to hit'}, beat its score, and ${CFG.starPickups ? (CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up') : 'finish without a restart'}.`,
+      ...(CFG.pickups
+        ? ['<b>Pick-ups</b> float over the harder lines: steadier balance, a bigger jump or an extra life. They last until the stage ends.']
+        : []),
+    ],
+  ],
+  [
+    'YOUR SKATER',
+    [
+      'Each skater <b>levels up</b> on their own and keeps their own best scores and stars. A new level can unlock a new trick.',
+      'Tap a skater on the menu for their card and the <b>map</b>: pick a city, then a stage. The <b>skate lab</b> on the map has the endless streets and the test courses.',
+    ],
+  ],
 ];
 
 /**
@@ -104,10 +132,14 @@ export function openHowTo(onClose: (choice?: 'tutorial') => void, opts: { first?
       ? '<button data-a="close">skip — just skate</button><button data-a="tutorial" class="x">PLAY THE TUTORIAL</button>'
       : `<button data-a="swap">show ${name(other())}</button>${opts.tutorial ? '<button data-a="tutorial">play tutorial</button>' : ''}<button data-a="close" class="x">got it</button>`;
     p.root.innerHTML = `<div class="box"><header><h2>HOW TO PLAY</h2>${buttons}</header>
-      ${body(view)}<ol>${tips()
-        .map(t => `<li>${t}</li>`)
-        .join('')}</ol>
-      <p class="foot">Find this again on the menu: <b>how to play</b>${view === 'keys' ? ' (or press H) · P or ESC pauses · M mutes' : ' · the ❙❙ button at the top pauses'}.</p>
+      ${body(view)}<div class="tips">${tips()
+        .map(([title, lines]) => `<section><h3>${title}</h3>${lines.map(t => `<p>${t}</p>`).join('')}</section>`)
+        .join('')}</div>
+      <p class="foot">${
+        view === 'keys'
+          ? 'Keyboard: <b>H</b> opens this card · <b>P</b> or <b>ESC</b> pauses · <b>M</b> mutes. On the menu: <b>◀ ▶</b> change skater · <b>ENTER</b> opens their screen · <b>C</b> steps through the stages · <b>SPACE</b> skates.'
+          : 'Find this again on the menu: <b>how to play</b> · the ❙❙ button at the top pauses.'
+      }</p>
       ${sendsRuns ? '<p class="foot">Testers\' build: each run you play (button presses, score, frame rate, device type) is sent to the developer to tune the game. Nothing that says who you are.</p>' : ''}</div>`;
   };
   p.root.addEventListener('click', e => {

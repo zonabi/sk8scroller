@@ -74,7 +74,7 @@
   #flag.hit { animation: flagged .5s ease-out; }
   @keyframes flagged { 0% { transform: rotate(3deg) scale(1.5); opacity: 1; background: #ffd23f; } 100% { transform: rotate(3deg) scale(1); opacity: .55; } }
   /* tuning panel (menu only) */
-  #tune { position: fixed; inset: 0; z-index: 8; background: rgba(10,6,18,.86); display: flex; justify-content: center; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  #tune { position: fixed; inset: 0; z-index: 10; background: rgba(10,6,18,.86); display: flex; justify-content: center; overflow-y: auto; -webkit-overflow-scrolling: touch;
     font: 14px/1.3 system-ui, sans-serif; color: #f5f5f5; touch-action: pan-y; }
   #tune .box { width: min(680px, 100%); padding: 14px calc(14px + env(safe-area-inset-right)) 40px calc(14px + env(safe-area-inset-left)); box-sizing: border-box; }
   #tune header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; background: #1a1026; padding: 8px 0; z-index: 1; }
@@ -100,23 +100,6 @@
   .panel h2 { flex: 1; margin: 0; font: 400 26px/1 "Rubik Spray Paint", system-ui; color: #ffd23f; transform: rotate(-1.5deg); transform-origin: left; }
   .panel button { border: 2px solid #1a1026; border-radius: 8px; padding: 9px 12px; background: #f6e7a1; color: #1a1026; font: 400 14px/1 "Permanent Marker", system-ui; box-shadow: 2px 3px 0 #000; }
   .panel button.x { background: #3dff8f; font-size: 16px; }
-  #how .pads, #how .zones { display: flex; gap: 14px; justify-content: center; margin-top: 8px; }
-  #how .pad, #how .zones > div { flex: 1; max-width: 360px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 10px 10px; text-align: center; }
-  #how h3 { margin: 0 0 4px; font: 400 16px/1.1 "Permanent Marker", system-ui; color: #ff3d6e; }
-  #how .pad.tr h3 { color: #ffd23f; }
-  #how .pad p, #how .zones p { margin: 4px 0 0; color: #b8c2d8; font-size: 12px; }
-  #how .zones p { font-size: 13px; color: #f5f5f5; text-align: left; }
-  #how .d { position: relative; height: 130px; --c: #f5f5f5; }
-  #how .pad.tr .d { --c: #ffd23f; }
-  #how .d b { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; border: 2px solid var(--c); color: var(--c);
-    background: rgba(26,16,38,.7); display: flex; align-items: center; justify-content: center; font: 700 15px/1 system-ui, sans-serif; box-sizing: border-box; }
-  #how .d b.u { transform: translateY(-29px); } #how .d b.dn { transform: translateY(29px); } #how .d b.l { transform: translateX(-30px); } #how .d b.r { transform: translateX(30px); }
-  #how .d span { position: absolute; font: 400 13px/1.05 "Permanent Marker", system-ui; color: #f5f5f5; white-space: nowrap; }
-  #how .d span i { display: block; font: 400 10px/1.2 system-ui, sans-serif; color: #9aa3b8; }
-  #how .d span.u { left: 50%; top: 0; transform: translateX(34px); text-align: left; } #how .d span.dn { left: 50%; bottom: 0; transform: translateX(34px); text-align: left; }
-  #how .d span.l { right: calc(50% + 56px); top: 50%; transform: translateY(-50%); text-align: right; } #how .d span.r { left: calc(50% + 56px); top: 50%; transform: translateY(-50%); text-align: left; }
-  #how .pad.tr .d span { color: #9aa3b8; font-size: 11px; }
-  #how ol { margin: 10px 0 0; padding-left: 22px; font-size: 13px; } #how li { margin-top: 3px; } #how li b { color: #3dff8f; font-weight: 600; }
   @media (min-width: 1000px) and (min-height: 600px) { .panel .box { zoom: 1.45; } }
   .panel .box.narrow { width: min(460px, 100%); }
   .panel .lead { margin: 12px 0 0; text-align: center; color: #b8c2d8; font-size: 14px; }
@@ -124,28 +107,44 @@
   .panel .menu button { font-size: 17px; padding: 11px 12px; } .panel .menu button.x { font-size: 22px; padding: 13px 12px; }
   .panel .set { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; background: rgba(255,255,255,.06); margin-top: 6px; }
   .panel .set > div { flex: 1; min-width: 0; } .panel .set b { display: block; font-weight: 600; } .panel .set small { display: block; color: #9aa3b8; font-size: 11px; }
+  .panel .set b .exp { font: 700 9px/1 system-ui, sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: .06em; color: #1a1026; background: #ffd23f; border-radius: 3px; padding: 2px 5px; margin-left: 4px; vertical-align: 2px; }
   .panel .set button { min-width: 74px; } .panel button.warn { background: #ff3d6e; color: #fff; }
-  /* the course sheet (game/stages.ts): a postcard per city with its stages as big rows, the other courses under them */
-  #courses .cities { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 10px; }
-  #courses .city { border-radius: 12px; padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 9px; border: 2px solid #1a1026; box-shadow: 3px 4px 0 #000; }
-  #courses .city-nyc { background: linear-gradient(#26134c, #54206e 55%, #a82c6c); } #courses .city-atx { background: linear-gradient(#6a3486, #f0705a 60%, #ffc260); }
-  #courses .city { background-color: #54206e; }
-  #courses h3 { margin: 0; display: flex; align-items: baseline; justify-content: space-between; font: 400 24px/1.1 "Rubik Spray Paint", system-ui; color: #fff; text-shadow: 2px 2px 0 #1a1026; transform: rotate(-1deg); }
-  #courses h3 small { font: 400 14px/1 "Permanent Marker", system-ui; color: #ffd23f; }
-  #courses h4 { margin: 16px 0 6px; font: 400 14px/1 "Permanent Marker", system-ui; color: #b8c2d8; }
-  #courses button.stage, #courses button.course { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 58px; padding: 8px 12px; background: #f2ead8; width: 100%; box-sizing: border-box; }
-  #courses button b { display: block; font: 400 21px/1.05 "Permanent Marker", system-ui; } #courses button small { display: block; margin-top: 3px; font: 600 12px/1.2 system-ui, sans-serif; color: #54406a; }
-  #courses button span:not(.stars) { flex: 1; min-width: 0; }
-  #courses button em { font: 400 30px/1 "Rubik Spray Paint", system-ui; color: #c2255c; font-style: normal; width: 24px; text-align: center; }
-  #courses .stars { font: 400 17px/1 system-ui, sans-serif; white-space: nowrap; flex: none; } #courses .stars i { font-style: normal; color: #b9ad94; } #courses .stars i.on { color: #ff7b00; text-shadow: 1px 1px 0 #1a1026; }
-  #courses button.stage b { display: flex; align-items: center; justify-content: space-between; gap: 8px; } #courses button.stage b > i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  #courses .goals { display: flex; flex-wrap: wrap; gap: 1px 10px; margin-top: 4px; font-weight: 700; } #courses .goals u { text-decoration: none; white-space: nowrap; color: #7a6c8c; } #courses .goals u.on { color: #b04a00; }
-  #courses button.on { background: #3dff8f; outline: 3px solid #fff; }
   /* a tablet held upright (and any window that size) is too narrow for the sheets' own zoom above, and the course sheet's rows were small on it */
-  @media (min-width: 700px) and (max-width: 999.98px) and (min-height: 600px) { #courses .box { zoom: 1.25; } #courses .cities { gap: 8px; } #courses .city { padding: 8px 7px 10px; } #courses button.stage { padding: 8px 9px; gap: 8px; } }
-  #courses .others { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 9px; } #courses button.course { min-height: 50px; background: #00d9ff; } #courses button.course b { font-size: 18px; }
-  #courses button.course.on { background: #3dff8f; }
   #settings-sheet, #how { z-index: 9; background: rgba(10,6,18,.97); }   /* these can sit on top of the pause sheet */
+  /* how to play (0.29.0): a paper sticker like the menu's name tags — red band, ink line, block shadow, tape — over the street, which stays in sight */
+  #how { background: rgba(10,6,18,.72); padding: 14px 0 24px; box-sizing: border-box; align-items: flex-start; }
+  #how .box { position: relative; width: min(760px, calc(100% - 20px)); margin: 6px auto 0; padding: 0 0 12px; background: #f2ead8; color: #1a1026; border: 2px solid #1a1026; border-radius: 10px;
+    box-shadow: 5px 6px 0 rgba(0,0,0,.55); transform: rotate(-.4deg); }
+  #how .box::before, #how .box::after { content: ""; position: absolute; top: -9px; width: 64px; height: 18px; background: rgba(246,231,161,.92); z-index: 2; pointer-events: none; }
+  #how .box::before { left: -18px; transform: rotate(-28deg); } #how .box::after { right: -18px; transform: rotate(28deg); }
+  #how header { background: #d62839; border-radius: 8px 8px 0 0; padding: 8px 12px; flex-wrap: wrap; border-bottom: 2px solid #1a1026; }
+  #how h2 { color: #fff; text-shadow: 2px 2px 0 #1a1026; font-size: 28px; }
+  @media (max-width: 560px) { #how h2 { flex-basis: 100%; } }
+  #how .pads, #how .zones { display: flex; gap: 10px; justify-content: center; margin: 10px 12px 0; }
+  #how .pad, #how .zones > div { flex: 1; max-width: 360px; background: #fff; border: 1.5px solid #1a1026; border-radius: 10px; padding: 8px 10px 10px; text-align: center; box-shadow: 2px 3px 0 rgba(26,16,38,.35); }
+  #how .pad.mv { transform: rotate(-.8deg); } #how .pad.tr { transform: rotate(.7deg); }
+  #how h3 { margin: 0 0 4px; font: 400 16px/1.1 "Permanent Marker", system-ui; color: #c2255c; }
+  #how .pad p, #how .zones p { margin: 4px 0 0; color: #54406a; font-size: 12px; font-weight: 600; }
+  #how .zones p { font-size: 13px; color: #1a1026; text-align: left; font-weight: 500; }
+  #how .d { position: relative; height: 130px; }
+  #how .d b { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; border: 2px solid #1a1026; color: #1a1026; background: #f2ead8;
+    box-shadow: 1.5px 2px 0 #1a1026; display: flex; align-items: center; justify-content: center; font: 700 16px/1 system-ui, sans-serif; box-sizing: border-box; }
+  #how .d b.u { transform: translateY(-29px); } #how .d b.dn { transform: translateY(29px); } #how .d b.l { transform: translateX(-30px); } #how .d b.r { transform: translateX(30px); }
+  /* the trick buttons wear the colours they have on the pads (P-13e): X cyan · A pink · B yellow · Y green */
+  #how .pad.tr .d b.u { background: #00d9ff; } #how .pad.tr .d b.r { background: #ff3d6e; } #how .pad.tr .d b.dn { background: #ffd23f; } #how .pad.tr .d b.l { background: #3dff8f; }
+  #how .d span { position: absolute; font: 400 13px/1.05 "Permanent Marker", system-ui; color: #1a1026; white-space: nowrap; }
+  #how .d span i { display: block; font: 600 10px/1.2 system-ui, sans-serif; color: #54406a; }
+  #how .d span.u { left: 50%; top: 0; transform: translateX(34px); text-align: left; } #how .d span.dn { left: 50%; bottom: 0; transform: translateX(34px); text-align: left; }
+  #how .d span.l { right: calc(50% + 56px); top: 50%; transform: translateY(-50%); text-align: right; } #how .d span.r { left: calc(50% + 56px); top: 50%; transform: translateY(-50%); text-align: left; }
+  #how .pad.tr .d span { color: #54406a; font-size: 11px; }
+  #how .tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 18px; margin: 12px 14px 0; }
+  #how .tips section { min-width: 0; }
+  #how .tips h3 { display: inline-block; margin: 6px 0 2px; padding: 3px 9px 2px; background: #1a1026; color: #ffd23f; border-radius: 4px; transform: rotate(-1.2deg); font-size: 14px; }
+  #how .tips p { margin: 5px 0 0; padding-left: 14px; position: relative; font-size: 13px; line-height: 1.35; font-weight: 500; }
+  #how .tips p::before { content: ""; position: absolute; left: 1px; top: .45em; width: 7px; height: 7px; background: #c2255c; border: 1px solid #1a1026; border-radius: 50%; }
+  #how .tips b { color: #c2255c; font-weight: 800; }
+  #how .foot { margin: 10px 14px 0; padding-top: 7px; border-top: 1.5px dashed rgba(26,16,38,.35); color: #54406a; font-size: 12px; font-weight: 500; } #how .foot b { color: #1a1026; }
+  @media (orientation: portrait) { #how .pads, #how .zones { flex-direction: column; align-items: center; } #how .pad, #how .zones > div { width: 100%; box-sizing: border-box; } }
   /* pause button: beside the flag during a run */
   #pause { position: fixed; z-index: 4; left: 50%; top: calc(6px + env(safe-area-inset-top)); width: 44px; height: 38px; margin-left: 4px; padding: 0; display: none;
     align-items: center; justify-content: center; gap: 5px; border: 3px solid #1a1026; border-radius: 10px; background: #f6e7a1; opacity: .55;
@@ -154,10 +153,8 @@
   body.can-pause #pause { display: flex; }
   body.can-pause #flag { margin-left: -48px; }
   body.can-pause:not(.in-game) #pause { margin-left: -22px; }
-  #how .foot { margin: 8px 0 0; color: #9aa3b8; font-size: 12px; } #how .foot b { color: #f6e7a1; }
   #fps { position: fixed; left: 4px; bottom: 4px; color: #3dff8f; font: 12px monospace; z-index: 6; pointer-events: none; }
   @media (orientation: portrait) and (pointer: coarse) { body.no-portrait #rotate { display: flex; } }
-  @media (orientation: portrait) { #how .pads, #how .zones { flex-direction: column; align-items: center; } #how .pad, #how .zones > div { width: 100%; box-sizing: border-box; } }
 </style>
 </head>
 <body>

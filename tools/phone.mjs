@@ -56,17 +56,10 @@ for (const [name, [width, height, dsf, q]] of Object.entries(SIZES)) {
       return `canvas ${g.config.width}x${g.config.height} · game size ${g.scale.width}x${g.scale.height} · shown ${g.canvas.getBoundingClientRect().width}x${g.canvas.getBoundingClientRect().height} css`;
     }),
   );
-  // T-18: the course sheet (tap the course sticker): cities, stages, stars
-  await page.evaluate(() =>
-    window.__sk8.scene
-      .getScene('menu')
-      .children.list.find(o => o.type === 'Graphics' && o.input)
-      ?.emit('pointerdown'),
-  );
+  // the skater's screen: card, sheet, map and stages (0.29.0)
+  await page.evaluate(() => window.__sk8.scene.getScene('menu').showSkater());
   await wait(500);
-  await shot('courses');
-  await page.evaluate(() => document.querySelector('#courses [data-a="close"]')?.click());
-  await wait(200);
+  await shot('skater');
   await skate();
   for (const [tag, ms] of [
     ['run-1', 2500],

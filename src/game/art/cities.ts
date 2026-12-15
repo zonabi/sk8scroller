@@ -16,7 +16,7 @@ export interface CityArt {
   sfx: string;
   /** The sky's colour at the horizon: what shows under the sky picture on a screen taller than it. */
   horizon: number;
-  /** The stage title card (game/card.ts): its sky from top to bottom, and the fade and block shadow of the stage's name. The course sheet's postcard in index.html uses the same sky. */
+  /** The stage title card (game/card.ts): its sky from top to bottom, and the fade and block shadow of the stage's name. The map's pin for the city on the menu takes its colour from the same sky. */
   card: { sky: [number, number, number]; title: [number, number]; block: number };
   sky(w: number, h: number, below: number): Pix;
   far(w: number, h: number, below: number): Pix;

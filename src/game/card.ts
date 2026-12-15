@@ -19,7 +19,7 @@ const BACK_ALPHA = 0.7;
 
 /**
  * What the three stars are for, as the view letters them: whatever the rules say (`STAR_LABELS`), word for word. The card,
- * the results and the course sheet all ask here. Nothing is mapped: every glyph the rules use today, "×" (U+00D7) and
+ * the results and the menu all ask here. Nothing is mapped: every glyph the rules use today, "×" (U+00D7) and
  * "·" included, is in all three lettering fonts (checked in the font files, and seen on the card and the results).
  * Tools only: a page may set `window.__sk8labels` to three strings to see the lettering cope with labels the rules do not make yet.
  */

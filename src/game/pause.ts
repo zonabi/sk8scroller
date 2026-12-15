@@ -4,6 +4,7 @@ import { InputController } from './input';
 import { actionOf, openPanel } from './panels';
 import { Z_MAX, loadZCap, saveZCap } from './quality';
 import { loadSave, writeSave } from './storage';
+import { openTuningPanel, tuningCount } from './tuning';
 
 /** The in-game pause button (HTML, top centre beside the flag). GameScene binds what it does for the length of a run. */
 let onPause: (() => void) | null = null;
@@ -71,18 +72,21 @@ export function openTutorialDone(on: { skate: () => void; again: () => void; men
 }
 
 /**
- * Settings: sound, tilt, left-handed pads, and (from the menu) wiping progress.
+ * Settings: sound, tilt, left-handed pads, and (from the menu) wiping progress and the tuning panel, which lives here
+ * marked experimental since 0.29.0 (it was a link of its own on the menu).
  * `onClose(reset)` — reset is true when progress was wiped, so the menu can redraw.
  */
 export function openSettings(onClose: (reset: boolean) => void, midRun = false): void {
   let armed = false,
     wiped = false,
-    sharpened = false;
+    sharpened = false,
+    tuning = false;
   const done = () => {
     p.close();
     onClose(wiped);
   };
   const p = openPanel('settings-sheet', e => {
+    if (tuning) return; // the tuning panel is open on top: keys are not for this sheet
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       done();
@@ -99,7 +103,12 @@ export function openSettings(onClose: (reset: boolean) => void, midRun = false):
       ${row('lefty', 'Left-handed pads', `tricks under the left thumb, jump and steer under the right${midRun ? ' · from your next run' : ''}`, s.lefty)}
       ${row('tilt', 'Tilt to balance', `tip the phone to lean on rails${midRun ? ' · from your next run' : ''}`, s.tilt)}
       ${soft ? `<div class="set"><div><b>Picture</b><small>drawn softer after slow runs, to keep it smooth · sharpens again by itself after a few smooth ones</small></div><button data-a="sharp">sharpen now</button></div>` : sharpened ? `<div class="set"><div><b>Picture</b><small>full sharpness the next time the game loads</small></div></div>` : ''}
-      ${midRun ? '' : `<div class="set"><div><b>Progress</b><small>${wiped ? 'wiped: back to level 1' : 'back to level 1, best score cleared'}</small></div><button data-a="wipe" class="${armed ? 'warn' : ''}">${armed ? 'tap again to wipe' : 'reset'}</button></div>`}
+      ${
+        midRun
+          ? ''
+          : `<div class="set"><div><b>Progress</b><small>${wiped ? 'wiped: every skater is back to level 1' : 'every skater back to level 1, scores and stars cleared'}</small></div><button data-a="wipe" class="${armed ? 'warn' : ''}">${armed ? 'tap again to wipe' : 'reset'}</button></div>
+      <div class="set"><div><b>Tuning <i class="exp">experimental</i></b><small>switches and sliders for how the game feels and fits the screen, for playtesting${tuningCount() ? ` · ${tuningCount()} changed` : ''}</small></div><button data-a="tune">open</button></div>`
+      }
     </div>`;
   };
   p.root.addEventListener('click', async e => {
@@ -107,6 +116,15 @@ export function openSettings(onClose: (reset: boolean) => void, midRun = false):
     if (!a) return;
     if (a === 'close') {
       done();
+      return;
+    }
+    if (a === 'tune') {
+      tuning = true;
+      sfx.play('tap');
+      openTuningPanel(() => {
+        tuning = false;
+        draw();
+      });
       return;
     }
     const s = loadSave();
@@ -124,8 +142,7 @@ export function openSettings(onClose: (reset: boolean) => void, midRun = false):
     if (a === 'tilt') s.tilt = !s.tilt && (await InputController.requestTilt());
     if (a === 'wipe') {
       if (armed) {
-        s.xp = 0;
-        s.best = 0;
+        s.skaters = {};
         wiped = true;
         armed = false;
       } else armed = true;

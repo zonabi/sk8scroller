@@ -1,27 +1,78 @@
 import Phaser from 'phaser';
-import { MAX_LEVEL, levelForXp, xpForLevel } from '../core/progression';
+import { COURSES } from '../core/level';
+import { MAX_LEVEL, levelForXp, unlocksAt, xpForLevel } from '../core/progression';
 import { SKATERS } from '../core/skaters';
-import { stageById } from '../core/stage';
+import { STAGES, stageById } from '../core/stage';
+import { TRICK_LIST, levelOf } from '../core/tricks';
+import { cityArt } from './art/cities';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
+import { star, wrap2 } from './card';
 import { showFullscreenButton } from './fullscreen';
 import { howToIsDue, openHowTo } from './howto';
 import { bootMark, firstDraw, loading } from './loading';
+import { PLACES, mapSpot, paintWorld, tape } from './map';
 import { openSettings } from './pause';
-import { loadSave, writeSave, type Save } from './storage';
-import { allPicks, openCoursePicker, pickLabel, type Pick } from './stages';
+import { allPicks, citiesWithStages, type Pick } from './stages';
+import { crewBest, loadSave, peekProgress, starCount, starsGot, writeSave, type Save } from './storage';
 import { SPRITE, skaterTex } from './textures';
-import { openTuningPanel, tuningCount } from './tuning';
-import { drips, graf, uiPerf } from './ui';
+import { Graf, drips, graf, uiPerf, type GrafStyle } from './ui';
 import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
+
+/**
+ * The menu is two screens made of the same pieces (0.29.0, his notes of 2026-12-15):
+ *  - `crew`: the four name tags in a row, SKATE! and HOW TO PLAY. Nothing else.
+ *  - `skater`: the picked skater's tag slides aside (left when the screen is wide, top left when it is tall), the other three
+ *    tuck behind it fanned out so they can still be tapped, and the room that opens up shows what this skater has earned
+ *    and the map: a city, then one of its stages; the endless and test courses are the map's SKATE LAB.
+ * Level, best score and stars belong to the skater (storage.ts), so everything on the second screen is redrawn when the
+ * skater changes. Where the menu was left is remembered for the session: after a run you are back on your skater's screen.
+ */
+type Mode = 'crew' | 'skater';
+let lastMode: Mode = 'crew';
+/** The place on the map that holds the endless and test courses. */
+const LAB = 'lab';
+const commas = (n: number): string => Math.round(n).toLocaleString('en-US');
+const TILT = [-4, 3, -2, 4];
+
+/** Lettering and shapes that are thrown away and made again together (the skater's sheet, the stage tickets). */
+class Bundle {
+  readonly c: Phaser.GameObjects.Container;
+  private grafs: Graf[] = [];
+  constructor(
+    private scene: Phaser.Scene,
+    depth: number,
+  ) {
+    this.c = scene.add.container(0, 0).setDepth(depth);
+  }
+  text(x: number, y: number, t: string, s: GrafStyle, into: Phaser.GameObjects.Container = this.c): Graf {
+    const g = graf(this.scene, x, y, t, s);
+    this.grafs.push(g);
+    into.add(g.parts);
+    return g;
+  }
+  clear(): void {
+    for (const g of this.grafs) g.destroy();
+    this.grafs.length = 0;
+    this.c.removeAll(true);
+  }
+}
 
 export class MenuScene extends Phaser.Scene {
   private save!: Save;
   private bg!: World;
   private frames = 0;
+  /** SKATE! breathes: `pulse` runs 0 → 1 → 0, on top of the size (`k`) it has on the screen that is showing. */
+  private beat = { pulse: 0, k: 1 };
+  private play: Graf | null = null;
   constructor() {
     super('menu');
   }
+  /** For tools: open a skater's screen (the saved skater's by default) without the slide. Set in `create`. */
+  showSkater: (id?: string) => void = () => {};
+  /** For tools: which screen is up, and where the things to tap are, in art units (`card:<id>`, `pin:<place>`, `chip:<n>`, `back`, `skate`, `how`). */
+  screen: Mode = 'crew';
+  readonly spots: Record<string, [number, number]> = {};
 
   create(): void {
     setupCamera(this);
@@ -37,42 +88,95 @@ export class MenuScene extends Phaser.Scene {
     bootMark('world');
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.45).setOrigin(0);
 
-    // T-34: upright, the same pieces are stacked down the screen: title, skaters two by two, SKATE, course, how to play.
-    // `sp` spreads them over whatever height there is beyond the shortest upright screen.
+    // ---------- where everything goes, on each of the two screens ----------
+    // T-34: upright, the pieces are stacked down the screen. T-38: a phone gets bigger tags and lettering.
     const tall = V.portrait,
+      big = IS_PHONE,
+      wide = big && !tall,
       cx = AW / 2,
-      top = V.safeT;
-    // T-38 (his note: on a phone, either way up, the menu's text is too small): a phone gets bigger name tags with bigger
-    // lettering on them, a bigger course sticker and HOW TO PLAY, and bigger links. Upright the tags grow into whatever height
-    // the screen has; sideways the title shrinks to make room and SKATE, the course and HOW TO PLAY share one row at the bottom.
-    const big = IS_PHONE,
-      wide = big && !tall;
-    const room = AH - V.safeT - V.safeB,
-      sp = tall && !big ? room - 660 : 0;
-    const cardK = !big ? (tall ? 0.9 : 1) : tall ? Math.max(0.9, Math.min(1.45, (room - 356) / 264)) : 1.28;
-    const onK = big ? 1.06 : 1.12,
-      uiK = big ? 1.35 : 1;
-    const titleY = wide ? 36 : tall ? top + (big ? 130 : 118 + sp * 0.08) : 44;
-    const rowsTop = top + 186,
-      rowH = 132 * cardK + 10;
-    const cardAt = (i: number): [number, number] =>
-      tall
-        ? big
-          ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 6), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH]
-          : [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (132 + sp * 0.1)]
-        : wide
-          ? [cx + (i - 1.5) * (122 * cardK + 14), 166]
-          : [cx - 222 + i * 148, 170];
-    const under = rowsTop + 2 * rowH,
-      slack = tall && big ? Math.max(0, room - (under - top) - 150) : 0;
-    const skateY = wide ? 306 : tall ? (big ? under + 30 + slack * 0.3 : top + 478 + sp * 0.45) : 268;
-    const courseX = wide ? cx + Math.min(250, AW / 2 - 118 - V.safeR) : tall ? cx : cx + 196,
-      courseY = wide ? 306 : tall ? (big ? under + 86 + slack * 0.6 : top + 556 + sp * 0.6) : 268;
-    const howX = wide ? cx - Math.min(250, AW / 2 - 100 - V.safeL) : cx,
-      howY = wide ? 308 : tall ? (big ? under + 132 + slack * 0.85 : top + 612 + sp * 0.72) : 322;
+      top = V.safeT,
+      L = V.safeL,
+      R = V.safeR,
+      room = AH - V.safeT - V.safeB;
+    const fs = (n: number): number => (big ? Math.round(n * 1.25) : n);
+    const sp = tall && !big ? room - 660 : 0;
+    const cardK = !big ? (tall ? 0.9 : 1) : tall ? Math.max(0.9, Math.min(1.45, (room - 330) / 264)) : 1.28;
+    const onK = big ? 1.06 : 1.12;
+    const CW = 122,
+      CH = 132;
 
-    // the piece
-    const title = graf(this, cx, titleY, 'SK8SCROLLER', {
+    // the crew screen
+    const rowsTop = top + 186,
+      rowH = CH * cardK + 10,
+      under = rowsTop + 2 * rowH,
+      slack = tall && big ? Math.max(0, room - (under - top) - 110) : 0;
+    const crew = {
+      title: [cx, wide ? 36 : tall ? top + (big ? 130 : 118 + sp * 0.08) : 46, wide ? 0.72 : 1] as const,
+      card: (i: number): [number, number] =>
+        tall
+          ? big
+            ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 6), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH]
+            : [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (CH + sp * 0.1)]
+          : wide
+            ? [cx + (i - 1.5) * (CW * cardK + 14), 170]
+            : [cx - 222 + i * 148, 176],
+      // sideways, HOW TO PLAY is to the left of SKATE! (his note) and the pair is centred; upright it is under it
+      skate: (tall ? [cx, big ? under + 34 + slack * 0.4 : top + 486 + sp * 0.5, 1] : [cx + (wide ? 84 : 70), wide ? 308 : 300, 1]) as [
+        number,
+        number,
+        number,
+      ],
+      how: (tall ? [cx, big ? under + 92 + slack * 0.75 : top + 552 + sp * 0.68] : [cx - (wide ? 118 : 96), wide ? 310 : 302]) as [
+        number,
+        number,
+      ],
+    };
+
+    // the skater's screen
+    const pk = tall ? (big ? 1 : 1.05) : big ? 1.16 : 1.12, // the picked tag
+      fk = pk * 0.93, // the three behind it
+      fanX = [26, 49, 70].map(v => v * pk),
+      fanY = [3, 9, 17].map(v => v * pk),
+      fanA = [6, 12, 18];
+    const pTop = tall ? top + 104 : 62,
+      pX = 12 + L + 61 * pk,
+      pY = pTop + 66 * pk,
+      fanRight = pX + fanX[2] + 82 * fk; // right edge of the last tag in the fan, turned
+    const sheet = tall
+      ? { x: fanRight + 8, y: pTop, w: AW - 10 - R - (fanRight + 8), h: AW - 10 - R - (fanRight + 8) < 190 ? CH * pk + 14 : 98 }
+      : { x: 12 + L, y: pY + 66 * pk + 12, w: fanRight - 12 - L, h: Math.min(big ? 112 : 94, AH - 8 - V.safeB - (pY + 66 * pk + 12)) };
+    const mapX = tall ? 10 + L : fanRight + 14,
+      mapW = AW - (tall ? 10 : 12) - R - mapX,
+      chipH = big ? 54 : 46,
+      labelH = fs(14) + 4;
+    let mapY: number, mapH: number, skateY: number, howY: number;
+    if (tall) {
+      // whatever height is left over is shared out between the pieces, so a tall phone is not top-heavy
+      const y0 = pTop + CH * pk + 26,
+        fixed = labelH + chipH + 10 + 56 + 44,
+        want = Math.min(mapW * 0.5, 210),
+        spare = Math.max(0, AH - V.safeB - 8 - y0 - fixed - want);
+      mapH = Math.max(110, Math.min(want, AH - V.safeB - 8 - y0 - fixed));
+      mapY = y0 + spare * 0.15;
+      skateY = mapY + mapH + labelH + chipH + 10 + 34 + spare * 0.4;
+      howY = skateY + 50 + spare * 0.2;
+    } else {
+      mapY = 60;
+      skateY = AH - 38 - V.safeB * 0.5;
+      howY = skateY + 2;
+      mapH = skateY - 36 - chipH - labelH - 8 - mapY;
+    }
+    const chipY = mapY + mapH + labelH + 6;
+    const skaterScreen = {
+      title: [cx, tall ? top + 62 : 30, tall ? 0.5 : wide ? 0.5 : 0.56] as const,
+      skate: (tall ? [cx, skateY, 0.9] : [mapX + mapW / 2 + 74, skateY, 0.82]) as [number, number, number],
+      how: (tall ? [cx, howY] : [mapX + mapW / 2 - 84, howY]) as [number, number],
+    };
+
+    // ---------- the pieces ----------
+    // the piece: title, drips and tagline move and shrink as one
+    const titleC = this.add.container(crew.title[0], crew.title[1]).setDepth(100);
+    const title = graf(this, 0, 0, 'SK8SCROLLER', {
       font: 'piece',
       size: 54,
       fill: [PAL.yellow, PAL.pink],
@@ -80,66 +184,78 @@ export class MenuScene extends Phaser.Scene {
       angle: -3,
       outlineWidth: 9,
     }).setOrigin(0.5);
-    const tk = Math.min(wide ? 0.72 : 1, (AW - 12) / title.textWidth);
-    title.setScale(tk);
-    drips(this, cx - 150 * tk, titleY + 26 * tk, 300 * tk, PAL.pink, 4);
-    graf(this, cx + (tall ? 96 : 120) * (wide ? 0.72 : 1), titleY + (wide ? 24 : tall ? 30 : 36), 'grind the city', {
-      size: 13,
-      fill: PAL.white,
-      angle: -6,
-    }).setOrigin(0.5);
+    const fitK = Math.min(1, (AW - 12) / title.textWidth);
+    const tagline = graf(this, tall ? 96 : 120, tall ? 30 : 36, 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
+    const drip = drips(this, -150, 26, 300, PAL.pink, 4);
+    titleC.add([drip, ...title.parts, ...tagline.parts]);
 
-    const lvl = levelForXp(this.save.xp);
-    const next = lvl < MAX_LEVEL ? `${this.save.xp}/${xpForLevel(lvl + 1)} xp` : 'max';
-    graf(this, 10 + V.safeL, 6 + V.safeT, `LVL ${lvl}`, { font: 'spray', size: 15, fill: [PAL.green, PAL.cyan] });
-    graf(this, 12 + V.safeL, 28 + V.safeT, next, { size: big ? 12 : 9 });
-    graf(this, AW - 10 - V.safeR, 6 + V.safeT, `BEST ${this.save.best}`, {
-      font: 'spray',
-      size: 15,
-      fill: [PAL.yellow, PAL.orange],
-    }).setOrigin(1, 0);
-
-    // skaters as name-tag stickers
-    const cards: Phaser.GameObjects.Container[] = [];
-    const select = (id: string) => {
-      if (id !== this.save.skaterId) sfx.play('tap');
-      this.save.skaterId = id;
-      writeSave(this.save);
-      cards.forEach((c, i) => {
-        const on = SKATERS[i].id === id;
-        this.tweens.add({
-          targets: c,
-          scale: (on ? onK : 0.94) * cardK,
-          angle: on ? 0 : [-4, 3, -2, 4][i],
-          y: cardAt(i)[1] - (on ? 8 : 0),
-          duration: 140,
-          ease: 'Back.easeOut',
-        });
-        c.setDepth(on ? 60 : 50);
+    // top corners: settings and the intro on the left, the crew's best score and whose it is on the right
+    const sheetOpen = (open: (done: () => void) => void) => {
+      sfx.play('tap');
+      this.input.enabled = false;
+      if (this.input.keyboard) this.input.keyboard.enabled = false;
+      open(() => {
+        this.input.enabled = true;
+        if (this.input.keyboard) this.input.keyboard.enabled = true;
       });
     };
+    const settings = graf(this, 10 + L, 7 + top, 'settings', { size: fs(11), fill: PAL.cyan }).button(() =>
+      sheetOpen(done =>
+        openSettings(reset => {
+          done();
+          this.save = loadSave();
+          // progress wiped, or a layout knob moved in the tuning panel under it: build the menu again
+          if (reset || viewStale()) this.scene.restart();
+        }),
+      ),
+    );
+    // watch the opening again
+    graf(this, 10 + L + settings.textWidth + 6, 7 + top, 'intro', { size: fs(11), fill: PAL.pink }).button(() => {
+      sfx.play('tap');
+      this.scene.start('intro');
+    });
+    const top1 = crewBest(this.save);
+    graf(this, AW - 10 - R, 6 + top, `BEST ${top1.best}`, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange] }).setOrigin(1, 0);
+    if (top1.id)
+      graf(this, AW - 11 - R, 27 + top, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, {
+        size: fs(9),
+        fill: PAL.white,
+      }).setOrigin(1, 0);
+
+    // skaters as name-tag stickers. Each carries its own best score; the crew's best wears the number one
+    const cards: Phaser.GameObjects.Container[] = [];
+    const sprites: Phaser.GameObjects.Image[] = [];
     SKATERS.forEach((sk, i) => {
-      const c = this.add.container(...cardAt(i)),
-        w = 122,
-        h = 132;
+      const c = this.add.container(...crew.card(i)),
+        w = CW,
+        h = CH,
+        mine = peekProgress(this.save, sk.id);
       const g = this.add.graphics();
       g.fillStyle(PAL.ink, 0.5).fillRoundedRect(-w / 2 + 3, -h / 2 + 4, w, h, 7);
       g.fillStyle(PAL.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
       g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, -h / 2, w, 30, { tl: 7, tr: 7, bl: 0, br: 0 });
-      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, h / 2 - 9, w, 9, { tl: 0, tr: 0, bl: 7, br: 7 });
+      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, h / 2 - 15, w, 15, { tl: 0, tr: 0, bl: 7, br: 7 });
       g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 7);
       const hello = graf(this, 0, -h / 2 + 1, 'HELLO', { font: 'plain', size: 13, outlineWidth: 0 }).setOrigin(0.5, 0);
       const my = graf(this, 0, -h / 2 + 15, 'my name is', { font: 'plain', size: 6, outlineWidth: 0 }).setOrigin(0.5, 0);
       const name = graf(this, -w / 2 + 8, -h / 2 + 30, sk.name, { font: 'marker', size: 21, fill: PAL.ink, outlineWidth: 0, angle: -4 });
+      name.setScale(Math.min(1, 72 / name.textWidth));
       const spr = this.add
-        .image(34, 50, skaterTex(this, sk.id, 'roll0'))
+        .image(34, 44, skaterTex(this, sk.id, 'roll0'))
         .setOrigin(SPRITE.ox / SPRITE.frame, (SPRITE.gy + 1) / SPRITE.frame);
-      const blurb = graf(this, -w / 2 + 8, -h / 2 + (big ? 59 : 62), sk.blurb.replace(', ', ',\n'), {
+      sprites.push(spr);
+      const blurb = graf(this, -w / 2 + 8, -h / 2 + (big ? 58 : 61), sk.blurb.replace(', ', ',\n'), {
         size: big ? 9 : 8,
         fill: 0x3a3a52,
         outlineWidth: 0,
       });
-      c.add([g, ...hello.parts, ...my.parts, ...name.parts, ...blurb.parts, spr]);
+      const best = graf(this, 0, h / 2 - 7.5, mine.best ? `best ${commas(mine.best)}` : 'no score yet', {
+        size: big ? 10 : 9,
+        fill: PAL.white,
+        outlineWidth: 0,
+        ephemeral: true,
+      }).setOrigin(0.5);
+      c.add([g, ...hello.parts, ...my.parts, ...name.parts, ...blurb.parts, spr, ...best.parts]);
       (
         [
           ['spd', sk.speed, PAL.pink],
@@ -147,29 +263,493 @@ export class MenuScene extends Phaser.Scene {
           ['bal', sk.balance, 0x18a860],
         ] as const
       ).forEach(([lab, v, col], j) => {
-        const y = (big ? 27 : 22) + j * 11;
+        const y = (big ? 23 : 20) + j * 11;
         c.add(graf(this, -w / 2 + 8, y - (big ? 7 : 6), lab, { size: big ? 9 : 7, fill: PAL.ink, outlineWidth: 0 }).parts);
         const bar = this.add.graphics();
         bar.fillStyle(0xcfc6b0, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, 44, big ? 5 : 4, 2);
         bar.fillStyle(col, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, Math.max(6, (v - 0.72) * 72), big ? 5 : 4, 2);
         c.add(bar);
       });
+      if (top1.id === sk.id) {
+        // the number one, on a star stuck over the tag's corner
+        const medal = this.add.graphics();
+        medal.fillStyle(PAL.ink, 0.4).fillCircle(w / 2 - 9, -h / 2 + 6, 15);
+        star(medal, w / 2 - 10, -h / 2 + 4, 16, true);
+        const one = graf(this, w / 2 - 10, -h / 2 + 5, '#1', {
+          font: 'marker',
+          size: 10,
+          fill: PAL.ink,
+          outlineWidth: 0,
+          angle: 10,
+        }).setOrigin(0.5);
+        c.add([medal, ...one.parts]);
+      }
       c.setSize(w, h)
         .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => select(sk.id));
-      c.setAngle([-4, 3, -2, 4][i]);
+        .on('pointerdown', () => pick(sk.id));
+      c.setAngle(TILT[i]);
       cards.push(c);
     });
-    select(this.save.skaterId);
+    // the picked skater rolls on the spot on their own screen
+    const ROLL = ['roll0', 'roll1', 'roll2', 'roll3'] as const;
+    let rollAt = 0;
+    this.time.addEvent({
+      delay: 130,
+      loop: true,
+      callback: () => {
+        const i = SKATERS.findIndex(s => s.id === this.save.skaterId);
+        rollAt = (rollAt + 1) % 4;
+        for (let k = 0; k < sprites.length; k++)
+          sprites[k].setTexture(skaterTex(this, SKATERS[k].id, mode === 'skater' && k === i ? ROLL[rollAt] : 'roll0'));
+      },
+    });
 
-    const play = graf(this, cx, skateY, 'SKATE!', {
+    const play = graf(this, crew.skate[0], crew.skate[1], 'SKATE!', {
       font: 'spray',
       size: 40,
       fill: [PAL.green, PAL.cyan],
       block: PAL.plum,
       angle: -2,
     }).setOrigin(0.5);
-    this.tweens.add({ targets: play, scale: 1.07, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
+    const beat = (this.beat = { pulse: 0, k: 1 });
+    this.play = play;
+    this.tweens.add({ targets: beat, pulse: 1, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
+
+    // how to play, on a strip of tape
+    const howC = this.add.container(crew.how[0], crew.how[1]).setDepth(100).setAngle(-1.5);
+    const tip = graf(this, 0, 0, 'HOW TO PLAY', { font: 'marker', size: big ? 19 : 15, fill: PAL.ink, outlineWidth: 0 }).setOrigin(0.5);
+    const tapeG = this.add.graphics();
+    const th = big ? 32 : 26,
+      tw = tip.textWidth;
+    tapeG.fillStyle(PAL.ink, 0.35).fillRect(-tw / 2 - 7, -th / 2 + 2, tw + 18, th);
+    tapeG.fillStyle(0xf6e7a1, 0.95).fillRect(-tw / 2 - 9, -th / 2, tw + 18, th);
+    howC.add([tapeG, ...tip.parts]);
+    howC
+      .setSize(tw + 28, 38)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => how(false));
+
+    // back to the row of four, from a skater's screen
+    const back = graf(this, 12 + L, pTop - (tall ? 22 : 20), '< crew', { size: fs(11), fill: PAL.white }).button(() =>
+      setMode('crew', true),
+    );
+
+    // ---------- the skater's sheet: what this skater has earned ----------
+    const stats = new Bundle(this, 70);
+    const allStages = (): string[] => STAGES.map(s => s.id);
+    const drawSheet = (): void => {
+      stats.clear();
+      const sk = SKATERS.find(s => s.id === this.save.skaterId) ?? SKATERS[0],
+        mine = peekProgress(this.save, sk.id),
+        lvl = levelForXp(mine.xp),
+        { w, h } = sheet;
+      const g = this.add.graphics();
+      stats.c.add(g);
+      g.fillStyle(PAL.ink, 0.45).fillRoundedRect(3, 4, w, h, 6);
+      g.fillStyle(PAL.paper, 1).fillRoundedRect(0, 0, w, h, 6);
+      g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(0, 0, w, h, 6);
+      tape(g, w * 0.5, 0, 46, -3);
+      const ink = { fill: PAL.ink, outlineWidth: 0 } as const,
+        soft = { fill: 0x54406a, outlineWidth: 0 } as const,
+        pad = 9;
+      // level, and how far along to the next one
+      const lv = stats.text(pad, 8, `LVL ${lvl}`, { font: 'spray', size: 19, fill: PAL.magenta, outlineWidth: 0 });
+      const full = lvl >= MAX_LEVEL,
+        from = xpForLevel(lvl),
+        to = full ? from : xpForLevel(lvl + 1),
+        part = full ? 1 : (mine.xp - from) / (to - from);
+      const bx = pad + lv.textWidth + 6,
+        bw = w - pad - bx,
+        by = 15;
+      g.fillStyle(0xcfc6b0, 1).fillRoundedRect(bx, by, bw, 7, 3);
+      g.fillStyle(0x18a860, 1).fillRoundedRect(bx, by, Math.max(7, bw * part), 7, 3);
+      g.lineStyle(1, PAL.ink, 1).strokeRoundedRect(bx, by, bw, 7, 3);
+      stats
+        .text(w - pad, by + 9, full ? 'top level' : `${commas(to - mine.xp)} xp to level ${lvl + 1}`, {
+          size: fs(8),
+          ...soft,
+          ephemeral: true,
+        })
+        .setOrigin(1, 0);
+      // three figures: tricks unlocked, best score, stars
+      const have = TRICK_LIST.filter(t => levelOf(t) <= lvl).length,
+        ids = allStages();
+      const cells: [string, string][] = [
+        ['tricks', `${have}/${TRICK_LIST.length}`],
+        ['best', mine.best ? commas(mine.best) : '-'],
+        ['stars', `${starCount(mine, ids)}/${ids.length * 3}`],
+      ];
+      const stacked = w < 190,
+        cy0 = stacked ? 44 : 40;
+      cells.forEach(([lab, val], i) => {
+        if (stacked) {
+          const y = cy0 + i * (fs(13) + 4);
+          stats.text(pad, y, lab, { size: fs(9), ...soft });
+          const v = stats.text(w - pad, y - 2, val, { size: fs(12), ...ink, ephemeral: true }).setOrigin(1, 0);
+          v.setScale(Math.min(1, (w - pad * 2 - 44) / v.textWidth));
+        } else {
+          const cw = (w - pad * 2) / 3,
+            x = pad + cw * i + cw / 2;
+          const v = stats.text(x, cy0, val, { size: fs(14), ...ink, ephemeral: true }).setOrigin(0.5, 0);
+          v.setScale(Math.min(1, (cw - 4) / v.textWidth));
+          stats.text(x, cy0 + fs(14) + 4, lab, { size: fs(8), ...soft }).setOrigin(0.5, 0);
+          if (i) g.lineStyle(1, 0xcfc6b0, 1).lineBetween(pad + cw * i, cy0 + 2, pad + cw * i, cy0 + fs(14) + 14);
+        }
+      });
+      // what the next level brings
+      let next = '';
+      for (let l = lvl + 1; l <= MAX_LEVEL && !next; l++) {
+        const names = unlocksAt(l).map(t => t.name);
+        if (names.length) next = `level ${l} unlocks ${names.join(' + ')}`;
+      }
+      const ny = stacked ? cy0 + 3 * (fs(13) + 4) + 2 : cy0 + fs(14) + fs(8) + 12;
+      if (ny + fs(8) + 4 <= h) {
+        const n = stats.text(pad, ny, stacked ? wrap2(next || 'every trick unlocked', 22) : next || 'every trick unlocked', {
+          size: fs(8),
+          ...soft,
+        });
+        n.setScale(Math.min(1, (w - pad * 2) / n.textWidth));
+      }
+    };
+
+    // ---------- the map: a city, then a stage ----------
+    const cities = citiesWithStages();
+    let place: string = this.save.course === 'stage' ? stageById(this.save.stage).city : LAB;
+    const mapC = this.add.container(mapX, mapY).setDepth(70);
+    const mapG = this.add.graphics();
+    paintWorld(mapG, mapW, mapH);
+    tape(mapG, 22, 3, 40, -24);
+    tape(mapG, mapW - 22, 3, 40, 24);
+    mapC.add(mapG);
+    // the tour's route: a dotted line through the cities in order, the ones still to come included
+    const spots = PLACES.map(p => mapSpot(p.lon, p.lat, mapW, mapH));
+    mapG.fillStyle(PAL.ink, 0.55);
+    for (let i = 1; i < spots.length; i++) {
+      const [ax, ay] = spots[i - 1],
+        [bx, by] = spots[i],
+        n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 6));
+      for (let k = 1; k < n; k++)
+        mapG.fillCircle(ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n - Math.sin((k / n) * Math.PI) * 5, 0.9);
+    }
+    const pins = new Bundle(this, 71);
+    mapC.add(pins.c);
+    const labSpot: [number, number] = [mapW * 0.1 + 8, mapH * 0.84];
+    const drawPins = (): void => {
+      pins.clear();
+      const g = this.add.graphics();
+      pins.c.add(g);
+      // a name on a label beside its pin (or over it), and one generous target over the two
+      const tag = (x: number, y: number, side: 'l' | 'r' | 'u', text: string, on: boolean, tap: () => void): void => {
+        const t = pins.text(0, 0, text, { size: fs(9), fill: PAL.ink, outlineWidth: 0 }).setOrigin(0, 0.5),
+          tw = t.textWidth,
+          th = fs(9) + 7,
+          x0 = Math.max(3, Math.min(mapW - tw - 11, side === 'l' ? x - 13 - tw - 8 : side === 'r' ? x + 13 : x - 8)),
+          ty = side === 'u' ? y - 13 - th / 2 : y;
+        g.fillStyle(PAL.ink, 0.4).fillRoundedRect(x0 + 2, ty - th / 2 + 2, tw + 8, th, 3);
+        g.fillStyle(on ? PAL.green : PAL.white, 1).fillRoundedRect(x0, ty - th / 2, tw + 8, th, 3);
+        g.lineStyle(1.25, PAL.ink, 1).strokeRoundedRect(x0, ty - th / 2, tw + 8, th, 3);
+        t.x = x0 + 4;
+        t.y = ty;
+        const zx = Math.min(x - 14, x0 - 2),
+          zw = Math.max(x + 14, x0 + tw + 10) - zx,
+          zy = Math.min(y - 15, ty - th / 2 - 4),
+          zh = Math.max(y + 15, ty + th / 2 + 4) - zy;
+        pins.c.add(
+          this.add
+            .zone(zx + zw / 2, zy + zh / 2, zw, zh)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerdown', tap),
+        );
+      };
+      PLACES.forEach((p, i) => {
+        const [x, y] = spots[i],
+          city = cities.find(c => c.id === p.id);
+        if (!city) {
+          // planned, not built: a small open dot and its name
+          g.fillStyle(PAL.paper, 1).fillCircle(x, y, 3.5);
+          g.lineStyle(1.25, PAL.ink, 1).strokeCircle(x, y, 3.5);
+          pins
+            .text(p.side === 'l' ? x - 7 : x + 7, y + (p.drop ?? 0) * mapH, `${p.name} soon`, {
+              size: fs(7),
+              fill: 0x3a3a52,
+              outlineWidth: 0,
+            })
+            .setOrigin(p.side === 'l' ? 1 : 0, 0.5);
+          return;
+        }
+        const on = place === city.id,
+          art = cityArt(city.id);
+        if (on) g.fillStyle(PAL.green, 1).fillCircle(x, y, 12.5);
+        g.fillStyle(PAL.ink, 1).fillCircle(x, y, on ? 10 : 9);
+        g.fillStyle(art.card.sky[2], 1).fillCircle(x, y, on ? 8 : 7);
+        g.fillStyle(PAL.white, 1).fillCircle(x - 2, y - 2, 2.2);
+        tag(x, y, p.side, art.name, on, () => setPlace(city.id));
+        this.spots[`pin:${city.id}`] = [mapX + x, mapY + y];
+      });
+      // the lab: the endless streets and the test courses, off the map's corner under a cone
+      const [lx, ly] = labSpot,
+        on = place === LAB;
+      if (on) g.fillStyle(PAL.green, 1).fillCircle(lx, ly, 12.5);
+      g.fillStyle(PAL.ink, 1).fillTriangle(lx - 8, ly + 8, lx + 8, ly + 8, lx, ly - 10);
+      g.fillStyle(PAL.orange, 1).fillTriangle(lx - 5.5, ly + 6.5, lx + 5.5, ly + 6.5, lx, ly - 6.5);
+      g.fillStyle(PAL.white, 1).fillRect(lx - 3, ly - 1, 6, 2.5);
+      tag(lx, ly, 'r', 'SKATE LAB', on, () => setPlace(LAB));
+      this.spots[`pin:${LAB}`] = [mapX + lx, mapY + ly];
+    };
+
+    // the stages of the picked city (or the lab's courses) as tickets under the map
+    const chips = new Bundle(this, 70);
+    const drawChips = (pop: number | false = false): void => {
+      chips.clear();
+      const mine = peekProgress(this.save),
+        city = cities.find(c => c.id === place);
+      const art = city ? cityArt(city.id) : null;
+      const head = chips.text(mapX + 2, mapY + mapH + 4, art ? art.name : 'SKATE LAB', {
+        font: 'spray',
+        size: fs(13),
+        fill: art ? [art.card.title[0], art.card.title[1]] : [PAL.yellow, PAL.orange],
+      });
+      let hx = mapX + 8 + head.textWidth;
+      if (city) {
+        // this skater's stars in this city
+        const ids = city.stages.map(s => s.id),
+          hg = this.add.graphics(),
+          n = chips.text(hx + 12, mapY + mapH + 5, `${starCount(mine, ids)}/${ids.length * 3}`, {
+            size: fs(11),
+            fill: PAL.yellow,
+            ephemeral: true,
+          });
+        chips.c.add(hg);
+        star(hg, hx + 5, mapY + mapH + 5 + fs(11) * 0.72, 5.5, true);
+        hx += 20 + n.textWidth;
+      }
+      chips.text(hx, mapY + mapH + 7, city ? 'pick a stage' : 'endless streets and test courses', { size: fs(8), fill: PAL.white });
+      const items: { pick: Pick; on: boolean }[] = city
+        ? city.stages.map(s => ({
+            pick: { course: 'stage' as const, stage: s.id },
+            on: this.save.course === 'stage' && stageById(this.save.stage).id === s.id,
+          }))
+        : COURSES.filter(c => c.id !== 'stage').map(c => ({
+            pick: { course: c.id as Save['course'], stage: this.save.stage },
+            on: this.save.course === c.id,
+          }));
+      const gap = 6,
+        cw = (mapW - gap * (items.length - 1)) / items.length;
+      items.forEach((it, i) => {
+        const c = this.add.container(mapX + i * (cw + gap) + cw / 2, chipY + chipH / 2).setAngle(i % 2 ? 0.8 : -0.8);
+        this.spots[`chip:${i + 1}`] = [c.x, c.y];
+        chips.c.add(c);
+        const g = this.add.graphics();
+        c.add(g);
+        g.fillStyle(PAL.ink, 0.45).fillRoundedRect(-cw / 2 + 2.5, -chipH / 2 + 3.5, cw, chipH, 5);
+        g.fillStyle(it.on ? PAL.green : PAL.paper, 1).fillRoundedRect(-cw / 2, -chipH / 2, cw, chipH, 5);
+        g.lineStyle(it.on ? 2.5 : 1.5, it.on ? PAL.white : PAL.ink, 1).strokeRoundedRect(-cw / 2, -chipH / 2, cw, chipH, 5);
+        if (it.on) g.lineStyle(1, PAL.ink, 1).strokeRoundedRect(-cw / 2 - 1.5, -chipH / 2 - 1.5, cw + 3, chipH + 3, 6);
+        if (it.pick.course === 'stage') {
+          const st = stageById(it.pick.stage),
+            got = mine.stages[st.id],
+            lit = starsGot(got);
+          const n = chips
+            .text(-cw / 2 + 8, 0, `${i + 1}`, { font: 'spray', size: fs(24), fill: PAL.magenta, outlineWidth: 0 }, c)
+            .setOrigin(0, 0.5);
+          const sx = -cw / 2 + 12 + n.textWidth,
+            sr = Math.min(big ? 9 : 8, (cw - (sx + cw / 2) - 8) / 6.6);
+          for (let k = 0; k < 3; k++) star(g, sx + sr + k * sr * 2.2, -chipH / 2 + 9 + sr, sr, lit[k], 0xcfc6b0);
+          const b = chips
+            .text(
+              sx,
+              chipH / 2 - 7,
+              got?.best ? `best ${commas(got.best)}` : 'not skated yet',
+              {
+                size: fs(8),
+                fill: it.on ? PAL.ink : 0x54406a,
+                outlineWidth: 0,
+                ephemeral: true,
+              },
+              c,
+            )
+            .setOrigin(0, 1);
+          b.setScale(Math.min(1, (cw / 2 - sx - 5) / b.textWidth));
+        } else {
+          const d = COURSES.find(x => x.id === it.pick.course)!;
+          const n = chips.text(0, -chipH / 2 + 6, d.name, { size: fs(12), fill: PAL.ink, outlineWidth: 0 }, c).setOrigin(0.5, 0);
+          n.setScale(Math.min(1, (cw - 8) / n.textWidth));
+          const b = chips
+            .text(
+              0,
+              chipH / 2 - 5,
+              wrap2(d.blurb.replace('test course · ', 'test: '), 15),
+              {
+                size: fs(7),
+                fill: it.on ? PAL.ink : 0x54406a,
+                outlineWidth: 0,
+                align: 'center',
+              },
+              c,
+            )
+            .setOrigin(0.5, 1);
+          b.setScale(Math.min(1, (cw - 8) / b.textWidth));
+        }
+        c.setSize(cw, chipH)
+          .setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => choose(it.pick, true));
+        if (pop !== false) {
+          c.setScale(0.6).setAlpha(0);
+          this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 170, delay: pop + 40 * i, ease: 'Back.easeOut' });
+        }
+      });
+    };
+    const setPlace = (id: string): void => {
+      if (id === place) return;
+      place = id;
+      sfx.play('tap');
+      drawPins();
+      drawChips(0);
+    };
+    const choose = (p: Pick, sound = false): void => {
+      this.save.course = p.course;
+      if (p.course === 'stage') this.save.stage = p.stage;
+      writeSave(this.save);
+      place = p.course === 'stage' ? stageById(p.stage).city : LAB;
+      if (sound) sfx.play('tap');
+      drawPins();
+      drawChips();
+    };
+
+    // ---------- the two screens, and the move between them ----------
+    let mode: Mode = (this.screen = lastMode);
+    this.spots.back = [back.x + 16, back.y + 8];
+    const second = [stats.c, mapC, chips.c]; // what only the skater's screen shows
+    const place2 = (o: { x: number; y: number }, x: number, y: number, anim: boolean, more: object = {}, delay = 0): void => {
+      this.tweens.killTweensOf(o);
+      if (anim) this.tweens.add({ targets: o, x, y, ...more, duration: 360, delay, ease: 'Cubic.easeOut' });
+      else Object.assign(o, { x, y, ...more });
+    };
+    /** The tags: a row with the picked one lifted, or the picked one aside with the others fanned out behind it. */
+    const placeCards = (anim: boolean): void => {
+      const at = SKATERS.findIndex(k => k.id === this.save.skaterId);
+      let behind = 0;
+      cards.forEach((c, i) => {
+        const on = i === at;
+        if (mode === 'crew') {
+          const [x, y] = crew.card(i);
+          this.spots[`card:${SKATERS[i].id}`] = [x, y];
+          place2(c, x, y - (on ? 8 : 0), anim, { scale: (on ? onK : 0.94) * cardK, angle: on ? 0 : TILT[i] }, anim ? 30 * i : 0);
+          c.setDepth(on ? 60 : 50);
+        } else if (on) {
+          place2(c, pX, pY, anim, { scale: pk, angle: -2 });
+          c.setDepth(60);
+          this.spots[`card:${SKATERS[i].id}`] = [pX, pY];
+        } else {
+          const k = behind++;
+          place2(c, pX + fanX[k], pY + fanY[k], anim, { scale: fk, angle: fanA[k] }, anim ? 60 + 50 * k : 0);
+          c.setDepth(55 - k);
+          // the strip of it that shows past the tag in front
+          const a = (fanA[k] * Math.PI) / 180;
+          this.spots[`card:${SKATERS[i].id}`] = [pX + fanX[k] + Math.cos(a) * 54 * fk, pY + fanY[k] + Math.sin(a) * 54 * fk];
+        }
+      });
+    };
+    const arrange = (anim: boolean): void => {
+      const s = mode === 'skater',
+        to = s ? skaterScreen : crew;
+      place2(titleC, to.title[0], to.title[1], anim, { scale: to.title[2] * fitK });
+      this.tweens.killTweensOf([tagline.img, drip]);
+      if (anim) this.tweens.add({ targets: [tagline.img, drip], alpha: s ? 0 : 1, duration: 200 });
+      else for (const o of [tagline.img, drip]) o.setAlpha(s ? 0 : 1);
+      placeCards(anim);
+      place2(play, to.skate[0], to.skate[1], anim);
+      this.spots.skate = [to.skate[0], to.skate[1]];
+      this.spots.how = [to.how[0], to.how[1]];
+      this.tweens.killTweensOf(beat);
+      this.tweens.add({ targets: beat, pulse: 1, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
+      if (anim) this.tweens.add({ targets: beat, k: to.skate[2], duration: 300 });
+      else beat.k = to.skate[2];
+      place2(howC, to.how[0], to.how[1], anim);
+      // the sheet comes in from the side the tag went to, the map from the other, the tickets once the map is there
+      this.tweens.killTweensOf(second);
+      this.tweens.killTweensOf(back.img);
+      if (s && anim) {
+        stats.c.setPosition(sheet.x - (tall ? 0 : 40), sheet.y - (tall ? 16 : 0)).setAlpha(0);
+        mapC.setPosition(mapX + 60, mapY).setAlpha(0);
+        chips.c.setAlpha(0);
+        this.tweens.add({ targets: stats.c, x: sheet.x, y: sheet.y, alpha: 1, duration: 300, delay: 200, ease: 'Cubic.easeOut' });
+        this.tweens.add({ targets: mapC, x: mapX, alpha: 1, duration: 340, delay: 160, ease: 'Cubic.easeOut' });
+        this.tweens.add({ targets: chips.c, alpha: 1, duration: 140, delay: 340 });
+        this.tweens.add({ targets: back.img, alpha: 1, duration: 200, delay: 260 });
+      } else if (s) {
+        stats.c.setPosition(sheet.x, sheet.y).setAlpha(1);
+        mapC.setPosition(mapX, mapY).setAlpha(1);
+        chips.c.setAlpha(1);
+        back.alpha = 1;
+      } else if (anim) {
+        this.tweens.add({ targets: second, alpha: 0, duration: 160 });
+        this.tweens.add({ targets: back.img, alpha: 0, duration: 120 });
+      } else {
+        for (const o of second) o.setAlpha(0);
+        back.alpha = 0;
+      }
+      // the way back cannot be tapped while it is not shown
+      back.img.input!.enabled = s;
+    };
+    const setMode = (m: Mode, anim: boolean): void => {
+      if (m === mode && anim) return;
+      const was = mode;
+      mode = lastMode = this.screen = m;
+      if (m === 'skater') {
+        drawSheet();
+        drawPins();
+        drawChips(anim ? 380 : false);
+      } else if (was === 'skater' && anim) {
+        // what the skater's screen showed is thrown away once it has faded
+        this.time.delayedCall(170, () => {
+          if (mode === 'crew') for (const b of [stats, pins, chips]) b.clear();
+        });
+      }
+      if (anim) sfx.play('tap');
+      arrange(anim);
+    };
+    /** Tap a tag: on the crew screen it opens that skater's screen; on a skater's screen it swaps to the tapped one. */
+    const pick = (id: string): void => {
+      const same = id === this.save.skaterId;
+      if (!same) {
+        this.save.skaterId = id;
+        writeSave(this.save);
+      }
+      if (mode === 'crew') setMode('skater', true);
+      else if (!same) {
+        sfx.play('tap');
+        drawSheet();
+        drawPins();
+        drawChips();
+        placeCards(true);
+        stats.c.setScale(0.96);
+        this.tweens.add({ targets: stats.c, scale: 1, duration: 160, ease: 'Back.easeOut' });
+      }
+    };
+    /** Arrow keys: the next skater along, on either screen. */
+    const step = (d: number): void => {
+      const at = SKATERS.findIndex(k => k.id === this.save.skaterId),
+        id = SKATERS[(at + d + SKATERS.length) % SKATERS.length].id;
+      if (mode === 'skater') pick(id);
+      else {
+        this.save.skaterId = id;
+        writeSave(this.save);
+        sfx.play('tap');
+        placeCards(true);
+      }
+    };
+    this.showSkater = (id?: string) => {
+      if (id) this.save.skaterId = id;
+      mode = this.screen = 'crew';
+      setMode('skater', false);
+    };
+    if (mode === 'skater') {
+      mode = this.screen = 'crew';
+      setMode('skater', false);
+    } else arrange(false);
+
+    // ---------- starting a run ----------
     // a stage opens with its title card, which is also where its city is painted the first time (GameScene, game/card.ts)
     const go = (tutorial = false) => {
       sfx.play('go');
@@ -199,131 +779,34 @@ export class MenuScene extends Phaser.Scene {
       else go();
     };
     play.button(start);
-    this.input.keyboard?.on('keydown-SPACE', () => start());
-    this.input.keyboard?.on('keydown-H', () => how(false));
-
-    // which course: a sticker beside SKATE. Tap it for the course sheet — the cities with their stages, and the endless and test courses (T-18)
-    // a stage shows the stars earned on it so far
-    const courseStyle = { size: big ? 12 : 9, fill: PAL.ink, outlineWidth: 0, align: 'center', angle: 2 } as const;
-    const cy = courseY;
-    const sticker = this.add.graphics().setDepth(99).setPosition(courseX, cy).setAngle(2).setScale(uiK);
-    sticker.fillStyle(PAL.ink, 0.35).fillRoundedRect(-74, -16, 152, 38, 5);
-    sticker.fillStyle(PAL.cyan, 1).fillRoundedRect(-76, -19, 152, 38, 5);
-    sticker.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-76, -19, 152, 38, 5);
-    graf(this, courseX, cy - 27 * uiK, 'course — tap to pick', {
-      size: big ? 10 : 7,
-      fill: PAL.white,
-      outlineWidth: 2,
-      angle: 2,
-    }).setOrigin(0.5);
-    const course = graf(this, courseX, cy, pickLabel(this.save), courseStyle).setOrigin(0.5);
-    const fitCourse = () => course.setScale(Math.min(1, (144 * uiK) / course.textWidth));
-    fitCourse();
-    const choose = (p: Pick) => {
-      this.save.course = p.course;
-      if (p.course === 'stage') this.save.stage = p.stage;
-      writeSave(this.save);
-      course.setText(pickLabel(this.save));
-      fitCourse();
-    };
-    const pickCourse = () => {
-      sfx.play('tap');
-      this.input.enabled = false;
-      if (this.input.keyboard) this.input.keyboard.enabled = false;
-      openCoursePicker(this.save, p => {
-        this.input.enabled = true;
-        if (this.input.keyboard) this.input.keyboard.enabled = true;
-        if (p) {
-          choose(p);
-          sfx.play('tap');
-        }
-      });
-    };
-    // on a keyboard C steps through them all in order, without the sheet
-    const flip = () => {
+    // keyboard: SPACE skates, ENTER opens the skater's screen (and skates from it), arrows change skater, C steps through
+    // every stage and course, ESC goes back to the crew, H is how to play, M mutes
+    const kb = this.input.keyboard;
+    kb?.on('keydown-SPACE', () => start());
+    kb?.on('keydown-ENTER', () => (mode === 'crew' ? setMode('skater', true) : start()));
+    kb?.on('keydown-LEFT', () => step(-1));
+    kb?.on('keydown-RIGHT', () => step(1));
+    kb?.on('keydown-ESC', () => setMode('crew', true));
+    kb?.on('keydown-H', () => how(false));
+    kb?.on('keydown-C', () => {
       const all = allPicks(),
         at = all.findIndex(p => p.course === this.save.course && (p.course !== 'stage' || p.stage === stageById(this.save.stage).id));
-      choose(all[(at + 1) % all.length]);
-      sfx.play('tap');
-    };
-    sticker.setInteractive(new Phaser.Geom.Rectangle(-80, -24, 160, 48), Phaser.Geom.Rectangle.Contains).on('pointerdown', pickCourse);
-    this.input.keyboard?.on('keydown-C', flip);
-
-    // how to play, on a strip of tape
-    const tip = graf(this, howX, howY, 'HOW TO PLAY', {
-      font: 'marker',
-      size: big ? 19 : 15,
-      fill: PAL.ink,
-      outlineWidth: 0,
-      angle: -1.5,
-    }).setOrigin(0.5);
-    const tapeG = this.add.graphics().setDepth(99).setPosition(howX, howY).setAngle(-1.5);
-    const th = big ? 32 : 26;
-    tapeG.fillStyle(PAL.ink, 0.35).fillRect(-tip.textWidth / 2 - 7, -th / 2 + 2, tip.textWidth + 18, th);
-    tapeG.fillStyle(0xf6e7a1, 0.95).fillRect(-tip.textWidth / 2 - 9, -th / 2, tip.textWidth + 18, th);
-    tapeG
-      .setInteractive(new Phaser.Geom.Rectangle(-tip.textWidth / 2 - 14, -18, tip.textWidth + 28, 36), Phaser.Geom.Rectangle.Contains)
-      .on('pointerdown', () => how(false));
-    tip.button(() => how(false));
-    if (!tall && !big)
-      graf(this, cx, 348, 'controls, tips and the tutorial · on a keyboard: H · C changes course · M mutes', {
-        size: 7,
-        fill: PAL.white,
-        outlineWidth: 2,
-      }).setOrigin(0.5);
-
-    this.input.keyboard?.on('keydown-M', () => {
+      if (mode === 'crew') setMode('skater', true);
+      choose(all[(at + 1) % all.length], true);
+    });
+    kb?.on('keydown-M', () => {
       this.save.mute = !this.save.mute;
       writeSave(this.save);
       sfx.setMuted(this.save.mute);
       sfx.play('tap');
     });
-
-    // settings (sound, left-handed pads, tilt, reset progress) and the developer tuning panel
-    const sheet = (open: (done: () => void) => void) => {
-      sfx.play('tap');
-      this.input.enabled = false;
-      if (this.input.keyboard) this.input.keyboard.enabled = false;
-      open(() => {
-        this.input.enabled = true;
-        if (this.input.keyboard) this.input.keyboard.enabled = true;
-      });
-    };
-    graf(this, AW - 10 - V.safeR, 30 + V.safeT, 'settings', { size: big ? 15 : 11, fill: PAL.cyan })
-      .setOrigin(1, 0)
-      .button(() =>
-        sheet(done =>
-          openSettings(reset => {
-            done();
-            this.save = loadSave();
-            if (reset) this.scene.restart();
-          }),
-        ),
-      );
-    const tune = graf(this, AW - 10 - V.safeR, (big ? 54 : 48) + V.safeT, '', { size: big ? 13 : 9, fill: PAL.green }).setOrigin(1, 0);
-    const showTune = () => tune.setText(tuningCount() ? `tuning: ${tuningCount()} changed` : 'tuning');
-    showTune();
-    tune.button(() =>
-      sheet(done =>
-        openTuningPanel(() => {
-          done();
-          showTune();
-        }),
-      ),
-    );
-    // watch the opening again
-    graf(this, AW - 10 - V.safeR, (big ? 76 : 64) + V.safeT, 'intro', { size: big ? 13 : 9, fill: PAL.pink })
-      .setOrigin(1, 0)
-      .button(() => {
-        sfx.play('tap');
-        this.scene.start('intro');
-      });
   }
 
   update(t: number): void {
     if (this.frames === 0) bootMark('menu');
     this.bg.scroll(t * 0.03);
     this.bg.flush();
+    this.play?.setScale(this.beat.k * (1 + 0.07 * this.beat.pulse));
     if (++this.frames === 2) firstDraw(uiPerf);
     // T-33: the window changed shape, or a layout knob was moved in the tuning panel: build the menu again for it (not under an open sheet)
     if (this.frames % 30 === 0 && viewStale() && !document.querySelector('.panel, #tune')) this.scene.restart();

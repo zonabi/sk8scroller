@@ -2,6 +2,28 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — The menu is two screens of the same pieces; progress belongs to the skater (0.29.0)
+His notes: the level is tied to the skater chosen; the select screen loses the level, the course sticker and the footer; after
+picking a skater their tag slides aside, the others fan out behind it, and the space shows the skater's numbers and a map of
+cities. Choices made without asking, each easy to change:
+- **Everything earned is per skater: XP and level, best score, and each stage's stars and best.** He said "points and stats";
+  stars went with them because the map on a skater's screen would otherwise show stars that skater never earned, and because
+  18 stars a skater is four times the game for free. An old save's progress goes to the skater it had picked (`migrateSave`).
+  What would change our mind: testers reading the fresh stars on a second skater as lost progress.
+- **A tap on a tag opens that skater's screen; SKATE! on the first screen still starts a run** with the skater and stage the
+  save has, so a returning player is one tap from skating and tools that press SPACE still work. After a run the menu comes
+  back on the skater's screen (`lastMode`, kept for the session only).
+- **The course sheet is gone.** The map is the picker: a pin per city, three tickets under it. The endless and test courses
+  are a place on the map, the SKATE LAB, so they have "an area" without sitting beside the stages.
+- **Three cities are on the map as "soon"** (Mexico City, Barcelona, Sydney, from `docs/CITIES.md`), on a dotted tour route.
+  It promises them; take them out of `PLACES` in `map.ts` if that is more than he wants to promise.
+- **Best score as a leaderboard, first step:** each tag carries its skater's best, the crew's best wears a #1 star, and the
+  corner says who holds it. All local. A real board is T-20.
+- **Skater ids changed with the names** (`cruz`, `rob`, `maria`, `shea`); `FORMER_IDS` in `core/skaters.ts` carries the old
+  ones, so the 105 golden recordings and every tester's save still find their skater.
+- The how-to card became a paper sticker (red band, ink line, tape) because the dark sheet was what read as a different
+  app; pause and settings still wear the dark sheet and are the next candidates. The tuning panel moved under settings.
+
 ## 2026-12-14 — Intro revision 8 came to main as one commit, not a merge
 The review branch `intro-midlayer` carries four mp4s (80 MB) in its history; merging it would put them in main's for good. So main got the branch's files (`src/cine`, the tools, the boards) in a single commit, and review videos are now filmed to `shots/` or sent to him, never committed. The branch is spent.
 The shop in S01 is a cutscene-only shop handed to the game's painter (`prop(…, { shop })`), so the game's shop list did not change; the one line added to in-game art is the letter G in the sign font, which no game shop uses.
