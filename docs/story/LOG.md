@@ -82,3 +82,7 @@ lettering (the game's graffiti fonts are browser-only); no sound (the `sound` li
 ## 2026-12-14 (later) — intro revision 7, same branch, waiting for his review
 
 His notes on revision 6 ("much better, still some tweaks") and what changed are in `scenes/00-intro.md`: more variation in gaps and pace through the rail and the jump; RIO fakie in the S10 freeze; street shadows shrink with height and are gone on the awning, planters and kicker. Approved by him in passing: RIO's fakie hop and grind. Still open: whether DEX's crouch in S01 reads. Sent: `intro-v4.mp4`, `intro-v4-street.mp4` (+ slow).
+
+## 2026-12-14 (late) — intro revision 8, same branch, waiting for his review
+
+His notes on revision 7 ("Excellent. Very good overall") and what changed are in `scenes/00-intro.md`: S11 varied (own speeds, a pass, a planter grind, a grab, a rail) on a dressed street; S01's shop is ZEMOG COMICS; DEX stands up after his buckle; a leg in each buckle shot. One line outside `src/cine`: G added to the game's sign font. Sent: `intro-v5.mp4`, `intro-v5-opening-buckles.mp4`, `intro-v5-title.mp4`.

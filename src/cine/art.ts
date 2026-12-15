@@ -5,7 +5,7 @@
  */
 import type { SkaterDef } from '../core/skaters';
 import { INK, Pix, bayer, dim, mix, ramp, type Ramp } from '../game/art/pixel';
-import { backstreet, featureSprite, sky, skyline, street, wall } from '../game/art/world';
+import { NYC_LOOK, backstreet, featureSprite, featureSpriteIn, sky, skyline, street, wall, type Shop } from '../game/art/world';
 import { text, textC } from './font';
 import { once, SH, SW, type Layer } from './engine';
 
@@ -399,12 +399,12 @@ export function rail(p: Pix, x: number, w: number, h: number, dy = 0): void {
  */
 export type Prop = { pix: Pix; ox: number; oy: number };
 type PropLook = 'planter-box' | 'planter-brick' | 'planter-tub' | 'planter-bench';
-export function prop(kind: 'rail' | 'ledge' | 'kicker' | 'cone', w: number, h: number, opts: { id?: number; skin?: 'awning'; look?: PropLook } = {}): Prop {
-  return onceProp(`${kind}|${w}|${h}|${opts.id}|${opts.skin}|${opts.look}`, () => {
+export function prop(kind: 'rail' | 'ledge' | 'kicker' | 'cone', w: number, h: number, opts: { id?: number; skin?: 'awning'; look?: PropLook; /** a shop of the story's own (name on the sign, colours) in place of one of the game's */ shop?: Shop } = {}): Prop {
+  return onceProp(`${kind}|${w}|${h}|${opts.id}|${opts.skin}|${opts.look}|${opts.shop?.name}`, () => {
     const f = { id: opts.id ?? 0, kind, x: 0, w: w * 0.75, h: h * 0.75, skin: opts.skin };
     // a planter look the game does not (or no longer) paint falls back to the plain ledge rather than stopping the film
     if (opts.look) try { return featureSprite({ ...f, look: opts.look }); } catch { /* plain ledge below */ }
-    return featureSprite(f);
+    return opts.shop ? featureSpriteIn(f, { ...NYC_LOOK, shops: [opts.shop] }) : featureSprite(f);
   });
 }
 const props = new Map<string, Prop>();

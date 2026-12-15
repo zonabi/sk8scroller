@@ -10,6 +10,7 @@
  */
 import { SKATERS, type SkaterDef } from '../../core/skaters';
 import { INK, Pix, mix } from '../../game/art/pixel';
+import type { Shop } from '../../game/art/world';
 import { FAKIE_FRAMES, GY, OX, POSES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type Pose, type PoseName } from '../../game/art/skater';
 import { AWNING_UP, BACK_LANE, GROUND, PLANTER_UP, PORTRAIT_H, PORTRAIT_W, RIDES, SETUP_NAME, SKATE_AT, WALL_TOP, bigSkate, burst, city, flyer, portrait, leg, rail, railAt, railSeg, skate3At, skate3q, speedCard, prop, stand, type Prop, LEG_AX, LEG_AY, RAIL_AX, RAIL_AY, SKATE3_LOCK, SKATE3_MID } from '../art';
 import { SH, SW, camAt, lerp, once, ramp01, type Cam, type CamKey, type Ctx, type Scene, type Shot, type Sprite } from '../engine';
@@ -52,6 +53,9 @@ const LIFT = 200, FLYER_X = 150, SHOP1 = { x: 392, w: 230 };
 // corner of the game's street — a shop under its awning, planters at its foot — with the crew gathered at the flyer; then the push-in.
 const STAND: Pose = { hip: [0, 30], lean: 2, footF: [4, 0], footB: [-5, 0], handF: [6, 30], handB: [-6, 30] };
 const POINT: Pose = { hip: [0, 30], lean: 6, footF: [5, 0], footB: [-5, 0], handF: [15, 45], handB: [-7, 30] };       // "look at this"
+const RISE: Pose = { hip: [-1, 26], lean: 16, footF: [5, 0], footB: [-5, 0], handF: [9, 27], handB: [-8, 30] };          // halfway up from the buckle
+/** The shop on the corner: the studio's own name on the sign (his note, 2026-12-14). */
+const ZEMOG: Shop = { name: 'ZEMOG COMICS', paint: 0x3a2f7a, stripe: 0xffd23f, neon: 0x3dff8f };
 const FOLDED: Pose = { hip: [-1, 30], lean: -3, footF: [6, 0], footB: [-4, 0], handF: [4, 37], handB: [-3, 36] };     // arms crossed, weight back
 const still = (sk: SkaterDef, key: string, pose: Pose): Pix => once(`st|${sk.id}|${key}`, () => drawSkater(sk, pose));
 const s01: Shot = {
@@ -59,12 +63,12 @@ const s01: Shot = {
   note: 'Night city. We drop from the rooftops to a street corner: a shop, planters, and the crew gathered at a flyer taped to the wall. One rolls up, one points. Push in: there is a comp. That is the goal.',
   sound: 'City hum, distant train. Wheels rolling up and a stop. Kick drum starts on the push-in.',
   cam: [
-    [0, { x: 320, y: 180, z: 1 }], [0.36, { x: 320, y: 180 + LIFT, z: 1 }, 'io'], [0.6, { x: 312, y: 184 + LIFT, z: 1.06 }, 'lin'],
-    [0.93, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
+    [0, { x: 320, y: 180, z: 1 }], [0.36, { x: 320, y: 180 + LIFT, z: 1 }, 'io'], [0.64, { x: 312, y: 184 + LIFT, z: 1.06 }, 'lin'],
+    [0.94, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3, r: -3 }, 'io'], [1, { x: FLYER_X + 43, y: WALL_TOP + LIFT + 48, z: 3.1, r: -3 }, 'lin'],
   ],
   layers: () => city(900, LIFT, (p, dy) => {
     p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), FLYER_X, WALL_TOP + dy + 2);
-    stand(p, prop('rail', SHOP1.w, AWNING_UP, { id: 1, skin: 'awning' }), SHOP1.x, 0, dy);
+    stand(p, prop('rail', SHOP1.w, AWNING_UP, { id: 1, skin: 'awning', shop: ZEMOG }), SHOP1.x, 0, dy);
     stand(p, prop('ledge', 130, PLANTER_UP, { id: 2, look: 'planter-box' }), SHOP1.x + 22, BACK_LANE, dy);
     stand(p, prop('ledge', 53, PLANTER_UP, { id: 1, look: 'planter-tub' }), SHOP1.x + 170, BACK_LANE, dy);
     stand(p, prop('ledge', 110, PLANTER_UP, { id: 3, look: 'planter-bench' }), 18, BACK_LANE, dy);
@@ -75,7 +79,9 @@ const s01: Shot = {
     // RIO rolls up from the right and stops with the others; NOVA points the flyer out as he gets there
     const u = ramp01(c.t, 0.3, 0.6, 'out'), rx = lerp(720, 352, u);
     put(still(TANK, 'folded', FOLDED), 306, -1);
-    put(frame(DEX, 'land'), 400, -2);                       // down on one knee at the planter, doing up a buckle: the next shot
+    // DEX is down at the planter doing up a buckle (the next shot), then stands up with the others (his note, 2026-12-14)
+    const up = ramp01(c.t, 0.5, 0.58, 'lin');
+    put(up <= 0 ? frame(DEX, 'land') : up < 1 ? still(DEX, 'rise', RISE) : still(DEX, 'stand', STAND), 400, -2);
     put(still(NOVA, c.t > 0.5 ? 'point' : 'stand', c.t > 0.5 ? POINT : STAND), 262, 1);
     put(u < 1 ? frame(RIO, ROLL[Math.floor(c.s * 9 * (1 - u * 0.6)) % 4]) : still(RIO, 'stand', STAND), rx, 3);
     return out;
@@ -89,11 +95,16 @@ function snap(id: string, n: number, dur: number, note: string): Shot {
   return {
     id, type: 'ECU', move: n ? 'static, punch on the click' : 'slow push-in, punch on the click', dur, note,
     sound: 'CLICK (ratchet) on the beat.',
-    cam: [[0, { x: bx + 40, y: by + 30, z: 1.9, r: n % 2 ? 4 : -4 }], [hit, { x: bx + 30, y: by + 26, z: 2.1, r: n % 2 ? 3 : -3 }, 'lin'], [hit + 0.06, { x: bx + 30, y: by + 26, z: 2.5, r: 0 }, 'snap'], [1, { x: bx + 34, y: by + 30, z: 2.3, r: 0 }, 'out']],
+    // framed a little higher and wider than before so the leg coming down into the boot is in the picture
+    cam: [[0, { x: bx + 40, y: by + 2, z: 1.6, r: n % 2 ? 4 : -4 }], [hit, { x: bx + 30, y: by, z: 1.75, r: n % 2 ? 3 : -3 }, 'lin'], [hit + 0.06, { x: bx + 30, y: by + 4, z: 2.05, r: 0 }, 'snap'], [1, { x: bx + 34, y: by + 6, z: 1.9, r: 0 }, 'out']],
     shake: c => (c.t > hit ? 5 * (1 - ramp01(c.t, hit, hit + 0.2)) : 0),
     layers: () => [{ pix: speedCard(SW, SH + 240, mix(col, INK, 0.62), mix(col, INK, 0.76), n + 3), par: 1, loop: true, y: -120 }],
     sprites: c => {
-      const out: Sprite[] = [{ pix: skate(sk, ramp01(c.t, hit - 0.16, hit, 'in')), x: sx, y: sy, ax: 0, ay: 0, scale: S }];
+      // somebody is wearing it (his note, 2026-12-14): the trouser leg from the rail shot drops into the cuff, behind the boot so the buckle stays clear
+      const out: Sprite[] = [
+        { pix: leg(sk, n % 2 ? 26 : -26), x: sx + 47 * S, y: sy + 30 * S, ax: LEG_AX, ay: LEG_AY, scale: S },
+        { pix: skate(sk, ramp01(c.t, hit - 0.16, hit, 'in')), x: sx, y: sy, ax: 0, ay: 0, scale: S },
+      ];
       if (c.t > hit) out.push({ pix: tag('CLICK!', 3, 0xffffff, col), x: bx + 86, y: by - 18 - ramp01(c.t, hit, 1) * 6, scale: lerp(0.4, 1, ramp01(c.t, hit, hit + 0.12, 'back')) });
       return out;
     },
@@ -329,15 +340,51 @@ const s10: Shot = {
 };
 
 // ---- S11: title ----------------------------------------------------------------------------------------------------
+/**
+ * Revision 8 (his notes, 2026-12-14): "they're still equidistant — make them vary" and "the background should be more interesting".
+ * So each crosses at their own speed (165 to 235 px/s: DEX comes from the back and passes two of them), and the street is the
+ * game's: two shops, planters, a low rail. TANK takes the bench planter, NOVA pops a grab, DEX grinds the rail, RIO just rolls.
+ */
+const BENCH11 = { x: 190, w: 110 }, RAIL11 = { x: 430, w: 150, h: 19 };
+interface Part11 { x0: number; v: number; lane: Key9[]; line?: Line9; hop?: [at: number, secs: number, high: number] }
+/** In CAST order: RIO, NOVA, DEX, TANK. */
+const PARTS11: Part11[] = [
+  { x0: 120, v: 175, lane: [[0, 3]] },
+  { x0: 60, v: 165, lane: [[0, 2]], hop: [1.45, 0.95, 46] },
+  { x0: -40, v: 235, lane: [[0, 0]], line: { x0: RAIL11.x - 50, x1: RAIL11.x, x2: RAIL11.x + RAIL11.w, x3: RAIL11.x + RAIL11.w + 60, h: RAIL11.h, up: 16, down: 16, grind: 'makio', air: 'jump' } },
+  { x0: -150, v: 205, lane: [[310, BACK_LANE], [400, 1]], line: { x0: BENCH11.x - 50, x1: BENCH11.x, x2: BENCH11.x + BENCH11.w, x3: BENCH11.x + BENCH11.w + 56, h: PLANTER_UP, up: 12, down: 12, grind: 'frontside', air: 'jump', solid: true } },
+];
 const s11: Shot = {
   id: 'S11', type: 'TITLE over WS', move: 'slow track right', dur: 3.2, in: 'wipe',
-  note: 'Title slams in over the street. The crew rolls through underneath. Hand-off to the menu.',
+  note: 'Title slams in over the street. The crew rolls through underneath, each at their own speed — one on a planter, one on a rail, one in the air, one passing. Hand-off to the menu.',
   sound: 'Beat back in for one bar, ends on a hit. Menu loop takes over.',
   cam: [[0, { x: 320, y: 180, z: 1 }], [1, { x: 420, y: 180, z: 1 }, 'lin']],
-  layers: () => city(1400).layers,
+  layers: () => city(1400, 0, p => {
+    stand(p, prop('ledge', BENCH11.w, PLANTER_UP, { id: 3, look: 'planter-bench' }), BENCH11.x, BACK_LANE);
+    // the shops stand either side of the middle of the frame, so their signs stay clear of the title's two lines
+    stand(p, prop('rail', 200, AWNING_UP, { id: 3, skin: 'awning' }), -30);
+    [-6, 100].forEach((x, k) => stand(p, prop('ledge', 53, PLANTER_UP, { id: k, look: 'planter-tub' }), x, BACK_LANE));
+    p.blit(flyer({ title: COMP, sub: ['STREET COMP', 'THIS SATURDAY', 'ALL CREWS'] }), 330, WALL_TOP + 2);
+    stand(p, prop('rail', 300, AWNING_UP, { id: 1, skin: 'awning' }), 600);
+    stand(p, prop('ledge', 200, PLANTER_UP, { id: 2, look: 'planter-box' }), 624, BACK_LANE);
+  }).layers,
   sprites: c => {
-    const out: Sprite[] = [];
-    CAST.forEach(({ sk }, i) => { const x = 60 + c.s * 190 - i * 58; out.push({ pix: shadow(), x, y: GROUND + 2 }, { pix: frame(sk, ROLL[(Math.floor(c.s * 9) + i) % 4]), x, y: GROUND, ax: OX, ay: GY }); });
+    const out: Sprite[] = [], items: { at: number; draw: () => void }[] = [{ at: 0, draw: () => out.push(at9(prop('rail', RAIL11.w, RAIL11.h), RAIL11.x)) }];
+    CAST.forEach(({ sk, grind, air }, i) => {
+      const P = PARTS11[i], x = P.x0 + P.v * c.s, lane = track(P.lane, x), L = P.line;
+      let h = 0, over = false, spark = false, pn: PoseName | null = null;
+      if (L && x > L.x0 && x <= L.x3 + 30) {
+        if (x <= L.x1) { const u = (x - L.x0) / (L.x1 - L.x0); h = L.h * u + L.up * Math.sin(Math.PI * u); pn = 'jump'; }
+        else if (x <= L.x2) { h = L.h; pn = L.grind ?? grind; spark = true; over = !!L.solid; }
+        else if (x <= L.x3) { const u = (x - L.x2) / (L.x3 - L.x2); h = L.h * (1 - u) + L.down * Math.sin(Math.PI * u); pn = u < 0.75 ? (L.air ?? air) : 'fall'; }
+        else pn = 'land';
+      }
+      if (P.hop) { const u = (c.s - P.hop[0]) / P.hop[1]; if (u > 0 && u < 1) { h = P.hop[2] * Math.sin(Math.PI * u); pn = u < 0.18 ? 'jump' : u > 0.85 ? 'fall' : air; } }
+      const pix = frame(sk, pn ?? ROLL[(Math.floor((c.s * 9 * P.v) / 190) + i) % 4]);
+      if (!over && h < 76) out.push({ pix: shadow(), x, y: GROUND + lane + 2, scale: Math.max(0.35, 1 - h / 100) });
+      items.push({ at: lane + 0.25, draw: () => { out.push({ pix, x, y: GROUND + lane - h, ax: OX, ay: GY }); if (spark) sparks(out, x - 8, GROUND + lane - h, c.time + i * 0.3, 6, 2, 26); } });
+    });
+    items.map((it, n) => ({ it, n })).sort((p, q) => p.it.at - q.it.at || p.n - q.n).forEach(e => e.it.draw());
     const slam = ramp01(c.t, 0.04, 0.16, 'back');
     out.push({ pix: tag(GAME, 8, 0xffd23f, 0xff3d6e), x: SW / 2, y: 104, scale: lerp(2.6, 1, slam), space: 'screen' });
     if (c.t > 0.3) out.push({ pix: label(`WIN THE ${COMP.join(' ')}`, 2, 0xf5f5f5), x: SW / 2, y: 158, space: 'screen' });

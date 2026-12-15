@@ -113,3 +113,19 @@ The intro is 35.9 s. Checked as stills and strips; not watched in motion and not
    → S09: the street shadow shrinks with height (to 35%) and is not drawn above 76 px; none while on the awning, a planter or the kicker (`Line9.solid`). It had been drawn full size under everyone at all times, including across the face of the planter TANK grinds.
 
 Checked as stills and strips, not in motion. Videos: `intro-v4*.mp4` (sent to him, not committed).
+
+
+### 2026-12-14 (late) — his notes on the revision 7 video (`intro-v4.mp4`) → revision 8
+
+"Excellent. Very good overall."
+
+1. "The last last scene, they're still equidistant-make them vary (\"tap to roll\")." and "the background should be more interesting in that final final scene where they're just skatng across"
+   → S11: each crosses at their own speed (RIO 175, NOVA 165, DEX 235, TANK 205 px/s), so DEX comes from the back and passes NOVA and then RIO. TANK grinds a bench planter, NOVA pops her grab, DEX grinds a low rail. The street is dressed: NOODLES and TACOS either side (kept clear of the title's two lines), tubs, a bench planter, a long planter, the flyer on the wall. Shadows follow the S09 rule. `PARTS11`.
+2. "rename the Tacos store in first scene to ZEMOG COMICS"
+   → S01's shop is ZEMOG COMICS (indigo, yellow awning, green sign). A cutscene-only shop passed to the game's painter (`prop(…, { shop })` in `src/cine/art.ts`); the game's own shop list is unchanged. One addition outside `src/cine`: the letter G in the sign font (`SIGN_FONT`, `src/game/art/world.ts`) — no game shop uses it.
+3. "make him stand up after buckling up"
+   → DEX rises (one in-between pose) and is standing with the others before the push-in starts. The hold on the corner is a little longer (push-in starts at 0.64 of the shot, was 0.60).
+4. "when it shows the scenes of each of their skates snapping shut, add legs in the scene so it looks realistic"
+   → S02–S03: the trouser leg from the rail shot (`leg()`) comes down into the cuff, behind the boot so the buckle stays clear, bowed alternately left and right. Framed a little higher and wider so the leg is in the picture (zoom 1.6–2.05, was 1.9–2.5). No hand on the buckle yet.
+
+Checked as stills and strips, not in motion. Videos: `intro-v5*.mp4` (sent to him, not committed).
