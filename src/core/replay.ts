@@ -1,5 +1,5 @@
 import type { Course } from './level';
-import { CFG, DEFAULTS as DEFAULTS_NOW, recordedTuning, withTuning } from './config';
+import { CFG, DEFAULTS as DEFAULTS_NOW, RETIRED, RULESET, recordedTuning, withTuning } from './config';
 import { isObstacle } from './level';
 import { HOLD_BIT, Sim, type Dir, type Input, type Mode, type SimEvent } from './sim';
 import { skaterById } from './skaters';
@@ -16,6 +16,11 @@ import { TRICKS, trickForSlot } from './tricks';
 export interface Recording {
   v: 1;
   app: string; // package version that made it
+  /**
+   * ER-A1: the ruleset it was played under (`RULESET` in core/config.ts). Absent in everything up to 0.30.0: see `rulesetOf`.
+   * A run of ruleset 1 replays exactly on the tag v0.30.0 and not here — the switches that carried its rules are gone.
+   */
+  ruleset?: number;
   at: string; // ISO time
   device: string; // user agent + screen, for context
   /** ER-D1: a random name for the browser that made it, on runs sent from a testers' build (so one tester's runs can be read together). */
@@ -135,6 +140,7 @@ export class Recorder {
     const at = new Date().toISOString();
     return {
       v: 1,
+      ruleset: RULESET,
       at,
       ...meta,
       cfg: { ...CFG },
@@ -155,6 +161,14 @@ export class Recorder {
 export function* inputsOf(rec: Recording): Generator<Input> {
   for (let k = 0; k < rec.steps.length; k += 3) for (let c = 0; c < rec.steps[k]; c++) yield unpack(rec.steps[k + 1], rec.steps[k + 2]);
 }
+/**
+ * ER-A1: the ruleset a recording was made under. One that does not say (everything up to 0.30.0) is of ruleset 2 when it was
+ * played with every switch that ruleset retired at the value it was frozen at — a run on the defaults from 0.27.0 on — and
+ * of ruleset 1 otherwise.
+ */
+export const rulesetOf = (rec: Recording): number => rec.ruleset ?? (Object.entries(RETIRED).every(([k, v]) => rec.cfg[k] === v) ? 2 : 1);
+/** Can this build replay it? Only a recording of its own ruleset. */
+export const replayable = (rec: Recording): boolean => rulesetOf(rec) === RULESET;
 export const simFor = (rec: Recording): Sim =>
   new Sim({
     seed: rec.seed,
@@ -174,6 +188,8 @@ export interface Finding {
 }
 export interface Analysis {
   exact: boolean; // replay reproduced the recorded result
+  /** ER-A1: the recording is of another ruleset: nothing below is to be trusted, and `exact` is false. */
+  foreign: boolean;
   tuningChanged: string[]; // settings this run was played with that differ from the current game
   seconds: number;
   distance: number;
@@ -214,6 +230,7 @@ function analyseNow(rec: Recording): Analysis {
     s = sim.s;
   const a: Analysis = {
     exact: false,
+    foreign: !replayable(rec),
     tuningChanged: (Object.keys(played) as (keyof typeof played)[])
       .filter(k => played[k] !== DEFAULTS_NOW[k])
       .map(k => `${k}=${played[k]} (now ${DEFAULTS_NOW[k]})`),
@@ -402,6 +419,7 @@ function analyseNow(rec: Recording): Analysis {
   a.distance = sim.distance;
   a.score = sim.totalScore;
   a.exact =
+    !a.foreign &&
     step === rec.result.steps &&
     sim.totalScore === rec.result.score &&
     sim.distance === rec.result.distance &&
@@ -457,7 +475,9 @@ export function report(rec: Recording, a: Analysis = analyse(rec)): string {
   L.push(
     a.exact
       ? 'replay: exact match with the live run'
-      : `replay: DOES NOT MATCH the live run (recorded score ${rec.result.score}, replay ${a.score}) — a change leaked outside its switch; treat details below as approximate`,
+      : a.foreign
+        ? `replay: NOT REPLAYABLE HERE — recorded under ruleset ${rulesetOf(rec)} (app ${rec.app}), this build plays ruleset ${RULESET}. Check out the tag v0.30.0 to replay a ruleset 1 run exactly; everything below is this build's rules applied to its inputs and means little`
+        : `replay: DOES NOT MATCH the live run (recorded score ${rec.result.score}, replay ${a.score}) — a change leaked outside its switch; treat details below as approximate`,
   );
   if (a.tuningChanged.length) L.push(`played with settings that differ from the current game: ${a.tuningChanged.join(', ')}`);
   L.push(

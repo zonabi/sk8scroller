@@ -82,7 +82,7 @@ export class InputController {
       });
       this.keys.LEFT.on('down', () => {
         const m = this.getMode();
-        if (m === 'ground' || (m === 'air' && CFG.airTurn)) this.turnQueued = true;
+        if (m === 'ground' || m === 'air') this.turnQueued = true;
       });
       this.keys.SPACE.on('down', jump);
       this.keys.UP.on('down', jump);
@@ -160,7 +160,7 @@ export class InputController {
     } else if (btn === PAD_DOWN) this.dropQueued = true;
     else if (btn === PAD_LEFT) {
       this.padBalance = -1;
-      if (m === 'ground' || (m === 'air' && CFG.airTurn)) this.turnQueued = true;
+      if (m === 'ground' || m === 'air') this.turnQueued = true;
     }
   }
   private dropLeft(): void {
@@ -277,7 +277,7 @@ export class InputController {
       // in the air it turns you round (P-12; the up trick if that is switched off); on a grind it is the up switch-up
       if (!this.right.fired) {
         const m = this.getMode();
-        if (m === 'air' && CFG.airTurn) this.turnQueued = true;
+        if (m === 'air') this.turnQueued = true;
         else this.trickQueued = 'up';
         if (m === 'ground') this.pushQueued = true;
       }

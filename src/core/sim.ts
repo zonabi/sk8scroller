@@ -172,12 +172,12 @@ export function comboKinds(combo: readonly ComboEntry[]): number {
   return n;
 }
 /**
- * What a combo is multiplied by. Give it the combo itself: since P-28 (`CFG.comboDistinct`) that is the number of DIFFERENT
+ * What a combo is multiplied by. Give it the combo itself: since P-28 that is the number of DIFFERENT
  * tricks in it, up to the cap (P-21); before, the number of tricks. A bare number is taken as that count already worked out.
  * Allocates nothing, so the HUD can call it every frame.
  */
 export const comboMult = (combo: readonly ComboEntry[] | number, cfg: Tuning = CFG): number => {
-  const n = typeof combo === 'number' ? combo : cfg.comboDistinct ? comboKinds(combo) : combo.length;
+  const n = typeof combo === 'number' ? combo : comboKinds(combo);
   return cfg.comboMultCap > 0 ? Math.min(n, cfg.comboMultCap) : n;
 };
 /** P-25: what a grab held `held` seconds past its normal length is worth, as a multiple of the trick's own points. */
@@ -214,10 +214,10 @@ export class Sim {
 
   constructor(opts: SimOptions) {
     this.cfg = opts.cfg ?? CFG;
-    this.stage = opts.course === 'stage' ? stageById(opts.stage, this.cfg) : null;
+    this.stage = opts.course === 'stage' ? stageById(opts.stage) : null;
     // a stage's layout is its own; the run's seed still drives everything that is not layout
     this.level = this.stage
-      ? new Level((this.cfg.stageBlocks && this.stage.blockSeed) || this.stage.layoutSeed, {
+      ? new Level(this.stage.layoutSeed, {
           course: 'stage',
           stage: this.stage,
           cfg: this.cfg,
@@ -292,7 +292,7 @@ export class Sim {
   }
   /** P-22: tricks only — rolling along scores nothing (older recordings still add their distance). */
   get totalScore(): number {
-    return this.cfg.distancePoints ? this.s.score + this.distance : this.s.score;
+    return this.s.score;
   }
   /** P-28: what the combo in hand would be multiplied by if it banked now (0 with no combo). For the HUD. */
   get mult(): number {
@@ -431,7 +431,7 @@ export class Sim {
         s.x += s.speed * dt;
         // P-06: turn round. Remember when, so a swipe that turns out to be a pre-jump trick can undo it.
         s.turnAge += dt;
-        if (input.turn && this.cfg.fakieEnabled && s.turnCd <= 0) {
+        if (input.turn && s.turnCd <= 0) {
           s.fakie = !s.fakie;
           s.turnCd = 0.3;
           s.turnAge = 0;
@@ -450,7 +450,7 @@ export class Sim {
         // P-24: jumping while still on the ramp is the launch too, from where you are. It used to be an ordinary jump, which is
         // lower than the launch — so the natural thing to do on a ramp, press jump, was the one way to waste it
         const lip = !!k && s.x >= k.x + k.w;
-        if (k && (lip || (input.jumpPressed && this.cfg.kickerJump > 0))) {
+        if (k && (lip || input.jumpPressed)) {
           // P-23c: rolling off the lip without pressing anything takes only part of the push bonus — the full one is for a jump you timed
           const lift = input.jumpPressed ? boost : 1 + (boost - 1) * this.cfg.pushJumpLip;
           s.y = lip ? topY(k) : this.level.groundY(s.x);
@@ -510,7 +510,7 @@ export class Sim {
           // longer it is. Letting go ends it one tuck-out later (so a release just before the ground still lands clean, through
           // P-03's forgiveness); touching down with the button still down is an unfinished trick, and slams like any other.
           // A grab is held once: after the release it finishes, whatever is pressed
-          if (at.holding || (at.timeLeft <= 0 && at.held === 0 && this.cfg.grabHold && TRICKS[at.id].grab)) {
+          if (at.holding || (at.timeLeft <= 0 && at.held === 0 && TRICKS[at.id].grab)) {
             if ((input.trickDown ?? 0) & HOLD_BIT[at.dir]) {
               at.holding = true;
               at.held += dt;
@@ -521,7 +521,7 @@ export class Sim {
             }
           }
           // P-04: a swipe during a trick waits for it to finish instead of vanishing (P-25: and does not grow stale while a grab is held)
-          const turn = input.turn && !!this.cfg.airTurn && !!this.cfg.fakieEnabled;
+          const turn = input.turn;
           if (this.cfg.trickBufferMs > 0) {
             if (input.trick || turn) {
               s.queuedDir = turn ? 'left' : input.trick;
@@ -535,7 +535,7 @@ export class Sim {
             s.queuedDir = null;
             s.queuedTurn = false;
           }
-        } else if (input.turn && this.cfg.airTurn && this.cfg.fakieEnabled)
+        } else if (input.turn)
           this.startAirTrick('left', ev, true); // P-12: turn round mid-jump
         else if (input.trick) this.startAirTrick(input.trick, ev);
         // catch a rail/ledge on the way down
@@ -557,7 +557,7 @@ export class Sim {
                 this.bail('sketchy', ev);
                 return ev;
               }
-              if (!dir && this.cfg.railTrickPicksGrind) dir = s.doneDir;
+              if (!dir) dir = s.doneDir;
               this.startGrind(f, ev, dir);
               break;
             }
@@ -609,7 +609,7 @@ export class Sim {
           s.grind = null;
           s.coyote = this.cfg.coyoteMs / 1000;
           // P-12: a jump pressed on this very frame used to be lost
-          if (input.jumpPressed && this.cfg.railEndJump) {
+          if (input.jumpPressed) {
             s.vy = this.cfg.jumpV * this.skater.air * this.airBoost;
             s.coyote = 0;
             ev.push({ type: 'jump' });
@@ -639,7 +639,7 @@ export class Sim {
           return ev;
         }
         if (input.trick) {
-          const nt = trickForSlot('grind', input.trick, this.playerLevel, this.cfg);
+          const nt = trickForSlot('grind', input.trick, this.playerLevel);
           if (nt && nt.id !== s.grindTrick) {
             s.grindTrick = nt.id;
             s.combo.push(this.entry(nt, s.grindFakie, 1));
@@ -661,7 +661,7 @@ export class Sim {
           s.vy = this.cfg.jumpV * this.skater.air * this.airBoost;
           s.grind = null;
           ev.push({ type: 'jump' });
-        } else if (input.drop && this.cfg.railDrop) {
+        } else if (input.drop) {
           // P-17: step off downward. You fall to whatever is below (another rail or ledge, else the street); the combo carries on.
           s.mode = 'air';
           s.vy = 0;
@@ -705,7 +705,7 @@ export class Sim {
   }
   /** `turn`: the plain 180 (P-12), whatever the slot's unlocked trick is. */
   private startAirTrick(dir: Dir, ev: SimEvent[], turn = false): void {
-    const tr = turn ? TRICKS.spin180 : trickForSlot('air', dir, this.playerLevel, this.cfg);
+    const tr = turn ? TRICKS.spin180 : trickForSlot('air', dir, this.playerLevel);
     if (tr) {
       this.s.airTrick = { id: tr.id, timeLeft: tr.duration, dir, age: 0, fakie: this.s.fakie, held: 0, holding: false };
       ev.push({ type: 'airTrickStart', trickId: tr.id });
@@ -723,7 +723,7 @@ export class Sim {
         : { type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie },
     );
     // P-06: half-turns leave you facing the other way (180, 540 — not 360)
-    if (this.cfg.fakieEnabled && tr.id.startsWith('spin') && (Number(tr.id.slice(4)) / 180) % 2 === 1) s.fakie = !s.fakie;
+    if (tr.id.startsWith('spin') && (Number(tr.id.slice(4)) / 180) % 2 === 1) s.fakie = !s.fakie;
     s.doneDir = s.airTrick!.dir;
     s.airTrick = null;
   }
@@ -746,7 +746,7 @@ export class Sim {
 
   private startGrind(f: Feature, ev: SimEvent[], dir: Dir | null = null): void {
     const s = this.s,
-      tr = (dir && trickForSlot('grind', dir, this.playerLevel, this.cfg)) || trickForSlot('grind', null, this.playerLevel, this.cfg)!;
+      tr = (dir && trickForSlot('grind', dir, this.playerLevel)) || trickForSlot('grind', null, this.playerLevel)!;
     this.clearAir();
     s.mode = 'grind';
     s.grind = f;

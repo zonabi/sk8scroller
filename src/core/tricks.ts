@@ -1,4 +1,3 @@
-import { CFG, type Tuning } from './config';
 import type { Dir } from './sim';
 
 export interface TrickDef {
@@ -13,9 +12,7 @@ export interface TrickDef {
   /** Air tricks: seconds to complete. Landing before it finishes = bail. */
   duration: number;
   unlockLevel: number;
-  /** Unlock level before P-04 gave every direction a trick from level 1 (99 = didn't exist). */
-  legacyLevel?: number;
-  /** P-25, air tricks: a grab — one held pose with a hand on a skate. Keep its button down and it is held for more points (`CFG.grabHold`). */
+  /** P-25, air tricks: a grab — one held pose with a hand on a skate. Keep its button down and it is held for more points. */
   grab?: boolean;
 }
 
@@ -29,8 +26,8 @@ export const TRICK_LIST: TrickDef[] = [
   { id: 'frontside', name: 'Frontside', type: 'grind', slot: null, points: 100, difficulty: 0.8, duration: 0, unlockLevel: 1 },
   { id: 'soul', name: 'Soul', type: 'grind', slot: 'up', points: 150, difficulty: 1.0, duration: 0, unlockLevel: 1 },
   { id: 'makio', name: 'Makio', type: 'grind', slot: 'down', points: 200, difficulty: 1.2, duration: 0, unlockLevel: 1 },
-  { id: 'royale', name: 'Royale', type: 'grind', slot: 'left', points: 220, difficulty: 1.25, duration: 0, unlockLevel: 1, legacyLevel: 2 },
-  { id: 'mizou', name: 'Mizou', type: 'grind', slot: 'right', points: 220, difficulty: 1.25, duration: 0, unlockLevel: 1, legacyLevel: 3 },
+  { id: 'royale', name: 'Royale', type: 'grind', slot: 'left', points: 220, difficulty: 1.25, duration: 0, unlockLevel: 1 },
+  { id: 'mizou', name: 'Mizou', type: 'grind', slot: 'right', points: 220, difficulty: 1.25, duration: 0, unlockLevel: 1 },
   { id: 'topsoul', name: 'Top Soul', type: 'grind', slot: 'up', points: 300, difficulty: 1.45, duration: 0, unlockLevel: 4 },
   { id: 'backslide', name: 'Backslide', type: 'grind', slot: 'left', points: 350, difficulty: 1.6, duration: 0, unlockLevel: 5 },
   { id: 'fishbrain', name: 'Fishbrain', type: 'grind', slot: 'down', points: 400, difficulty: 1.7, duration: 0, unlockLevel: 6 },
@@ -46,7 +43,6 @@ export const TRICK_LIST: TrickDef[] = [
     difficulty: 1,
     duration: 0.3,
     unlockLevel: 1,
-    legacyLevel: 99,
     grab: true,
   },
   { id: 'spin180', name: '180', type: 'air', slot: 'left', points: 120, difficulty: 1, duration: 0.28, unlockLevel: 1 },
@@ -59,10 +55,9 @@ export const TRICK_LIST: TrickDef[] = [
     difficulty: 1,
     duration: 0.32,
     unlockLevel: 1,
-    legacyLevel: 2,
     grab: true,
   },
-  { id: 'spin360', name: '360', type: 'air', slot: 'left', points: 300, difficulty: 1, duration: 0.4, unlockLevel: 2, legacyLevel: 3 },
+  { id: 'spin360', name: '360', type: 'air', slot: 'left', points: 300, difficulty: 1, duration: 0.4, unlockLevel: 2 },
   {
     id: 'rocket',
     name: 'Rocket Air',
@@ -72,7 +67,6 @@ export const TRICK_LIST: TrickDef[] = [
     difficulty: 1,
     duration: 0.4,
     unlockLevel: 3,
-    legacyLevel: 4,
     grab: true,
   },
   { id: 'backflip', name: 'Backflip', type: 'air', slot: 'right', points: 450, difficulty: 1, duration: 0.5, unlockLevel: 5 },
@@ -83,14 +77,13 @@ export const TRICK_LIST: TrickDef[] = [
 
 export const TRICKS: Record<string, TrickDef> = Object.fromEntries(TRICK_LIST.map(t => [t.id, t]));
 
-/** The level a trick unlocks at under the current rules. */
-export const levelOf = (t: TrickDef, cfg: Tuning = CFG): number =>
-  cfg.allSlotsFromStart ? t.unlockLevel : (t.legacyLevel ?? t.unlockLevel);
+/** The level a trick unlocks at. */
+export const levelOf = (t: TrickDef): number => t.unlockLevel;
 
-export function trickForSlot(type: 'grind' | 'air', slot: Dir | null, level: number, cfg: Tuning = CFG): TrickDef | null {
+export function trickForSlot(type: 'grind' | 'air', slot: Dir | null, level: number): TrickDef | null {
   let best: TrickDef | null = null;
   for (const t of TRICK_LIST) {
-    if (t.type === type && t.slot === slot && levelOf(t, cfg) <= level && (!best || levelOf(t, cfg) > levelOf(best, cfg))) best = t;
+    if (t.type === type && t.slot === slot && levelOf(t) <= level && (!best || levelOf(t) > levelOf(best))) best = t;
   }
   return best;
 }

@@ -77,23 +77,17 @@ const tips = (): [title: string, lines: string[]][] => [
   [
     'SCORE BIG',
     [
-      ...(CFG.grabHold
-        ? ['<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.']
-        : []),
-      CFG.comboDistinct
-        ? `String <b>different</b> tricks together: each new one raises the <b>combo</b> multiplier, up to ×${CFG.comboMultCap || 8}; repeats add points but not the multiplier. It banks ${CFG.comboGrace < 0.6 ? 'a moment' : 'about a second'} after you land.`
-        : 'String tricks together. The <b>combo</b> banks about a second after you land.',
-      `<b>Fakie</b> (rolling backwards) scores ${Math.round(CFG.fakieBonus * 100)}% more${CFG.comboDistinct ? ', and a trick done fakie counts as a different trick' : ''}.`,
+      '<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.',
+      `String <b>different</b> tricks together: each new one raises the <b>combo</b> multiplier, up to ×${CFG.comboMultCap || 8}; repeats add points but not the multiplier. It banks ${CFG.comboGrace < 0.6 ? 'a moment' : 'about a second'} after you land.`,
+      `<b>Fakie</b> (rolling backwards) scores ${Math.round(CFG.fakieBonus * 100)}% more, and a trick done fakie counts as a different trick.`,
     ],
   ],
   [
     'STAGES',
     [
       `Skate to the <b>finish line</b>. You start with ${CFG.lives} lives; a crew pal waits at each <b>checkpoint</b>${CFG.checkpointLives ? ' and hands one back' : ''}. Out of lives, you start again from the last one you passed.`,
-      `Every stage has three <b>stars</b>: ${CFG.starFlawless ? 'finish without a bail' : 'a combo to hit'}, beat its score, and ${CFG.starPickups ? (CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up') : 'finish without a restart'}.`,
-      ...(CFG.pickups
-        ? ['<b>Pick-ups</b> float over the harder lines: steadier balance, a bigger jump or an extra life. They last until the stage ends.']
-        : []),
+      `Every stage has three <b>stars</b>: finish without a bail, beat its score, and ${CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up'}.`,
+      '<b>Pick-ups</b> float over the harder lines: steadier balance, a bigger jump or an extra life. They last until the stage ends.',
     ],
   ],
   [

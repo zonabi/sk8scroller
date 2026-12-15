@@ -1,22 +1,23 @@
 /** ER-A2: approved stages are stored data; the generator authors them and is the fallback. */
 import { describe, expect, it } from 'vitest';
 import { bake, bakedFits, layoutKnobs, unbake } from '../src/core/baked';
-import { climberInput } from '../src/core/bot';
-import { CFG, DEFAULTS, recordedTuning, tuningOf, withTuning } from '../src/core/config';
+import { botInput, climberInput } from '../src/core/bot';
+import { CFG, DEFAULTS, RETIRED, RULESET, TRIAL_OFF, tuningOf, withTuning } from '../src/core/config';
+import { Recorder, analyse, replayable, report, rulesetOf, type Recording } from '../src/core/replay';
 import { Level } from '../src/core/level';
 import { Sim, type Input } from '../src/core/sim';
 import { SKATERS } from '../src/core/skaters';
-import { STAGES, STAGES_V2, scoreTargetOf, stageStars } from '../src/core/stage';
+import { STAGES, stageStars } from '../src/core/stage';
 import { BAKED } from '../src/core/stages';
 
-const seedOf = (id: string) => STAGES_V2.find(d => d.id === id)!.layoutSeed;
+const seedOf = (id: string) => STAGES.find(d => d.id === id)!.layoutSeed;
 const sim = (id: string) => new Sim({ seed: 7, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: id });
 
 describe('baked stages (ER-A2)', () => {
   it('every stage of the set in play is baked, under the default layout switches', () => {
-    expect(Object.keys(BAKED[DEFAULTS.stageSet]).sort()).toEqual(STAGES.map(d => d.id).sort());
+    expect(Object.keys(BAKED).sort()).toEqual(STAGES.map(d => d.id).sort());
     for (const def of STAGES) {
-      const b = BAKED[DEFAULTS.stageSet][def.id];
+      const b = BAKED[def.id];
       expect(b.seed, def.id).toBe(def.layoutSeed);
       expect(b.knobs, def.id).toEqual(layoutKnobs());
       expect(b.pickups.length, def.id).toBe(def.pickups);
@@ -31,7 +32,7 @@ describe('baked stages (ER-A2)', () => {
       const a = sim(def.id).level,
         b = sim(def.id).level;
       expect(a.baked, def.id).toBe(true);
-      expect(a.features, def.id).toEqual(unbake(BAKED[2][def.id]).features);
+      expect(a.features, def.id).toEqual(unbake(BAKED[def.id]).features);
       expect(a.features[0]).not.toBe(b.features[0]);
       a.pickups[0].taken = true;
       expect(b.pickups[0].taken).toBe(false);
@@ -59,25 +60,17 @@ describe('baked stages (ER-A2)', () => {
     }
   });
   it('the generator is the fallback: the switch off, a layout switch flipped, another seed, a stage with nothing stored', () => {
-    const def = STAGES_V2[3];
+    const def = STAGES[3];
     expect(withTuning({ ...CFG, stageBaked: 0 }, () => sim(def.id).level.baked)).toBe(false);
-    expect(withTuning({ ...CFG, planters: 0 }, () => sim(def.id).level.baked)).toBe(false);
-    expect(withTuning({ ...CFG, stageSet: 1 }, () => sim(def.id).level.baked)).toBe(false);
+    expect(withTuning({ ...CFG, planterTubs: 0 }, () => sim(def.id).level.baked)).toBe(false);
     expect(new Level(5, { course: 'stage', stage: def }).baked).toBe(false);
-    expect(bakedFits(BAKED[2][def.id], seedOf(def.id))).toBe(true);
+    expect(bakedFits(BAKED[def.id], seedOf(def.id))).toBe(true);
     // a feel number is not a layout switch: the shipped stage stays put
     expect(withTuning({ ...CFG, gravity: CFG.gravity * 1.1 }, () => sim(def.id).level.baked)).toBe(true);
-    // a recording from before the bake never heard of the switch, and is replayed on a generated stage
-    expect(
-      withTuning(
-        { stageSet: 2, planters: 1, planterTubs: 1, pickups: 1, groundLines: 1, stageHills: 1, stageBlocks: 1 },
-        () => sim(def.id).level.baked,
-      ),
-    ).toBe(false);
   });
   it('a stored stage does not move when the generator would now lay it differently', () => {
-    const def = STAGES_V2[0],
-      b = BAKED[2][def.id],
+    const def = STAGES[0],
+      b = BAKED[def.id],
       was = b.features[1].x;
     try {
       b.features[1].x = was + 7; // stands in for "the pattern code changed after the bake"
@@ -94,24 +87,24 @@ describe('tuning is passed into the sim (ER-A3)', () => {
   const play = (s: Sim, steps: number, bot: (sim: Sim) => Input): void => {
     for (let i = 0; i < steps && !s.s.finished && s.s.mode !== 'over'; i++) s.step(bot(s));
   };
-  const key = (s: Sim) => [s.s.x, s.s.y, s.totalScore, s.s.lives, s.level.features.length, s.level.baked, s.stage?.length];
+  const key = (s: Sim) => [s.s.x, s.s.y, s.totalScore, s.s.lives, s.level.features.length, s.level.baked];
   it('two sims with different tuning run side by side, step for step, each as it runs alone under withTuning', () => {
-    // today's rules, and the rules of a recording from before any switch existed (another stage set, another scoring, no pick-ups)
-    const old = Object.freeze(recordedTuning({})),
+    // today's rules, and a tuning far from them: another gravity and combo cap, no tub planters (so its stage is generated, not baked)
+    const other = { gravity: 1100, comboMultCap: 3, pushBoost: 0, planterTubs: 0 },
+      odd = tuningOf(other),
       now = tuningOf(),
       opts = { seed: 11, skater: SKATERS[1], playerLevel: 6, course: 'stage' as const, stage: 'nyc2' };
     const before = { ...CFG };
     const a = new Sim({ ...opts, cfg: now }),
-      b = new Sim({ ...opts, cfg: old });
+      b = new Sim({ ...opts, cfg: odd });
     expect([a.level.baked, b.level.baked]).toEqual([true, false]);
-    expect(a.stage!.length).not.toBe(b.stage!.length);
     for (let i = 0; i < 60 * 40; i++) {
       a.step(climberInput(a));
       b.step(climberInput(b));
     }
     const aloneA = new Sim(opts);
     play(aloneA, 60 * 40, climberInput);
-    const aloneB = withTuning({}, () => {
+    const aloneB = withTuning({ ...CFG, ...other }, () => {
       const s = new Sim(opts);
       play(s, 60 * 40, climberInput);
       return key(s); // read here: a sim on the live values gives other answers once they are put back, which is the hazard ER-A3 removes
@@ -132,11 +125,50 @@ describe('tuning is passed into the sim (ER-A3)', () => {
     } finally {
       CFG.gravity = was;
     }
-    expect(scoreTargetOf(STAGES_V2[0], tuningOf({ comboDistinct: 0 }))).toBe(STAGES_V2[0].scoreTargetWas);
-    expect(scoreTargetOf(STAGES_V2[0], tuningOf())).toBe(STAGES_V2[0].scoreTarget);
-    expect(
-      stageStars(STAGES_V2[0], { finished: true, score: 30000, bails: 0, continues: 0, seconds: 1 }, tuningOf({ comboDistinct: 0 }))[1],
-    ).toBe(false);
-    expect(stageStars(STAGES_V2[0], { finished: true, score: 30000, bails: 0, continues: 0, seconds: 1 })[1]).toBe(true);
+    const run = { finished: true, score: 1, bails: 0, continues: 0, seconds: 1, pickups: 5, pickupsTotal: 6 };
+    expect(stageStars(STAGES[0], run)[2]).toBe(true);
+    expect(stageStars(STAGES[0], run, tuningOf({ starPickupsNeed: 0 }))[2]).toBe(false);
+  });
+});
+
+/** ER-A1: recordings say which ruleset they are of, and only this build's own are replayed. */
+describe('ruleset epochs (ER-A1)', () => {
+  const record = (): Recording => {
+    const sim = new Sim({ seed: 5, skater: SKATERS[0], playerLevel: 3, course: 'street', cfg: tuningOf() }),
+      rec = new Recorder();
+    for (let i = 0; i < 600; i++) sim.step(rec.push({ ...botInput(sim) }));
+    return rec.finish(
+      { app: 'test', device: 'test', seed: 5, skaterId: SKATERS[0].id, playerLevel: 3, longRail: false, course: 'street' },
+      sim,
+    );
+  };
+  it('a new recording carries the ruleset and replays exactly', () => {
+    const rec = record();
+    expect(rec.ruleset).toBe(RULESET);
+    expect(analyse(rec)).toMatchObject({ exact: true, foreign: false });
+  });
+  it('one that does not say is of this ruleset only if it was played with every retired switch as it was frozen', () => {
+    const rec = record();
+    const unmarked = (cfg: Record<string, number>): Recording => {
+      const r = { ...rec, cfg };
+      delete r.ruleset;
+      return r;
+    };
+    // 0.27.0–0.30.0 on the defaults: every retired switch is in it, at the frozen value
+    const late = unmarked({ ...rec.cfg, ...RETIRED });
+    expect([rulesetOf(late), replayable(late), analyse(late).exact]).toEqual([2, true, true]);
+    // an older build never heard of some of them; a tuned run had one switched off
+    const older: Record<string, number> = { ...rec.cfg, ...RETIRED };
+    delete older.comboDistinct;
+    expect(rulesetOf(unmarked(older))).toBe(1);
+    expect(rulesetOf(unmarked({ ...rec.cfg, ...RETIRED, apartments: 0 }))).toBe(1);
+    const old = analyse(unmarked(older));
+    expect(old).toMatchObject({ exact: false, foreign: true });
+    expect(report(unmarked(older))).toContain('NOT REPLAYABLE HERE');
+    expect(report(unmarked(older))).toContain('v0.30.0');
+  });
+  it('no retired switch is still a tuning key, and no trial switch is without a default', () => {
+    for (const k of Object.keys(RETIRED)) expect(k in DEFAULTS, k).toBe(false);
+    for (const k of Object.keys(TRIAL_OFF)) expect(k in DEFAULTS, k).toBe(true);
   });
 });

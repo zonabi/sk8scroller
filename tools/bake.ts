@@ -24,15 +24,15 @@ const args = process.argv.slice(2),
   all = args.includes('--all'),
   named = args.filter(a => !a.startsWith('--'));
 const version: string = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version;
-const set = CFG.stageSet,
-  stored = BAKED[set] ?? {};
-for (const id of named) if (!stages().some(d => d.id === id)) throw new Error(`no stage '${id}' in set ${set}`);
+const set = 2,
+  stored = BAKED;
+for (const id of named) if (!stages().some(d => d.id === id)) throw new Error(`no stage '${id}'`);
 
 const same = (a: BakedStage, b: BakedStage): boolean => JSON.stringify({ ...a, version: '' }) === JSON.stringify({ ...b, version: '' });
 const out: Record<string, BakedStage> = {};
 let changed = 0;
 for (const def of stages()) {
-  const seed = (CFG.stageBlocks && def.blockSeed) || def.layoutSeed;
+  const seed = def.layoutSeed;
   // generated under the defaults, whatever is in force here
   const fresh = withTuning({ ...CFG }, () => bake(new Level(seed, { course: 'stage', stage: def, generate: true }), seed, version));
   const old = stored[def.id];

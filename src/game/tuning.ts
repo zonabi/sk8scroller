@@ -1,4 +1,4 @@
-import { CFG, DEFAULTS, KNOBS, LEGACY, resetTuning, setTuning, tuningOverrides, type CfgKey } from '../core/config';
+import { CFG, DEFAULTS, KNOBS, TRIAL_OFF, resetTuning, setTuning, tuningOverrides, type CfgKey } from '../core/config';
 
 /**
  * Live tuning: lets the player switch playtest changes on/off and nudge feel values between runs,
@@ -42,7 +42,7 @@ export function openTuningPanel(onClose: () => void): void {
   root.id = 'tune';
   const groups = [...new Set(KNOBS.map(k => k.group))];
   const row = (k: (typeof KNOBS)[number]) => {
-    const legacy = LEGACY[k.key],
+    const legacy = TRIAL_OFF[k.key],
       def = DEFAULTS[k.key];
     const was =
       legacy !== undefined ? `<span class="was">before: ${k.kind === 'toggle' ? (legacy ? 'on' : 'off') : fmt(legacy)}</span>` : '';
@@ -53,7 +53,7 @@ export function openTuningPanel(onClose: () => void): void {
     return `<div class="r${CFG[k.key] !== def ? ' ch' : ''}" data-r="${k.key}"><div class="l"><b>${k.label}</b>${k.hint ? `<small>${k.hint}</small>` : ''}<small>default ${k.kind === 'toggle' ? (def ? 'on' : 'off') : fmt(def)} ${was}</small></div><div class="c">${ctl}</div></div>`;
   };
   root.innerHTML = `<div class="box"><header><h2>TUNING</h2><span class="n"></span>
-      <button data-a="defaults">current game</button><button data-a="legacy">everything as before</button><button data-a="close" class="x">done</button></header>
+      <button data-a="defaults">current game</button><button data-a="legacy">trial changes off</button><button data-a="close" class="x">done</button></header>
     <p>Changes apply to your next run and are saved with its recording. Blue rows differ from the current game.</p>
     ${groups
       .map(
@@ -81,7 +81,7 @@ export function openTuningPanel(onClose: () => void): void {
     const i = e.target as HTMLInputElement,
       k = i.dataset.k as CfgKey | undefined;
     if (!k) return;
-    setTuning({ [k]: i.type === 'checkbox' ? (i.checked ? DEFAULTS[k] || LEGACY[k] || 1 : 0) : Number(i.value) });
+    setTuning({ [k]: i.type === 'checkbox' ? (i.checked ? DEFAULTS[k] || 1 : 0) : Number(i.value) });
     persist();
     refresh();
   });
@@ -91,7 +91,7 @@ export function openTuningPanel(onClose: () => void): void {
     if (a === 'defaults') resetTuning();
     if (a === 'legacy') {
       resetTuning();
-      setTuning(LEGACY as Record<string, number>);
+      setTuning(TRIAL_OFF as Record<string, number>);
     }
     if (a === 'close') {
       root.remove();

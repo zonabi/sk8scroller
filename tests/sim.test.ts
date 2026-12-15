@@ -80,11 +80,10 @@ describe('sim', () => {
     expect(sim.s.lives).toBe(CFG.lives - 1);
   });
 
-  it('combo value multiplies by the different tricks in it and decays repeats (before P-28: by the trick count)', () => {
+  it('combo value multiplies by the different tricks in it and decays repeats', () => {
     const e = (id: string, points: number) => ({ trickId: id, name: id, points });
     expect(comboValue([e('a', 100), e('b', 100)])).toBe(400);
     expect(comboValue([e('a', 100), e('a', 100)])).toBe(170);
-    withTuning({ ...CFG, comboDistinct: 0 }, () => expect(comboValue([e('a', 100), e('a', 100)])).toBe(Math.round(170 * 2)));
   });
 });
 
@@ -358,14 +357,6 @@ describe('P-12 turn in the air', () => {
     expect(sim.s.fakie).toBe(true);
     expect(sim.s.combo.some(c => c.trickId === 'spin180')).toBe(true);
   });
-  it('does nothing in the air when switched off', () =>
-    withTuning({ ...CFG, airTurn: 0 }, () => {
-      const sim = mk(1, 10);
-      sim.step(press({ jumpPressed: true }));
-      expect(sim.step(press({ turn: true })).length).toBe(0);
-      land(sim);
-      expect(sim.s.fakie).toBe(false);
-    }));
 });
 
 describe('P-15 rushed switch-ups', () => {
@@ -447,12 +438,6 @@ describe('P-17 drop off a rail', () => {
     for (let i = 0; i < 90 && sim.s.mode !== 'grind'; i++) for (const e of sim.step(press({}))) seen.push(e.type);
     expect(seen).toContain('grindStart');
   });
-  it('does nothing when switched off', () =>
-    withTuning({ ...CFG, railDrop: 0 }, () => {
-      const sim = onRail();
-      sim.step(press({ drop: true }));
-      expect(sim.s.mode).toBe('grind');
-    }));
 });
 
 describe('P-18 the lean follows you', () => {
@@ -553,8 +538,7 @@ describe('T-16 stacked rails', () => {
       return g.filter(a => g.some(b => b !== a && b.h > a.h + 10 && b.x < a.x + a.w && b.x + b.w > a.x)).length;
     };
     expect(overlaps('stacks')).toBeGreaterThan(8);
-    // the street is one level of rails except for its apartment blocks (T-29); without them, nothing overlaps
-    withTuning({ ...CFG, apartments: 0 }, () => expect(overlaps('street')).toBe(0));
+    // the street is one level of rails except for its apartment blocks (T-29)
     const sim = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1 });
     sim.level.ensure(12000);
     const g = sim.level.features.filter(f => f.kind === 'rail' || f.kind === 'ledge');
@@ -693,27 +677,23 @@ describe('stages (T-23)', () => {
       expect(f.x + f.w).toBeLessThan(st.length - 300);
     }
   });
-  it('the bot reaches the finish line, passing every checkpoint, and the stage then stops scoring', () =>
-    withTuning({ ...CFG, starFlawless: 0 }, () => {
-      const sim = stage(3),
-        seen: string[] = [];
-      for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) seen.push(e.type);
-      expect(sim.s.finished).toBe(true);
-      expect(seen.filter(t => t === 'checkpoint').length).toBe(STAGES[0].checkpoints.length);
-      expect(seen.filter(t => t === 'finish').length).toBe(1);
-      expect(seen).not.toContain('over');
-      const score = sim.totalScore;
-      expect(types(sim, 300, press({ jumpPressed: true }))).toEqual([]); // rolling on past the line: no input, no events
-      expect(sim.totalScore).toBe(score);
-      expect(sim.s.mode).toBe('ground');
-      // the first star: before T-27d just the finish; since, a banked combo multiplied by the stage's goal (this bot's best is short of it)
-      const r = { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t, mult: sim.s.bestMult };
-      withTuning({ ...CFG, starCombo: 0 }, () => expect(stageStars(STAGES[0], r)[0]).toBe(true));
-      expect(sim.s.bestMult).toBeGreaterThanOrEqual(2);
-      expect(sim.s.bestMult).toBeLessThan(4);
-      expect(stageStars(STAGES[0], r)[0]).toBe(false);
-      expect(stageStars(STAGES[0], { ...r, mult: 4 })[0]).toBe(true);
-    }));
+  it('the bot reaches the finish line, passing every checkpoint, and the stage then stops scoring', () => {
+    const sim = stage(3),
+      seen: string[] = [];
+    for (let i = 0; i < 180 * 60 && !sim.s.finished; i++) for (const e of sim.step(botInput(sim))) seen.push(e.type);
+    expect(sim.s.finished).toBe(true);
+    expect(seen.filter(t => t === 'checkpoint').length).toBe(STAGES[0].checkpoints.length);
+    expect(seen.filter(t => t === 'finish').length).toBe(1);
+    expect(seen).not.toContain('over');
+    const score = sim.totalScore;
+    expect(types(sim, 300, press({ jumpPressed: true }))).toEqual([]); // rolling on past the line: no input, no events
+    expect(sim.totalScore).toBe(score);
+    expect(sim.s.mode).toBe('ground');
+    // the first star is a flawless run, and a bot that never slams earns it
+    const r = { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t };
+    expect(stageStars(STAGES[0], r)[0]).toBe(sim.s.bails === 0);
+    expect(stageStars(STAGES[0], { ...r, bails: 1 })[0]).toBe(false);
+  });
   it('out of lives before any checkpoint: back to the start with every life, not game over', () => {
     const sim = stage();
     const seen = types(sim, 60 * 60, NO_INPUT); // no input: slams into things until the lives run out
@@ -861,11 +841,11 @@ describe('slopes (T-24)', () => {
     expect(long.s.uphill).toBeGreaterThan(CFG.slopeUpDelay);
     expect(long.s.speed).toBeLessThan(level.s.speed * 0.95); // after two seconds of it, a little slower
     expect(long.s.speed).toBeGreaterThan(level.s.speed * 0.8);
-    withTuning({}, () => {
+    withTuning({ ...CFG, slopeUpDelay: 0, slopeUpScale: 1 }, () => {
       const old = hill();
       until(old, 384 + SLOPE_RUN - 5);
       expect(old.s.speed).toBeLessThan(b.s.speed * 0.9);
-    }); // as before T-24c
+    }); // with the two knobs at 0 and 1: a climb bites at once
     until(a, 1152 + SLOPE_RUN - 5);
     until(b, 1152 + SLOPE_RUN - 5);
     expect(a.s.speed).toBeGreaterThan(b.s.speed * 1.1);
@@ -972,29 +952,13 @@ describe('T-29 apartment blocks', () => {
       }
     }
   });
-  it('switched off, there are none, and the other courses never have any', () => {
-    withTuning({ ...CFG, apartments: 0 }, () => {
-      for (const course of ['street', 'stacks'] as const) expect(kinds(course, 3).some(f => f.skin === 'fireescape')).toBe(false);
-    });
-    {
-      const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'slopes' }).level;
-      lv.ensure(14000);
-      expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false);
-    }
-    // a stage has them since T-23b, and not with that switch off (the switch is the first set's: STAGE 1 as it was first laid out)
+  it('the test courses never have any, and a stage does', () => {
+    const lv = new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'slopes' }).level;
+    lv.ensure(14000);
+    expect(lv.features.some(f => f.skin === 'fireescape')).toBe(false);
     expect(
       new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape'),
     ).toBe(true);
-    withTuning({ ...CFG, stageSet: 1 }, () =>
-      expect(
-        new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape'),
-      ).toBe(true),
-    );
-    withTuning({ ...CFG, stageSet: 1, stageBlocks: 0 }, () =>
-      expect(
-        new Sim({ seed: 3, skater: SKATERS[0], playerLevel: 1, course: 'stage' }).level.features.some(f => f.skin === 'fireescape'),
-      ).toBe(false),
-    );
   });
   it("T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; from the street the awning is MARIA's; nobody jumps a storey", () => {
     const MARIA = SKATERS.find(s => s.id === 'maria')!;
@@ -1086,10 +1050,6 @@ describe('combo multiplier cap (P-21)', () => {
     expect(comboValue(twelve)).toBe(1200 * 8);
     expect(comboValue(twelve.slice(0, 3))).toBe(300 * 3);
   });
-  it('with the cap off a combo scores as it did before', () => {
-    withTuning({ comboMultCap: 0 }, () => expect(comboValue(twelve)).toBe(1200 * 12));
-    withTuning({}, () => expect(comboValue(twelve)).toBe(1200 * 12)); // a recording made before the cap replays without it
-  });
 });
 
 describe('no points for rolling (P-22)', () => {
@@ -1098,7 +1058,6 @@ describe('no points for rolling (P-22)', () => {
     for (let i = 0; i < 120; i++) sim.step(NO_INPUT);
     expect(sim.distance).toBeGreaterThan(20);
     expect(sim.totalScore).toBe(sim.s.score);
-    withTuning({}, () => expect(sim.totalScore).toBe(sim.s.score + sim.distance)); // as recordings made before P-22 replay
   });
 });
 
@@ -1217,15 +1176,8 @@ describe('a jump pressed on a kicker is its launch (P-24)', () => {
     expect(mid.y).toBeLessThan(lip.y); // from where you were on the ramp
     expect(pushed.vy).toBeCloseTo(CFG.kickerV * (1 + CFG.pushJump), 6);
   });
-  it('a jump just before the ramp is still an ordinary jump, and switched off so is one on it', () => {
+  it('a jump just before the ramp is still an ordinary jump', () => {
     expect(ride(1190, false).vy).toBe(CFG.jumpV);
-    const was = CFG.kickerJump;
-    CFG.kickerJump = 0;
-    try {
-      expect(ride(1220, false).vy).toBe(CFG.jumpV);
-    } finally {
-      CFG.kickerJump = was;
-    }
   });
 });
 
@@ -1465,17 +1417,12 @@ describe('P-25: held grabs', () => {
     ).toEqual(['liukang', 'mute', 'rocket', 'safety', 'stale']);
     for (const t of Object.values(TRICKS)) if (t.grab) expect(t.type).toBe('air');
   });
-  it('a tap is exactly the trick it always was, switch on or off, and so is a button let go before the trick ends', () => {
+  it('a tap is exactly the trick it always was, and so is a button let go before the trick ends', () => {
     const tap = grab(0),
-      short = grab(10),
-      off = withTuning({ ...CFG, grabHold: 0 }, () => grab(0)),
-      heldOff = withTuning({ ...CFG, grabHold: 0 }, () => grab(30));
+      short = grab(10);
     expect(tap.done).toEqual({ type: 'airTrickDone', trickId: 'mute', fakie: false });
     expect(tap.sim.s.combo).toEqual([{ trickId: 'mute', name: 'Mute Grab', points: 150 }]);
     expect(short.sim.s).toEqual(tap.sim.s);
-    expect(off.sim.s).toEqual(tap.sim.s);
-    expect(heldOff.sim.s).toEqual(tap.sim.s); // switched off, the button staying down means nothing
-    expect(withTuning({}, () => grab(30)).sim.s.combo[0].points).toBe(150); // nor to a recording from before P-25
   });
   it('held past its length the grab stays, and earns grabHoldRate of its points per second held', () => {
     const tap = grab(0),
@@ -1692,12 +1639,6 @@ describe('P-26, P-27, P-28: fakie pays 15%, a combo banks after 0.4 s, and only 
     // a number is a count already worked out (the old call)
     expect(comboMult(3)).toBe(3);
     expect(comboMult(12)).toBe(8);
-    // as before, and for a recording that never heard of the switch: every trick counts
-    withTuning({ ...CFG, comboDistinct: 0 }, () => {
-      expect(comboMult([e('a'), e('a'), e('a')])).toBe(3);
-      expect(comboValue([e('a'), e('a')])).toBe(340);
-    });
-    withTuning({}, () => expect(comboMult([e('a'), e('a'), e('a')])).toBe(3));
   });
   it('P-28 in play: mashing one grind and one grab stays at ×2 while four different tricks reach ×4; the bank event says what was applied; sim.mult is the live one', () => {
     const play = (switches: ('up' | 'down' | 'left' | 'right')[]) => {
@@ -1727,7 +1668,6 @@ describe('P-26, P-27, P-28: fakie pays 15%, a combo banks after 0.4 s, and only 
     expect(vary.sim.mult).toBe(0); // live while it builds; nothing in hand once banked
     expect(vary.sim.s.bestMult).toBe(5);
     expect(mash.sim.s.bestMult).toBe(3);
-    withTuning({ ...CFG, comboDistinct: 0 }, () => expect(play(['down', 'up', 'down', 'up']).bank.mult).toBe(6));
   });
   it('the variety bot is the climbing bot with more tricks: same jumps, a bigger multiplier, and the other bots are untouched', () => {
     const best = (play: (s: Sim) => Input) => {

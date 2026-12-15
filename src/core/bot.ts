@@ -238,7 +238,7 @@ export function varietyInput(sim: Sim): Input {
     s = sim.s;
   const fresh = (type: 'grind' | 'air', dirs: readonly Dir[], fakie: boolean): Dir | null => {
     for (const d of dirs) {
-      const tr = trickForSlot(type, d, sim.playerLevel, sim.cfg);
+      const tr = trickForSlot(type, d, sim.playerLevel);
       if (!tr || tr.id === s.grindTrick) continue;
       const id = fakie ? `fakie-${tr.id}` : tr.id;
       if (!s.combo.some(e => e.trickId === id)) return d;

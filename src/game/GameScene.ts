@@ -3,7 +3,7 @@ import { botInput, climberInput } from '../core/bot';
 import { CFG, recordedTuning } from '../core/config';
 import { isGrindable, type Feature, type Pickup, type PickupKind, type Slope } from '../core/level';
 import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
-import { Recorder, inputsOf, simFor } from '../core/replay';
+import { Recorder, inputsOf, replayable, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
 import { STAGES, stageStars } from '../core/stage';
@@ -359,6 +359,8 @@ export class GameScene extends Phaser.Scene {
       Object.assign(CFG, recordedTuning(playback.cfg));
       this.events.once('shutdown', () => Object.assign(CFG, mine));
       this.skater = skaterById(playback.skaterId);
+      // ER-A1: a recording of another ruleset still plays, but not as it was skated (its rules are in the tag v0.30.0)
+      if (!replayable(playback)) console.warn('this recording is from another ruleset: what plays here is not the run as it was skated');
       this.sim = simFor(playback);
       this.replayIn = inputsOf(playback);
       // ?at=12.5 jumps straight to that second and holds the frame, for looking at one moment

@@ -2,7 +2,6 @@
  * Stage review: layout anomalies, rail lines, pacing and bot play, from the rules alone (no browser).
  * Usage:  npx tsx tools/review.ts [stageId … | --all] [--set 1] [--course street --seeds 20] [--runs 3] [--lines] [--info]
  *   --all            every stage (the default when nothing is named)
- *   --set <n>        which set of stages: 2 (the default, `CFG.stageSet`) or 1, the stages as first laid out, under the star and scoring rules they had
  *   --course <c>     an endless course instead (street, stacks, slopes, steps): the first 20,000 px of seeds 1…N (--seeds, default 5)
  *   --runs <n>       run seeds per skater and bot (default 3)
  *   --lines          list every line, not just the ones that leave the street
@@ -10,7 +9,7 @@
  * Exits 1 if anything is an ERROR. The checks themselves are in src/core/review.ts.
  */
 import { STAGES, STAR_LABELS } from '../src/core/stage';
-import { CFG, setTuning } from '../src/core/config';
+import { CFG } from '../src/core/config';
 import {
   courseSubject,
   hills,
@@ -31,20 +30,6 @@ const opt = (n: string): string | undefined => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 const named = argv.filter((a, i) => !a.startsWith('--') && !['--course', '--seeds', '--runs', '--set'].includes(argv[i - 1]));
-// the first set is reviewed as it was played: its own star rules, and the scoring its second-star targets were set against
-if (opt('set') === '1')
-  setTuning({
-    stageSet: 1,
-    starPickups: 0,
-    starFlawless: 0,
-    starCombo: 0,
-    starPickupsNeed: 0,
-    comboDistinct: 0,
-    comboGrace: 0.9,
-    fakieBonus: 0.25,
-    grabHold: 0,
-    planterTubs: 0,
-  });
 const runs = Array.from({ length: Number(opt('runs') ?? 3) }, (_, i) => i + 1);
 const course = opt('course') as Course | undefined;
 
@@ -63,7 +48,7 @@ const n = (rv: Review, l: Finding['level']) => rv.findings.filter(f => f.level =
 const pad = (s: string | number, w: number) => String(s).padEnd(w);
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(x < 10 ? 2 : 0) : '–');
 console.log(
-  `STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : `stages of set ${CFG.stageSet}`}, bots: plain, climber, collector and variety × 4 skaters × ${runs.length} run seeds\n`,
+  `STAGE REVIEW — ${reviews.length} ${course ? `stretches of ${course}` : 'stages'}, bots: plain, climber, collector and variety × 4 skaters × ${runs.length} run seeds\n`,
 );
 const W = [9, 7, 5, 9, 6, 6, 5, 9, 8, 6, 9, 9, 13, 13, 12, 5, 5];
 console.log(
@@ -198,7 +183,7 @@ for (const rv of reviews) {
       );
       // P-28: the multiplier as it was applied (different tricks, capped), not the trick count. P-25: no bot holds a grab, so held grabs add nothing to any of these scores
       console.log(
-        `          ${pad('', 10)}combos: ${st.comboSize.toFixed(1)} tricks each, multiplied ×${st.comboMult.toFixed(2)} on average (${CFG.comboDistinct ? 'different tricks' : 'every trick'}, cap ${CFG.comboMultCap || 'none'}) · biggest multiplier of a run ×${st.minBestMult}–×${st.maxBestMult}, median ×${st.bestMult}${d ? ` · stars earned: ${st.stars.map((k, i) => `${i + 1}st ${k}/${st.runs}`.replace('2st', '2nd').replace('3st', '3rd')).join(', ')}` : ''}`,
+        `          ${pad('', 10)}combos: ${st.comboSize.toFixed(1)} tricks each, multiplied ×${st.comboMult.toFixed(2)} on average (different tricks, cap ${CFG.comboMultCap || 'none'}) · biggest multiplier of a run ×${st.minBestMult}–×${st.maxBestMult}, median ×${st.bestMult}${d ? ` · stars earned: ${st.stars.map((k, i) => `${i + 1}st ${k}/${st.runs}`.replace('2st', '2nd').replace('3st', '3rd')).join(', ')}` : ''}`,
       );
     }
     if (d) {

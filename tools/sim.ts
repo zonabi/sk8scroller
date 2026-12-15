@@ -6,7 +6,6 @@
  */
 import { Sim } from '../src/core/sim';
 import { botInput, climberInput, collectorInput, runBot, varietyInput } from '../src/core/bot';
-import { CFG } from '../src/core/config';
 import { STAGES, stageNumber, starCombo } from '../src/core/stage';
 import { FLOOR3_H } from '../src/core/level';
 import { SKATERS } from '../src/core/skaters';
@@ -102,7 +101,6 @@ for (const course of ['street', 'stacks'] as const)
 // T-27b: on the second set it must also never slam on a first stage, and nowhere may every skater slam at the same place
 // (that is the layout, not the dice). A stage of the second set runs to about 130 s.
 const STAGE_SECS = 240;
-job(0, () => log(`stages: set ${CFG.stageSet}`));
 for (const stage of STAGES) {
   job(4, () => {
     const where = new Map<number, Set<string>>();

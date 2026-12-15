@@ -6,7 +6,6 @@
  *   npm run retarget             the target each stage has and the one it should have (exit 1 if any is stale)
  *   npm run retarget -- --write  rewrite the stale ones in src/core/stage.ts and in the test that lists them
  *
- * Only `scoreTarget` moves. `scoreTargetWas` is the target under the scoring from before P-28 and belongs to old recordings.
  * A new target changes what a saved second star was earned against: say so in DECISIONS when it ships.
  */
 import fs from 'node:fs';
@@ -34,8 +33,8 @@ else if (!write) {
   const path = file('../src/core/stage.ts');
   let src = fs.readFileSync(path, 'utf8');
   for (const r of stale) {
-    // the second set's row for this stage: `v2({ id: '<id>', … scoreTarget: N, scoreTargetWas: …`
-    const re = new RegExp(`(v2\\(\\{ id: '${r.def.id}',[^\\n]*? scoreTarget: )\\d+(, scoreTargetWas:)`);
+    // the row for this stage in STAGES: `{ id: '<id>', … scoreTarget: N, …`
+    const re = new RegExp(`(\\{ id: '${r.def.id}',[^\\n]*? scoreTarget: )\\d+(,)`);
     if (!re.test(src)) throw new Error(`could not find ${r.def.id}'s target in stage.ts`);
     src = src.replace(re, `$1${r.want}$2`);
   }
