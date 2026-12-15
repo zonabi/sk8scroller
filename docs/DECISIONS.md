@@ -2,6 +2,22 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-14 — A frame that is one step long is one step: snap, don't blend (T-35b, 0.27.4)
+T-35a's first run settled it. His Mac in Safari, AUSTIN 1 on 0.27.3: 637 of 4397 frames uneven (319 with no step, 318 with
+two), about nine a second for the whole run, on a frame clock that was clean (avg 16.67 ms, 3 frames over 25 ms) and with the
+accumulator on the edge of a step in every 10 s window. Chrome on the same laptop ran at 120 Hz, a step every other frame, no
+two-step frame. So the stutter was ours, not his laptop's. It did not fade later in the run as he had felt; his screen is too
+close to 60 Hz to drift off the edge. Three ways out were put to him: (A) count a frame within 1 ms of a whole step, half a
+step or two or three steps as exactly that (`snapDelta`, `game/pacing.ts`, knob `frameSnapMs`); (B) draw between the last two
+steps; (C) start the accumulator half a step in. He chose A. Why A: it removes the cause on the screens that have it, it is a
+few lines in the loop, a recording replays the same, and the same measurement proves it. B is the full answer (and would give
+true 120 fps motion on his iPad and in Chrome) but touches how every moving thing is drawn; C only moves the edge, and a
+screen a hair off 60 Hz drifts back to it. What A costs: on a 59.94 Hz screen the game runs 0.1% slow against the wall clock.
+Screens at 75, 90 or 144 Hz are passed through as before, uneven by nature without B. The model in `tests/pacing.test.ts`
+gives 0 to about 8 uneven frames a second without the snap depending on where in a millisecond a run starts (which fits
+"sometimes choppy") and none with it. Not explained: why it felt worse this week than last; the loop is old.
+Would change our mind: his next Safari run still counting uneven frames, or the feel not changing with the count at zero.
+
 ## 2026-12-14 — Measure the frame beat before touching it (T-35a, 0.27.3)
 He felt the Mac (Safari) jitter more than before, worst at the start of a stage, while his recordings were the cleanest yet
 (worst frame 17 ms, 0% slow). Two blind spots explain how both can be true: the frame time a scene gets from Phaser is a

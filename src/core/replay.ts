@@ -63,6 +63,11 @@ export interface Recording {
      * and the next one jumps: stutter at a steady frame rate.
      */
     pace?: number[];
+    /**
+     * T-35b: how many numbers a window of `pace` has. 5 since 0.27.4: the fifth counts frames with no step right after a frame
+     * with no step (on a 120 Hz screen every other frame has none, so that is what a stutter is there). Absent = 4 (0.27.3).
+     */
+    paceFields?: number;
   };
   /** Step indices the player flagged with "that felt wrong". */
   marks: number[];
@@ -190,10 +195,15 @@ const ms = (steps: number) => Math.round(steps * CFG.dt * 1000);
 export function unevenFrames(rec: Recording): number {
   const p = rec.perf?.pace;
   if (!p) return -1;
+  const f = rec.perf?.paceFields ?? 4,
+    fast = fastScreen(rec);
   let n = 0;
-  for (let i = 0; i < p.length; i += 4) n += p[i] + p[i + 1];
+  // on a fast screen a frame with no step is the normal beat: count two-step frames and (when recorded) two still frames in a row
+  for (let i = 0; i < p.length; i += f) n += fast ? p[i + 1] + (f > 4 ? p[i + 4] : 0) : p[i] + p[i + 1];
   return n;
 }
+/** A screen that shows more than one frame per sim step (90 Hz and up), going by the unsmoothed frame clock. */
+const fastScreen = (rec: Recording): boolean => (rec.perf?.raw?.avgMs ?? 16.7) < 12;
 export function analyse(rec: Recording): Analysis {
   return withTuning(rec.cfg, () => analyseNow(rec));
 }
@@ -431,8 +441,17 @@ export function report(rec: Recording, a: Analysis = analyse(rec)): string {
       );
     if (p.pace?.length) {
       const w: string[] = [];
-      for (let i = 0; i < p.pace.length; i += 4) w.push(`${p.pace[i]}/${p.pace[i + 1]}/${p.pace[i + 2]} @${p.pace[i + 3]}`);
-      L.push(`uneven frames per 10 s (no step / two or more / over 25 ms @ owed to the sim, % of a step): ${w.join(' · ')}`);
+      const n = p.paceFields ?? 4;
+      for (let i = 0; i < p.pace.length; i += n)
+        w.push(`${p.pace[i]}${n > 4 ? `(${p.pace[i + 4]})` : ''}/${p.pace[i + 1]}/${p.pace[i + 2]} @${p.pace[i + 3]}`);
+      L.push(
+        `frame beat per 10 s — no step${n > 4 ? ' (two in a row)' : ''} / two or more / over 25 ms @ owed to the sim, % of a step: ${w.join(' · ')}`,
+      );
+      L.push(
+        fastScreen(rec)
+          ? `uneven frames: ${unevenFrames(rec)} (a fast screen: a frame with no step is its normal beat, so two-step frames${n > 4 ? ' and two still frames in a row' : ''} are counted)`
+          : `uneven frames: ${unevenFrames(rec)} (no step, or two or more)`,
+      );
     }
   }
   L.push(

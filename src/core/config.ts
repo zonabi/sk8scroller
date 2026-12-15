@@ -111,6 +111,8 @@ const DEF = {
   camFollow: 0.7, // how much of your height above that the camera climbs, once you are past the dead zone
   camDeadzone: 100, // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
   camSpeed: 4, // how fast the camera catches up, per second
+  // T-35b frame pacing (view only: no rule reads it, and a recording replays the same with any value)
+  frameSnapMs: 1, // a frame within this many ms of a whole step (or half, two, three) counts as exactly that, so a 60 Hz screen gets one step a frame instead of none-then-two. 0 = frames as they come (before T-35b)
   // T-24 slopes (only felt where the ground slopes, which is only on the 'slopes' test course so far)
   slopeSpeed: 2.0, // how much a slope changes your rolling speed: × the gradient (a slope here is about 0.16, so ±31%). Was 1.6 (±25%) before T-24b
   slopeMax: 0.4, // the most a slope may add or take, as a fraction (0.3 before T-24b)
@@ -183,7 +185,7 @@ export const LEGACY: Partial<Record<CfgKey, number>> = {
   grabHold: 0, comboDistinct: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
   pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
-  viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
+  frameSnapMs: 0, viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
   railIntentMs: 0, railTrickPicksGrind: 0, landGraceMs: 0, trickBufferMs: 0, coyoteMs: 0, allSlotsFromStart: 0, preJumpMs: 0, pushBoost: 0, fakieEnabled: 0, airTurn: 0, railEndJump: 0, touchLayout: 0, padChordDeg: 0, padYTablet: 0.38, padSizeTablet: 52, padInsetTablet: 26, rushMs: 0, rushChain: 0, railDrop: 0, balanceCarryMs: 0,
 };
 
@@ -239,6 +241,7 @@ export const KNOBS: Knob[] = [
   { key: 'camDeadzone', group: 'T-25 Camera', label: 'How high before it follows', kind: 'slider', min: 40, max: 160, step: 5, hint: 'Art px above the ground, scaled to each skater so it is always a quarter above their own full jump. A kicker jump goes about half as high again' },
   { key: 'camGround', group: 'T-25 Camera', label: 'Camera follows the ground', kind: 'slider', min: 0, max: 1, step: 0.1, hint: 'On slopes. 1 = raised street sits where street always sits and the city slides behind it. 0 = the camera stays put (before T-25)' },
   { key: 'camSpeed', group: 'T-25 Camera', label: 'Camera catch-up speed', kind: 'slider', min: 1, max: 12, step: 0.5 },
+  { key: 'frameSnapMs', group: 'T-35 Smoothness', label: 'Even out the frame beat', kind: 'slider', min: 0, max: 2, step: 0.25, hint: 'A frame this close (ms) to one step of the game counts as exactly one, so the street moves the same amount every frame. 0 = off, as before 0.27.4: on a 60 Hz screen the picture could stand still for a frame and then jump' },
   { key: 'slopeSpeed', group: 'T-24 Slopes', label: 'How much a slope changes your speed', kind: 'slider', min: 0, max: 4, step: 0.1, hint: '× the gradient. 2 = about a third faster downhill and a quarter slower uphill. 0 = slopes are scenery' },
   { key: 'slopeMax', group: 'T-24 Slopes', label: 'Most speed a slope can add or take', kind: 'slider', min: 0, max: 0.6, step: 0.05 },
   { key: 'slopeUpDelay', group: 'T-24 Slopes', label: 'Seconds uphill before you slow down', kind: 'slider', min: 0, max: 4, step: 0.25, hint: 'A climb shorter than this costs no speed. Today\'s slopes take about a second' },

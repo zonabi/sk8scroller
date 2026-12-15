@@ -42,6 +42,7 @@ import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutor
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, ux, uy, viewStale } from './view';
+import { snapDelta } from './pacing';
 import { loadZCap, saveZCap, zCapAfterRun } from './quality';
 
 // for tools (tools/stageshots.mjs): which stages this build has
@@ -93,9 +94,9 @@ const PICKUP_TEXT: Record<PickupKind, string> = { balance: 'STEADY!', air: 'BIG 
 const BOB = Int8Array.from({ length: 32 }, (_, i) => Math.round(Math.sin((i / 32) * Math.PI * 2) * 3));
 /** The most pick-ups ever drawn at once (a stage has a handful, spread along it). */
 const PICKUP_POOL = 6;
-// T-35a: the pacing record covers 5 minutes in 10 s windows (the last one takes whatever is left), four numbers a window
+// T-35a: the pacing record covers 5 minutes in 10 s windows (the last one takes whatever is left), five numbers a window
 const PACE_WINDOWS = 30;
-const PACE_FIELDS = 4;
+const PACE_FIELDS = 5;
 const STREET_H = ART_H - STREET_TOP;
 const X_N = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'];
 const HYPE = [PAL.white, PAL.white, PAL.cyan, PAL.green, PAL.yellow, PAL.orange, PAL.pink];
@@ -137,6 +138,7 @@ export class GameScene extends Phaser.Scene {
   private pace = new Uint16Array(PACE_WINDOWS * PACE_FIELDS);
   private paceMs = 0;
   private paceUsed = 0;
+  private paceStill = false;
   private cpu0 = 0;
   private cpuF0 = 0;
   private fpsEl: HTMLElement | null = null;
@@ -438,6 +440,7 @@ export class GameScene extends Phaser.Scene {
     this.pace.fill(0);
     this.paceMs = 0;
     this.paceUsed = 0;
+    this.paceStill = false;
     this.cpu0 = uiPerf.cpuMs;
     this.cpuF0 = uiPerf.frames;
     this.fpsEl = q.has('fps') ? document.getElementById('fps') : null;
@@ -604,7 +607,8 @@ export class GameScene extends Phaser.Scene {
       // T-33: the window changed shape (phone turned, browser bar came or went): lay the picture out again, the run carries on
       if (!this.finished && viewStale()) this.relayout();
     }
-    this.acc += Math.min(deltaMs, 100) / 1000;
+    // T-35b: a frame that is one step long to within the clock's noise is one step, not 0.99 or 1.01 of one
+    this.acc += snapDelta(Math.min(deltaMs, 100) / 1000, CFG.dt, CFG.frameSnapMs);
     this.dtDraw = Math.min(deltaMs, 100) / 1000;
     const phase = this.acc / CFG.dt;
     let steps = 0;
@@ -1472,8 +1476,13 @@ export class GameScene extends Phaser.Scene {
       // where the accumulator stood as the window opened: near 100 or 200 is the edge where a frame takes 0 or 2 steps
       this.pace[i + 3] = Math.min(999, Math.round(phase * 100));
     }
-    if (steps === 0) this.pace[i]++;
-    else if (steps > 1) this.pace[i + 1]++;
+    if (steps === 0) {
+      this.pace[i]++;
+      // the picture stood still two frames running: the stutter a fast screen can show (there every other frame has no step)
+      if (this.paceStill) this.pace[i + 4]++;
+    }
+    this.paceStill = steps === 0;
+    if (steps > 1) this.pace[i + 1]++;
     if (raw > 25 && raw < 250) this.pace[i + 2]++;
     this.paceMs += Math.min(raw > 0 ? raw : 16.7, 250);
   }
@@ -1507,6 +1516,7 @@ export class GameScene extends Phaser.Scene {
       hitches: this.hitches.slice(),
       raw: this.rawSummary(),
       pace: Array.from(this.pace.subarray(0, this.paceUsed * PACE_FIELDS)),
+      paceFields: PACE_FIELDS,
     };
   }
   private rawSummary(): { frames: number; avgMs: number; p95Ms: number; worstMs: number; late: number } {

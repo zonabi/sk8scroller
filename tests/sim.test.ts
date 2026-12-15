@@ -321,6 +321,13 @@ describe('recording', () => {
     const text = report(saved);
     expect(text).toContain('worst 34 ms · 1 over 25 ms');
     expect(text).toContain('12/11/1 @0 · 0/0/0 @37');
+    expect(text).toContain('uneven frames: 23 ');
+    // 0.27.4 adds a fifth number a window, and on a fast screen a frame with no step is the normal beat
+    saved.perf.raw = { frames: 2400, avgMs: 8.34, p95Ms: 9, worstMs: 18, late: 0 };
+    saved.perf.pace = [601, 0, 0, 50, 2, 600, 1, 0, 98, 0];
+    saved.perf.paceFields = 5;
+    expect(unevenFrames(saved)).toBe(3);
+    expect(report(saved)).toContain('601(2)/0/0 @50 · 600(0)/1/0 @98');
   });
   it('flags a jump pressed just before landing', () => {
     const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1 });
