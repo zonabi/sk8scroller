@@ -1171,3 +1171,57 @@ describe('the review, second helping', () => {
     ).toContain('pickup');
   });
 });
+
+describe('T-32e: on a stage every ledge is one of the two new designs, recessed or blocking', () => {
+  const ledges = (id: string) => stage(id).level.features.filter(f => f.kind === 'ledge');
+  it('every ledge is recessed, the pavement stepped up, or a planter; each stage has both kinds, recessed early and blocking late', () => {
+    for (const def of STAGES) {
+      const ls = ledges(def.id),
+        recessed = ls.filter(f => f.step === 'setback' && f.look !== 'planter-tub'),
+        blocking = ls.filter(f => f.step !== 'setback');
+      for (const f of ls) expect(f.step === 'setback' || f.step === 'raised' || !!f.look, `${def.id} #${f.id}`).toBe(true);
+      expect(recessed.length, def.id).toBeGreaterThanOrEqual(3);
+      expect(blocking.length, def.id).toBeGreaterThanOrEqual(3);
+      for (const f of ls) {
+        const at = f.x / def.length;
+        if (at < 1 / 3) expect(f.step, `${def.id} #${f.id} in the first third`).toBe('setback');
+        if (at >= 2 / 3 && !f.base && f.look !== 'planter-tub') expect(f.step, `${def.id} #${f.id} in the last third`).not.toBe('setback');
+        if (f.base) expect(f.step, `${def.id} #${f.id} on a hill`).toBe('setback'); // the stepped pavement is painted at street level only
+        if (f.step === 'raised') expect(f.look, `${def.id} #${f.id}`).toBeUndefined(); // a planter keeps its own look
+      }
+      // through the middle they turn about: never three of a kind running
+      const mid = ls.filter(f => f.x / def.length >= 1 / 3 && f.x / def.length < 2 / 3 && !f.base && f.look !== 'planter-tub');
+      for (let i = 2; i < mid.length; i++)
+        expect(mid[i].step === mid[i - 1].step && mid[i].step === mid[i - 2].step, `${def.id} at ${mid[i].x}`).toBe(false);
+    }
+  });
+  it("switched off the stages are exactly what they were, and switched on nothing but the ledges' design changes", () => {
+    for (const def of STAGES) {
+      const on = stage(def.id).level,
+        off = withTuning({ ...CFG, stageLedges: 0 }, () => stage(def.id).level);
+      expect(on.baked, def.id).toBe(true);
+      expect(off.baked, def.id).toBe(false); // nothing stored fits: the generator lays it, as for a recording from before
+      const bare = (fs: Feature[]) => fs.map(f => [f.id, f.kind, f.x, f.w, f.h, f.h2, f.base, f.skin, f.look, f.join]);
+      expect(bare(on.features), def.id).toEqual(bare(off.features));
+      expect(on.pickups, def.id).toEqual(off.pickups);
+      expect(
+        off.features.filter(f => f.step && f.look !== 'planter-tub'),
+        def.id,
+      ).toEqual([]);
+    }
+  });
+  it('a recessed ledge is rolled past and a blocking one is not; both grind when landed on', () => {
+    const meet = (step: 'setback' | 'raised', jump: boolean) => {
+      const sim = bare();
+      sim.level.add('ledge', 400, 200, 16).step = step;
+      const ev: SimEvent[] = [];
+      for (let i = 0; i < 400 && sim.s.x < 700; i++)
+        ev.push(...sim.step(press({ jumpPressed: jump && sim.s.mode === 'ground' && sim.s.x > 360 && sim.s.x < 372 })));
+      return ev.map(e => e.type);
+    };
+    expect(meet('setback', false)).not.toContain('bail');
+    expect(meet('raised', false)).toContain('bail');
+    expect(meet('setback', true)).toContain('grindStart');
+    expect(meet('raised', true)).toContain('grindStart');
+  });
+});

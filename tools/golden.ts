@@ -6,6 +6,9 @@
  *
  *   npm run golden             what is there, and whether each still replays exactly (writes nothing)
  *   npm run golden -- --write  write the bot runs afresh (only at the start of a ruleset: see the header of core/config.ts)
+ *   npm run golden -- --add <tag>  when a change on trial moves the stages or the rules: play the stage runs again under today's
+ *                              defaults and keep them beside the others as `bot-…-<tag>.json` (the others carry the tuning from
+ *                              before the change, so they go on checking that its switch turns it off)
  *
  * Human runs belong here too: copy a recording of this ruleset from runs/ in, once it is worth keeping.
  */
@@ -47,7 +50,10 @@ STAGES.forEach((def, i) => {
   );
 });
 
-const name = (p: Plan) => `bot-${p.stage ?? p.course}-${SKATERS[p.skater].id}-${p.bot}-${p.seed}.json`;
+const addAt = process.argv.indexOf('--add'),
+  tag = addAt >= 0 ? process.argv[addAt + 1] : '';
+if (addAt >= 0 && !/^[a-z0-9]+$/.test(tag ?? '')) throw new Error('--add needs a tag: letters and digits, e.g. --add t32e');
+const name = (p: Plan) => `bot-${p.stage ?? p.course}-${SKATERS[p.skater].id}-${p.bot}-${p.seed}${tag ? `-${tag}` : ''}.json`;
 function play(p: Plan): Recording {
   const sim = new Sim({ seed: p.seed, skater: SKATERS[p.skater], playerLevel: p.level, course: p.course, stage: p.stage, cfg: tuningOf() });
   const rec = new Recorder(),
@@ -69,11 +75,12 @@ function play(p: Plan): Recording {
   return { ...out, at: `ruleset ${RULESET}`, cfg: { ...tuningOf() } };
 }
 
-if (process.argv.includes('--write')) {
+if (process.argv.includes('--write') || tag) {
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
+  if (!tag) for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
   let bytes = 0;
-  for (const p of plans) {
+  const todo = tag ? plans.filter(p => p.stage) : plans;
+  for (const p of todo) {
     const rec = play(p),
       text = JSON.stringify(rec);
     if (!analyse(rec).exact) throw new Error(`${name(p)} does not replay exactly: the recorder and the sim disagree`);
@@ -84,7 +91,7 @@ if (process.argv.includes('--write')) {
       `${name(p).padEnd(44)}${String(Math.round(r.steps / 60)).padStart(4)} s ${String(r.score).padStart(7)} pts  ${r.finished ? 'finished' : r.over ? 'out of lives' : 'cut'}`,
     );
   }
-  console.log(`\nwrote ${plans.length} bot runs (${Math.round(bytes / 1024)} KB) to tests/golden-runs`);
+  console.log(`\nwrote ${todo.length} bot runs (${Math.round(bytes / 1024)} KB) to tests/golden-runs`);
 } else {
   const files = fs.existsSync(dir)
     ? fs

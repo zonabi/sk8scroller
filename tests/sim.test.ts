@@ -1302,7 +1302,7 @@ describe('T-32: trial ledges', () => {
     expect(ground).toBe(false);
     expect(on.s.grind).toBe(f);
   });
-  it('STEPS lays both kinds turn about, with and without a shop; no other course lays either', () => {
+  it('STEPS lays both kinds turn about, with and without a shop; the endless courses lay neither (the stages have both since T-32e)', () => {
     const lv = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course: 'steps' }).level;
     lv.ensure(9000);
     const ledges = lv.features.filter(f => f.kind === 'ledge'),
@@ -1318,11 +1318,11 @@ describe('T-32: trial ledges', () => {
       'setback',
     ]);
     expect(ledges.slice(0, 4).map(shop)).toEqual([true, true, false, false]);
-    for (const course of ['street', 'stacks', 'stage', 'slopes'] as const) {
+    for (const course of ['street', 'stacks', 'slopes'] as const) {
       const o = new Sim({ seed: 4, skater: SKATERS[0], playerLevel: 1, course }).level;
       o.ensure(9000);
-      expect(o.features.some(f => f.step && f.look !== 'planter-tub')).toBe(false);
-    } // (T-32d: a stage's tub planters are set back too)
+      expect(o.features.some(f => f.step)).toBe(false);
+    }
   });
 });
 

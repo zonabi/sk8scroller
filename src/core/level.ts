@@ -844,6 +844,7 @@ export class Level {
       this.layOutActs(this.stage, seed);
       this.layPickups2(this.stage, seed);
       this.layTubs();
+      this.layLedges(this.stage);
     }
   }
 
@@ -1142,6 +1143,37 @@ export class Level {
     if (add.length) {
       fs.push(...add);
       fs.sort((a, b) => a.x - b.x);
+    }
+  }
+
+  /**
+   * T-32e (his note, 2026-12-15: "on our main city stages, replace all the current ledges with a mix of the new designs — some
+   * recessed and some blocking"). Stages only, `cfg.stageLedges`. Every ledge a stage has becomes one of the two designs
+   * tried on the STEPS course: *recessed* (`step: 'setback'`, T-32b — it stands back against the wall, you roll past in front
+   * of it, and it still grinds if you land on it) or *blocking* (`step: 'raised'`, T-32a — the pavement itself stepped up,
+   * kerb and all; it skates exactly as the ledge it replaces did, face included).
+   *  - Where each goes follows the stage's own shape, which is harder toward the end: in the first third they are recessed, in
+   *    the last third blocking, and through the middle they turn about (which comes first is the stage's seed's choice). Half
+   *    and half everywhere took the faces out of the last third, and the review said so: things to clear no longer rose.
+   *  - A ledge on raised ground is always recessed: the stepped pavement is painted from the street's own slabs, at street level.
+   *  - A step already dressed as a planter (box, brick, bench) keeps its plants: it is a recessed planter, or stays the blocking one it was.
+   *  - The tubs are recessed already and are left alone.
+   * Laid last, from the features alone: no dice, nothing moved, no id changed — only `step` is set, and only the recessed half
+   * changes a rule (no face to hit). With the switch at 0 the stage is exactly what it was.
+   */
+  private layLedges(st: StageDef): void {
+    if (!this.cfg.stageLedges) return;
+    let turn = (st.layoutSeed & 1) === 1;
+    for (const f of this.features) {
+      if (f.kind !== 'ledge' || f.step) continue;
+      const at = f.x / st.length;
+      let recessed = at < 1 / 3;
+      if (at >= 1 / 3 && at < 2 / 3) {
+        recessed = turn;
+        turn = !turn;
+      }
+      if (f.base || recessed) f.step = 'setback';
+      else if (!f.look) f.step = 'raised';
     }
   }
 

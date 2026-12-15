@@ -12,11 +12,11 @@ import type { Feature, Level, Piece, Pickup, Slope } from './level';
 
 /**
  * The switches that decide WHAT a stage is made of. A baked layout is only used while they are what they were when it was
- * baked: flip one and the stage is generated. (Since the ruleset epoch, ER-A1, only the tub planters are still a switch.)
+ * baked: flip one and the stage is generated. (Since the ruleset epoch, ER-A1: the tub planters, and the ledge designs of T-32e.)
  * Physics (gravity, jump, speed) is not here on purpose, though the generator reads it for landing room (T-37): a shipped
  * stage stays put when a feel number moves. The bots and the review then say whether it still plays; `npm run bake` re-lays it.
  */
-export const LAYOUT_KNOBS = ['planterTubs'] as const;
+export const LAYOUT_KNOBS = ['planterTubs', 'stageLedges'] as const;
 export type LayoutKnobs = Record<(typeof LAYOUT_KNOBS)[number], number>;
 export const layoutKnobs = (cfg: Tuning = CFG): LayoutKnobs => {
   const k = {} as LayoutKnobs;

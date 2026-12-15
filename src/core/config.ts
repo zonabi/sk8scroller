@@ -158,6 +158,8 @@ const DEF = {
   starPickupsNeed: 5, // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
   // T-32d tub planters come back: one or two, set back against the wall, nothing to hit
   planterTubs: 1, // 1 = on the second set some shops have one or two tub planters you roll past (and can grind); 'shop-tubs' lays one or two set-back tubs instead of a row of 3–4 blocking ones. 0 = the layouts as before
+  // T-32e the stages' ledges are the two new designs
+  stageLedges: 1, // 1 = on a stage every ledge is one of the two designs from the STEPS course, turn about: recessed (set back against the wall: roll past it, or land on it and grind) or blocking (the pavement stepped up). 0 = the plain blocks they were
   // ER-A2 baked stages
   stageBaked: 1, // 1 = an approved stage is loaded from stored data (core/stages), so pattern changes cannot move it. 0 = every stage is laid out from its patterns each time, as before
 };
@@ -190,7 +192,7 @@ export const RETIRED: Readonly<Record<string, number>> = {
  * The value that turns off each change still under evaluation (see the header). Empty at the start of a ruleset: every
  * recording of ruleset 2 carries every key there was on the day it began.
  */
-export const TRIAL_OFF: Partial<Record<CfgKey, number>> = {};
+export const TRIAL_OFF: Partial<Record<CfgKey, number>> = { stageLedges: 0 };
 
 /** A control shown in the tuning panel. */
 export interface Knob {
@@ -211,6 +213,7 @@ export const KNOBS: Knob[] = [
   { key: 'grabTuckMs', group: 'P-25 Held grabs', label: 'Tuck-out after letting go (ms)', kind: 'slider', min: 0, max: 300, step: 10, hint: 'The grab ends this long after the button is released. At or under the landing forgiveness (100) a release at any moment before touchdown lands clean; higher = you must let go that much earlier' },
   { key: 'starPickupsNeed', group: 'T-27d Stars', label: 'Third star: how many pick-ups', kind: 'slider', min: 0, max: 8, step: 1, hint: '0 = every pick-up on the stage (before). A stage with fewer asks for all of its own' },
   { key: 'planterTubs', group: 'T-32 Ledges', label: 'Tub planters you roll past', kind: 'toggle', hint: 'On = one or two tubs set back against the wall at some shops on the second set: nothing to hit, still grindable. Off = rows of 3–4 tubs in the way on Austin 1 and 2 (before). Applies to the next run' },
+  { key: 'stageLedges', group: 'T-32 Ledges', label: 'Stages: recessed and stepped ledges', kind: 'toggle', hint: 'On = every ledge on a stage is recessed (roll past, or land on it) or the pavement stepped up (blocking), turn about. Off = the plain blocks. Applies to the next run.' },
   { key: 'stageBaked', group: 'T-27 Stages, second set', label: 'Stages from stored layouts', kind: 'toggle', hint: 'On = a finished stage is loaded as it was approved. Off = laid out again from the patterns each time (the two differ once a pattern has changed since the bake). Applies to the next run.' },
   { key: 'pickupBalance', group: 'T-26 Pick-ups', label: 'Balance pick-up: how much slower the lean runs away', kind: 'slider', min: 0.5, max: 1, step: 0.05, hint: '× per pick-up collected, never below half. 1 = no effect' },
   { key: 'pickupAir', group: 'T-26 Pick-ups', label: 'Air pick-up: extra take-off', kind: 'slider', min: 0, max: 0.12, step: 0.01, hint: 'Share added to every jump and kicker launch, per pick-up (three count at most). 0.05 = about a tenth higher each' },
