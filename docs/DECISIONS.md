@@ -2,6 +2,24 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — The stages' ledges are the two STEPS designs, recessed early and blocking late (T-32e, 0.32.0)
+His note: "replace all the current ledges with a mix of the new designs - some recessed and some blocking". Read as the two
+trial ledges of the STEPS course (T-32a stepped pavement = blocking, T-32b set back = recessed), on the six stages only.
+- **Not half and half.** Turn about along the whole stage was built first: it left every last third with about half its
+  things to clear (New York 1: 1.4 · 1.2 · 1.8 per 10 s became 1.0 · 0.8 · 0.9) and the review warned that difficulty no
+  longer rose — the thing set 2 was built for. So: recessed in the first third, blocking in the last, turn about between.
+  The finales are exactly as hard as they were (New York 1 now 0.7 · 0.8 · 1.8); the openings are easier.
+- **A post-pass, not new patterns** (`Level.layLedges`, after the tubs): only `step` is set, so nothing moves, no id or
+  pick-up changes, and with `stageLedges` off the generator lays the old stage — which is what recordings from before it
+  replay on (the stored stages only fit the switch on). The endless courses keep the plain block: he said the city stages.
+- **Planter steps keep their plants** (a recessed planter, or the blocking one it was); **hill ledges are always recessed**
+  (the stepped pavement is painted from the street's slabs at street level).
+- Bots: no bot ever hit a ledge's face, so `npm run sim` is the same line for line and no second star moved. That also means
+  the bots say nothing about whether this is easier for a person; his recordings do (5 of his 14 ledge slams would not have happened).
+- Golden runs: 18 stage bot runs added under today's defaults (`npm run golden -- --add t32e`); the earlier ones carry the
+  tuning from before and hold the switch-off path.
+- What would change our mind: his word on the stepped pavement (he found it "a bit weird" on STEPS), or openings reading as too easy.
+
 ## 2026-12-15 — Ruleset 2: the old behaviours are retired (ER-A1, 0.31.0)
 His go: "Yes proceed w A1 and yes keep your suggestion switches". What that turned into:
 - **Deleted, each frozen at its default:** 20 on/off switches (`railTrickPicksGrind`, `allSlotsFromStart`, `fakieEnabled`,
