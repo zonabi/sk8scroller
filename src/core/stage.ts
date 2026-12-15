@@ -10,7 +10,7 @@
  *    had when you passed it — a stage can always be finished, the stars are the challenge;
  *  - crossing the finish line banks the combo in hand and ends the stage.
  */
-import { CFG } from './config';
+import { CFG, type Tuning } from './config';
 
 /** The cities stages are set in (T-18). Decides the art; the rules never read it. */
 export type City = 'nyc' | 'atx';
@@ -202,11 +202,16 @@ const ATX3_ACTS: readonly Act[] = [
  * `scoreTarget` reads as that one whenever `CFG.comboDistinct` is off — so a recording made before P-28, replayed under its
  * own tuning, is judged against the target it was played for.
  */
+const NOW = new Map<string, number>();
 const v2 = (d: StageDef & { scoreTargetWas: number }): StageDef => {
   const now = d.scoreTarget,
     was = d.scoreTargetWas;
+  NOW.set(d.id, now);
   return Object.defineProperty(d, 'scoreTarget', { enumerable: true, get: () => (CFG.comboDistinct ? now : was) });
 };
+/** ER-A3: a stage's second-star score under a given tuning (`def.scoreTarget` is this for the live values). */
+export const scoreTargetOf = (def: StageDef, cfg: Tuning = CFG): number =>
+  def.scoreTargetWas === undefined ? def.scoreTarget : cfg.comboDistinct ? NOW.get(def.id)! : def.scoreTargetWas;
 // prettier-ignore
 export const STAGES_V2: readonly StageDef[] = [
   v2({ id: 'stage1', name: 'NEW YORK 1', city: 'nyc', layoutSeed: 98, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, gap: 25, scoreTarget: 22500, scoreTargetWas: 47500, acts: NYC1_ACTS, finale: ['double-decker', 'apartment-tall'], pickups: 6, blurb: 'shops · stacked rails · fire-escape finale' }),
@@ -217,7 +222,7 @@ export const STAGES_V2: readonly StageDef[] = [
   v2({ id: 'atx3', name: 'AUSTIN 3', city: 'atx', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, gap: 0, scoreTarget: 29000, scoreTargetWas: 74000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' }),
 ];
 /** The stages being played: the second set, or the first under `CFG.stageSet` 1 (which is what recordings from before it carry). */
-export const stages = (): readonly StageDef[] => (CFG.stageSet >= 2 ? STAGES_V2 : STAGES_V1);
+export const stages = (cfg: Tuning = CFG): readonly StageDef[] => (cfg.stageSet >= 2 ? STAGES_V2 : STAGES_V1);
 /**
  * The stages in play, as a list. It follows `CFG.stageSet` every time it is read (so a recording replayed under its own tuning
  * sees its own stages): index it, loop over it, `map` it — but do not copy it into a constant of your own.
@@ -229,10 +234,10 @@ export const CITIES: readonly { id: City; name: string }[] = [
   { id: 'atx', name: 'AUSTIN' },
 ];
 /** A city's stages, in order. */
-export const stagesOf = (city: City): StageDef[] => stages().filter(s => s.city === city);
+export const stagesOf = (city: City, cfg: Tuning = CFG): StageDef[] => stages(cfg).filter(s => s.city === city);
 /** A stage's number within its city, from 1. */
-export const stageNumber = (def: StageDef): number => stagesOf(def.city).findIndex(s => s.id === def.id) + 1;
-export const stageById = (id: string | undefined): StageDef => stages().find(s => s.id === id) ?? stages()[0];
+export const stageNumber = (def: StageDef, cfg: Tuning = CFG): number => stagesOf(def.city, cfg).findIndex(s => s.id === def.id) + 1;
+export const stageById = (id: string | undefined, cfg: Tuning = CFG): StageDef => stages(cfg).find(s => s.id === id) ?? stages(cfg)[0];
 
 /**
  * What the results screen hands to `stageStars`.
@@ -251,17 +256,19 @@ export interface StageResult {
   mult?: number;
 }
 /** How many pick-ups the stage has for the stars' purposes, or 0 when the third star is still "no restarts" (`starPickups` off, pick-ups off, or a stage with none). */
-const pickupsOf = (def: StageDef, total?: number): number => (CFG.starPickups && CFG.pickups ? Math.max(0, total ?? def.pickups ?? 5) : 0);
+const pickupsOf = (def: StageDef, total?: number, cfg: Tuning = CFG): number =>
+  cfg.starPickups && cfg.pickups ? Math.max(0, total ?? def.pickups ?? 5) : 0;
 /**
  * T-27c / T-27d: how many pick-ups the third star asks for on this stage — `CFG.starPickupsNeed` (5), or all of them on a stage
  * with fewer, or when that knob is 0 (as it was at first) — or 0 when the third star is still "no restarts".
  */
-export const starPickups = (def: StageDef, total?: number): number => {
-  const all = pickupsOf(def, total);
-  return CFG.starPickupsNeed > 0 ? Math.min(all, CFG.starPickupsNeed) : all;
+export const starPickups = (def: StageDef, total?: number, cfg: Tuning = CFG): number => {
+  const all = pickupsOf(def, total, cfg);
+  return cfg.starPickupsNeed > 0 ? Math.min(all, cfg.starPickupsNeed) : all;
 };
 /** T-27d: the multiplier the first star asks a banked combo to reach on this stage (×4, ×5, ×6 by its number in its city, or `multGoal`), or 0 when the first star is still "finish" (`CFG.starCombo` off). */
-export const starCombo = (def: StageDef): number => (CFG.starCombo ? (def.multGoal ?? 3 + Math.max(1, stageNumber(def))) : 0);
+export const starCombo = (def: StageDef, cfg: Tuning = CFG): number =>
+  cfg.starCombo ? (def.multGoal ?? 3 + Math.max(1, stageNumber(def, cfg))) : 0;
 /**
  * The three stars, each only for a run that reaches the finish:
  *  1. bank a combo multiplied by the stage's goal or more (T-27d; before it: just reach the finish);
@@ -269,19 +276,20 @@ export const starCombo = (def: StageDef): number => (CFG.starCombo ? (def.multGo
  *  3. collect five pick-ups, or all of them on a stage with fewer (T-27d; T-27c: every one; before that, and on a stage with
  *     none: get there without being sent back to a checkpoint).
  */
-export const stageStars = (def: StageDef, r: StageResult): [boolean, boolean, boolean] => {
-  const need = starPickups(def, r.pickupsTotal),
-    goal = starCombo(def);
+export const stageStars = (def: StageDef, r: StageResult, cfg: Tuning = CFG): [boolean, boolean, boolean] => {
+  const need = starPickups(def, r.pickupsTotal, cfg),
+    goal = starCombo(def, cfg),
+    target = scoreTargetOf(def, cfg);
   // T-27e (his pick, 2026-12-11): the first star is a flawless run — the finish with no bails at all. It takes the combo goal's place.
-  if (CFG.starFlawless)
+  if (cfg.starFlawless)
     return [
       r.finished && r.bails === 0,
-      r.finished && r.score >= def.scoreTarget,
+      r.finished && r.score >= target,
       r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0),
     ];
   return [
     r.finished && (!goal || (r.mult ?? 0) >= goal),
-    r.finished && r.score >= def.scoreTarget,
+    r.finished && r.score >= target,
     r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0),
   ];
 };

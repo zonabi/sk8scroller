@@ -363,7 +363,7 @@ for (const SET of [1, 2] as const)
         expect(CITIES.map(c => c.id)).toEqual(['nyc', 'atx']);
         expect(stagesOf('nyc').map(s => s.name)).toEqual(['NEW YORK 1', 'NEW YORK 2', 'NEW YORK 3']);
         expect(stagesOf('atx').map(s => s.name)).toEqual(['AUSTIN 1', 'AUSTIN 2', 'AUSTIN 3']);
-        expect(STAGES.map(stageNumber)).toEqual([1, 2, 3, 1, 2, 3]);
+        expect(STAGES.map(d => stageNumber(d))).toEqual([1, 2, 3, 1, 2, 3]);
         expect(stageById(undefined).id).toBe('stage1');
         expect(stageById('nope').id).toBe('stage1');
         expect(stageById('atx2').city).toBe('atx');
@@ -856,8 +856,8 @@ describe('T-27b: two sets of stages behind `stageSet`', () => {
     expect(stage('nyc3').stage).toBe(STAGES_V2[2]);
     expect(STAGES_V2.map(s => [s.id, s.name, s.city])).toEqual(STAGES_V1.map(s => [s.id, s.name, s.city]));
     // a stage's number is by its id, whichever set the object came from
-    expect(STAGES_V1.map(stageNumber)).toEqual([1, 2, 3, 1, 2, 3]);
-    expect(set1(() => STAGES_V2.map(stageNumber))).toEqual([1, 2, 3, 1, 2, 3]);
+    expect(STAGES_V1.map(d => stageNumber(d))).toEqual([1, 2, 3, 1, 2, 3]);
+    expect(set1(() => STAGES_V2.map(d => stageNumber(d)))).toEqual([1, 2, 3, 1, 2, 3]);
   });
   it('the first set is exactly what it was: every layout, every pick-up, every target, and its star rules', () => {
     // fingerprints taken from the first set before the second was built (2026-12-10): features, Σ(x + 3w + 7h + 11h2 + 13base), pick-ups, Σ(x + 3y + 1000·kind length), slopes, length, second star
@@ -1345,8 +1345,8 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     }));
   it('the first star (T-27d): bank a combo multiplied ×4, ×5, ×6 by stage number; the best multiplier is kept from before a checkpoint, like the score; switched off it is "finish"', () =>
     withTuning({ ...CFG, starFlawless: 0 }, () => {
-      expect(STAGES.map(starCombo)).toEqual([4, 5, 6, 4, 5, 6]);
-      expect(set1(() => STAGES.map(starCombo))).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(STAGES.map(d => starCombo(d))).toEqual([4, 5, 6, 4, 5, 6]);
+      expect(set1(() => STAGES.map(d => starCombo(d)))).toEqual([0, 0, 0, 0, 0, 0]);
       expect(LEGACY.starCombo).toBe(0);
       for (const def of STAGES) {
         const goal = starCombo(def),

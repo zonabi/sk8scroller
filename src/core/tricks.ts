@@ -1,4 +1,4 @@
-import { CFG } from './config';
+import { CFG, type Tuning } from './config';
 import type { Dir } from './sim';
 
 export interface TrickDef {
@@ -84,12 +84,13 @@ export const TRICK_LIST: TrickDef[] = [
 export const TRICKS: Record<string, TrickDef> = Object.fromEntries(TRICK_LIST.map(t => [t.id, t]));
 
 /** The level a trick unlocks at under the current rules. */
-export const levelOf = (t: TrickDef): number => (CFG.allSlotsFromStart ? t.unlockLevel : (t.legacyLevel ?? t.unlockLevel));
+export const levelOf = (t: TrickDef, cfg: Tuning = CFG): number =>
+  cfg.allSlotsFromStart ? t.unlockLevel : (t.legacyLevel ?? t.unlockLevel);
 
-export function trickForSlot(type: 'grind' | 'air', slot: Dir | null, level: number): TrickDef | null {
+export function trickForSlot(type: 'grind' | 'air', slot: Dir | null, level: number, cfg: Tuning = CFG): TrickDef | null {
   let best: TrickDef | null = null;
   for (const t of TRICK_LIST) {
-    if (t.type === type && t.slot === slot && levelOf(t) <= level && (!best || levelOf(t) > levelOf(best))) best = t;
+    if (t.type === type && t.slot === slot && levelOf(t, cfg) <= level && (!best || levelOf(t, cfg) > levelOf(best, cfg))) best = t;
   }
   return best;
 }

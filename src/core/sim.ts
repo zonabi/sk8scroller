@@ -1,4 +1,4 @@
-import { CFG } from './config';
+import { CFG, type Tuning } from './config';
 import { BODY_H, Level, isGrindable, isObstacle, railY, topY, type Course, type Feature, type PickupKind } from './level';
 import { Rng } from './rng';
 import { stageById, type StageDef } from './stage';
@@ -149,6 +149,8 @@ export interface SimOptions {
   course?: Course;
   /** Which stage, when the course is 'stage' (default: the first). */
   stage?: string;
+  /** ER-A3: the tuning this run is played with (default: the live values, `CFG`). The level and the bots take it from the sim. */
+  cfg?: Tuning;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -174,23 +176,23 @@ export function comboKinds(combo: readonly ComboEntry[]): number {
  * tricks in it, up to the cap (P-21); before, the number of tricks. A bare number is taken as that count already worked out.
  * Allocates nothing, so the HUD can call it every frame.
  */
-export const comboMult = (combo: readonly ComboEntry[] | number): number => {
-  const n = typeof combo === 'number' ? combo : CFG.comboDistinct ? comboKinds(combo) : combo.length;
-  return CFG.comboMultCap > 0 ? Math.min(n, CFG.comboMultCap) : n;
+export const comboMult = (combo: readonly ComboEntry[] | number, cfg: Tuning = CFG): number => {
+  const n = typeof combo === 'number' ? combo : cfg.comboDistinct ? comboKinds(combo) : combo.length;
+  return cfg.comboMultCap > 0 ? Math.min(n, cfg.comboMultCap) : n;
 };
 /** P-25: what a grab held `held` seconds past its normal length is worth, as a multiple of the trick's own points. */
-export const grabBonus = (held: number): number => 1 + CFG.grabHoldRate * Math.max(0, held);
+export const grabBonus = (held: number, cfg: Tuning = CFG): number => 1 + cfg.grabHoldRate * Math.max(0, held);
 
 /** Score of a combo: repeated tricks decay, then everything is multiplied (`comboMult`: by the number of different tricks since P-28, capped by P-21). */
-export function comboValue(combo: ComboEntry[]): number {
+export function comboValue(combo: ComboEntry[], cfg: Tuning = CFG): number {
   const seen: Record<string, number> = {};
   let sum = 0;
   for (const e of combo) {
     const n = seen[e.trickId] ?? 0;
-    sum += e.points * CFG.repeatPenalty ** n;
+    sum += e.points * cfg.repeatPenalty ** n;
     seen[e.trickId] = n + 1;
   }
-  return Math.round(sum * comboMult(combo));
+  return Math.round(sum * comboMult(combo, cfg));
 }
 
 /**
@@ -207,12 +209,20 @@ export class Sim {
   /** The stage being skated, or null on the endless courses and the tutorial. */
   readonly stage: StageDef | null;
 
+  /** ER-A3: the tuning in force for this run: the live `CFG` unless the run was given its own. Every rule reads this, never the global. */
+  readonly cfg: Tuning;
+
   constructor(opts: SimOptions) {
-    this.stage = opts.course === 'stage' ? stageById(opts.stage) : null;
+    this.cfg = opts.cfg ?? CFG;
+    this.stage = opts.course === 'stage' ? stageById(opts.stage, this.cfg) : null;
     // a stage's layout is its own; the run's seed still drives everything that is not layout
     this.level = this.stage
-      ? new Level((CFG.stageBlocks && this.stage.blockSeed) || this.stage.layoutSeed, { course: 'stage', stage: this.stage })
-      : new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course });
+      ? new Level((this.cfg.stageBlocks && this.stage.blockSeed) || this.stage.layoutSeed, {
+          course: 'stage',
+          stage: this.stage,
+          cfg: this.cfg,
+        })
+      : new Level(opts.seed, { longRailAt: opts.longRail ? 1350 : 0, course: opts.course, cfg: this.cfg });
     this.freeLives = opts.course === 'tutorial';
     this.rng = new Rng(opts.seed ^ 0x9e3779b9);
     this.skater = opts.skater;
@@ -222,7 +232,7 @@ export class Sim {
       x: 0,
       y: 0,
       vy: 0,
-      speed: CFG.baseSpeed * opts.skater.speed,
+      speed: this.cfg.baseSpeed * opts.skater.speed,
       mode: 'ground',
       grind: null,
       grindTrick: null,
@@ -263,7 +273,7 @@ export class Sim {
       bestMult: 0,
       checkpointMult: 0,
       boosts: { balance: 0, air: 0 },
-      lives: CFG.lives,
+      lives: this.cfg.lives,
       invuln: 0,
       bailTimer: 0,
       bails: 0,
@@ -282,27 +292,27 @@ export class Sim {
   }
   /** P-22: tricks only — rolling along scores nothing (older recordings still add their distance). */
   get totalScore(): number {
-    return CFG.distancePoints ? this.s.score + this.distance : this.s.score;
+    return this.cfg.distancePoints ? this.s.score + this.distance : this.s.score;
   }
   /** P-28: what the combo in hand would be multiplied by if it banked now (0 with no combo). For the HUD. */
   get mult(): number {
-    return comboMult(this.s.combo);
+    return comboMult(this.s.combo, this.cfg);
   }
   get targetSpeed(): number {
-    return (CFG.baseSpeed + Math.min(CFG.maxSpeedBonus, this.s.x * CFG.speedRamp)) * this.skater.speed;
+    return (this.cfg.baseSpeed + Math.min(this.cfg.maxSpeedBonus, this.s.x * this.cfg.speedRamp)) * this.skater.speed;
   }
 
   /** T-26: what a take-off is multiplied by for the air pick-ups collected (three count at most). Exactly 1 with none. */
   get airBoost(): number {
-    return 1 + CFG.pickupAir * Math.min(3, this.s.boosts.air);
+    return 1 + this.cfg.pickupAir * Math.min(3, this.s.boosts.air);
   }
   /** The speed a jump leaves at right now, pick-ups included (the climbing bot plans with it). */
   get jumpSpeed(): number {
-    return CFG.jumpV * this.skater.air * this.airBoost;
+    return this.cfg.jumpV * this.skater.air * this.airBoost;
   }
   /** T-26: what the lean's runaway is multiplied by for the balance pick-ups collected (never below half). Exactly 1 with none. */
   get steady(): number {
-    return Math.max(0.5, CFG.pickupBalance ** this.s.boosts.balance);
+    return Math.max(0.5, this.cfg.pickupBalance ** this.s.boosts.balance);
   }
 
   /**
@@ -312,14 +322,14 @@ export class Sim {
    */
   private collect(ev: SimEvent[]): void {
     const s = this.s,
-      reach = CFG.pickupReach;
+      reach = this.cfg.pickupReach;
     for (const p of this.level.pickups) {
       if (p.taken) continue;
-      if (p.x > s.x + CFG.halfW + reach) break; // in order of x: the rest are further still
-      if (p.x < s.x - CFG.halfW - reach || p.y < s.y - reach || p.y > s.y + BODY_H + reach) continue;
+      if (p.x > s.x + this.cfg.halfW + reach) break; // in order of x: the rest are further still
+      if (p.x < s.x - this.cfg.halfW - reach || p.y < s.y - reach || p.y > s.y + BODY_H + reach) continue;
       p.taken = true;
       s.picked++;
-      if (p.kind === 'life') s.lives = Math.min(Math.max(CFG.pickupLives, s.lives), s.lives + 1);
+      if (p.kind === 'life') s.lives = Math.min(Math.max(this.cfg.pickupLives, s.lives), s.lives + 1);
       else s.boosts[p.kind]++;
       ev.push({ type: 'pickup', kind: p.kind, id: p.id });
     }
@@ -338,7 +348,7 @@ export class Sim {
       s.checkpoint++;
       s.checkpointScore = s.score;
       s.checkpointMult = s.bestMult;
-      s.lives = Math.max(s.lives, Math.min(CFG.lives, s.lives + CFG.checkpointLives)); // an extra-life pick-up (T-26) can have put you above the starting number: keep it
+      s.lives = Math.max(s.lives, Math.min(this.cfg.lives, s.lives + this.cfg.checkpointLives)); // an extra-life pick-up (T-26) can have put you above the starting number: keep it
       ev.push({ type: 'checkpoint', index: s.checkpoint });
     }
     if (s.x >= st.length) {
@@ -354,23 +364,23 @@ export class Sim {
     const s = this.s,
       st = this.stage!;
     // T-23a: a little before the checkpoint and almost standing, so you see where you are and roll through it again
-    s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] - CFG.respawnBack : 0;
+    s.x = s.checkpoint >= 0 ? st.checkpoints[s.checkpoint] - this.cfg.respawnBack : 0;
     s.y = this.level.groundY(s.x);
     s.vy = 0;
     s.mode = 'ground';
-    s.speed = CFG.baseSpeed * this.skater.speed * CFG.respawnSpeed;
+    s.speed = this.cfg.baseSpeed * this.skater.speed * this.cfg.respawnSpeed;
     s.pushCd = 0;
-    s.lives = CFG.lives;
+    s.lives = this.cfg.lives;
     s.score = s.checkpointScore;
     s.bestMult = s.checkpointMult;
-    s.invuln = CFG.invulnTime;
+    s.invuln = this.cfg.invulnTime;
     s.continues++;
     ev.push({ type: 'respawn', index: s.checkpoint });
   }
 
   private advance(input: Input): SimEvent[] {
     const s = this.s,
-      dt = CFG.dt,
+      dt = this.cfg.dt,
       ev: SimEvent[] = [];
     if (s.mode === 'over') return ev;
     s.t += dt;
@@ -387,7 +397,7 @@ export class Sim {
       case 'bail': {
         s.x += s.speed * dt;
         const gy = this.level.groundY(s.x);
-        s.vy -= CFG.gravity * dt;
+        s.vy -= this.cfg.gravity * dt;
         s.y = Math.max(gy, s.y + s.vy * dt);
         s.bailTimer -= dt;
         if (s.bailTimer <= 0 && s.y <= gy) {
@@ -404,9 +414,9 @@ export class Sim {
       }
       case 'ground': {
         // P-05: a push lifts the target speed for a moment and gets there quickly; it fades at the normal rate
-        if (input.push && CFG.pushBoost > 0 && s.pushCd <= 0) {
-          s.pushT = CFG.pushSecs;
-          s.pushCd = CFG.pushCooldown;
+        if (input.push && this.cfg.pushBoost > 0 && s.pushCd <= 0) {
+          s.pushT = this.cfg.pushSecs;
+          s.pushCd = this.cfg.pushCooldown;
           s.pushAge = 0;
           ev.push({ type: 'push' });
         }
@@ -414,20 +424,20 @@ export class Sim {
         // T-24c: a climb only slows you once it has lasted a while, and then by a share of what a descent gives
         const slope = this.level.slopeAt(s.x);
         s.uphill = slope > 0 ? s.uphill + dt : 0;
-        const pull = slope > 0 ? (s.uphill > CFG.slopeUpDelay ? CFG.slopeUpScale : 0) : 1,
-          hill = 1 - clamp(slope * CFG.slopeSpeed * pull, -CFG.slopeMax, CFG.slopeMax);
-        if (s.pushT > 0) s.speed += (this.targetSpeed * hill * (1 + CFG.pushBoost) - s.speed) * Math.min(1, CFG.accel * 3 * dt);
-        else s.speed += (this.targetSpeed * hill - s.speed) * Math.min(1, CFG.accel * dt);
+        const pull = slope > 0 ? (s.uphill > this.cfg.slopeUpDelay ? this.cfg.slopeUpScale : 0) : 1,
+          hill = 1 - clamp(slope * this.cfg.slopeSpeed * pull, -this.cfg.slopeMax, this.cfg.slopeMax);
+        if (s.pushT > 0) s.speed += (this.targetSpeed * hill * (1 + this.cfg.pushBoost) - s.speed) * Math.min(1, this.cfg.accel * 3 * dt);
+        else s.speed += (this.targetSpeed * hill - s.speed) * Math.min(1, this.cfg.accel * dt);
         s.x += s.speed * dt;
         // P-06: turn round. Remember when, so a swipe that turns out to be a pre-jump trick can undo it.
         s.turnAge += dt;
-        if (input.turn && CFG.fakieEnabled && s.turnCd <= 0) {
+        if (input.turn && this.cfg.fakieEnabled && s.turnCd <= 0) {
           s.fakie = !s.fakie;
           s.turnCd = 0.3;
           s.turnAge = 0;
           ev.push({ type: 'turn', fakie: s.fakie });
         }
-        if (CFG.preJumpMs > 0) {
+        if (this.cfg.preJumpMs > 0) {
           if (input.trick) {
             s.groundSwipe = input.trick;
             s.groundSwipeAge = 0;
@@ -435,32 +445,32 @@ export class Sim {
         }
         // P-23: a push made shortly before you leave a ramp (a kicker, or a jump off an up-slope) sends you a little higher.
         // P-23a: "shortly" is its own window, longer than the push, because you push when you see the ramp coming
-        const boost = s.pushAge <= CFG.pushJumpSecs ? 1 + CFG.pushJump : 1;
+        const boost = s.pushAge <= this.cfg.pushJumpSecs ? 1 + this.cfg.pushJump : 1;
         const k = this.level.kickerAt(prevX);
         // P-24: jumping while still on the ramp is the launch too, from where you are. It used to be an ordinary jump, which is
         // lower than the launch — so the natural thing to do on a ramp, press jump, was the one way to waste it
         const lip = !!k && s.x >= k.x + k.w;
-        if (k && (lip || (input.jumpPressed && CFG.kickerJump > 0))) {
+        if (k && (lip || (input.jumpPressed && this.cfg.kickerJump > 0))) {
           // P-23c: rolling off the lip without pressing anything takes only part of the push bonus — the full one is for a jump you timed
-          const lift = input.jumpPressed ? boost : 1 + (boost - 1) * CFG.pushJumpLip;
+          const lift = input.jumpPressed ? boost : 1 + (boost - 1) * this.cfg.pushJumpLip;
           s.y = lip ? topY(k) : this.level.groundY(s.x);
-          s.vy = CFG.kickerV * this.skater.air * lift * this.airBoost;
+          s.vy = this.cfg.kickerV * this.skater.air * lift * this.airBoost;
           s.mode = 'air';
           ev.push({ type: 'launch' });
         } else {
           s.y = this.level.groundY(s.x);
           // T-24: a jump leaves along the slope — higher off an up-slope, flatter off a down-slope
           if (input.jumpPressed) {
-            s.vy = (CFG.jumpV * this.skater.air * this.airBoost + s.speed * slope * CFG.slopeJump) * (slope > 0 ? boost : 1);
+            s.vy = (this.cfg.jumpV * this.skater.air * this.airBoost + s.speed * slope * this.cfg.slopeJump) * (slope > 0 ? boost : 1);
             s.mode = 'air';
             ev.push({ type: 'jump' });
           }
         }
         // P-07: a swipe made a moment before leaving the ground was meant for the air
         if (s.mode === 'air' && s.groundSwipe) {
-          if (s.groundSwipeAge * 1000 <= CFG.preJumpMs) {
+          if (s.groundSwipeAge * 1000 <= this.cfg.preJumpMs) {
             // the same swipe may have turned us round a moment ago; it was meant as a trick, so turn back
-            if (s.turnAge <= s.groundSwipeAge + 1e-9 && s.turnAge * 1000 <= CFG.preJumpMs) {
+            if (s.turnAge <= s.groundSwipeAge + 1e-9 && s.turnAge * 1000 <= this.cfg.preJumpMs) {
               s.fakie = !s.fakie;
               s.turnCd = 0;
             }
@@ -479,13 +489,13 @@ export class Sim {
         // P-04: the rail ran out a moment ago — a jump press still counts
         if (s.coyote > 0) {
           if (input.jumpPressed) {
-            s.vy = CFG.jumpV * this.skater.air * this.airBoost;
+            s.vy = this.cfg.jumpV * this.skater.air * this.airBoost;
             s.coyote = 0;
             ev.push({ type: 'jump' });
           } else s.coyote -= dt;
         }
-        if (!input.jumpHeld && s.vy > 0) s.vy -= CFG.jumpCutGravity * dt;
-        s.vy -= CFG.gravity * dt;
+        if (!input.jumpHeld && s.vy > 0) s.vy -= this.cfg.jumpCutGravity * dt;
+        s.vy -= this.cfg.gravity * dt;
         s.y += s.vy * dt;
         s.swipeAge += dt;
         if (input.trick) {
@@ -500,19 +510,19 @@ export class Sim {
           // longer it is. Letting go ends it one tuck-out later (so a release just before the ground still lands clean, through
           // P-03's forgiveness); touching down with the button still down is an unfinished trick, and slams like any other.
           // A grab is held once: after the release it finishes, whatever is pressed
-          if (at.holding || (at.timeLeft <= 0 && at.held === 0 && CFG.grabHold && TRICKS[at.id].grab)) {
+          if (at.holding || (at.timeLeft <= 0 && at.held === 0 && this.cfg.grabHold && TRICKS[at.id].grab)) {
             if ((input.trickDown ?? 0) & HOLD_BIT[at.dir]) {
               at.holding = true;
               at.held += dt;
               at.timeLeft = 0;
             } else if (at.holding) {
               at.holding = false;
-              at.timeLeft = CFG.grabTuckMs / 1000;
+              at.timeLeft = this.cfg.grabTuckMs / 1000;
             }
           }
           // P-04: a swipe during a trick waits for it to finish instead of vanishing (P-25: and does not grow stale while a grab is held)
-          const turn = input.turn && !!CFG.airTurn && !!CFG.fakieEnabled;
-          if (CFG.trickBufferMs > 0) {
+          const turn = input.turn && !!this.cfg.airTurn && !!this.cfg.fakieEnabled;
+          if (this.cfg.trickBufferMs > 0) {
             if (input.trick || turn) {
               s.queuedDir = turn ? 'left' : input.trick;
               s.queuedTurn = turn;
@@ -521,11 +531,11 @@ export class Sim {
           }
           if (at.timeLeft <= 0 && !at.holding) {
             this.completeAirTrick(ev);
-            if (s.queuedDir && s.queuedAge * 1000 <= CFG.trickBufferMs) this.startAirTrick(s.queuedDir, ev, s.queuedTurn);
+            if (s.queuedDir && s.queuedAge * 1000 <= this.cfg.trickBufferMs) this.startAirTrick(s.queuedDir, ev, s.queuedTurn);
             s.queuedDir = null;
             s.queuedTurn = false;
           }
-        } else if (input.turn && CFG.airTurn && CFG.fakieEnabled)
+        } else if (input.turn && this.cfg.airTurn && this.cfg.fakieEnabled)
           this.startAirTrick('left', ev, true); // P-12: turn round mid-jump
         else if (input.trick) this.startAirTrick(input.trick, ev);
         // catch a rail/ledge on the way down
@@ -539,7 +549,7 @@ export class Sim {
               // air trick that same swipe started is dropped. An older unfinished trick still slams.
               this.graceLand(ev);
               let dir: Dir | null = null;
-              if (CFG.railIntentMs > 0 && s.swipeDir && s.swipeAge * 1000 <= CFG.railIntentMs) {
+              if (this.cfg.railIntentMs > 0 && s.swipeDir && s.swipeAge * 1000 <= this.cfg.railIntentMs) {
                 dir = s.swipeDir;
                 if (s.airTrick && s.airTrick.age <= s.swipeAge + 1e-9) s.airTrick = null;
               }
@@ -547,7 +557,7 @@ export class Sim {
                 this.bail('sketchy', ev);
                 return ev;
               }
-              if (!dir && CFG.railTrickPicksGrind) dir = s.doneDir;
+              if (!dir && this.cfg.railTrickPicksGrind) dir = s.doneDir;
               this.startGrind(f, ev, dir);
               break;
             }
@@ -564,7 +574,7 @@ export class Sim {
               return ev;
             }
             s.mode = 'ground';
-            s.comboTimer = CFG.comboGrace;
+            s.comboTimer = this.cfg.comboGrace;
             this.clearAir();
             s.groundSwipe = null;
             ev.push({ type: 'land' });
@@ -595,12 +605,12 @@ export class Sim {
         }
         if (s.x > f.x + f.w) {
           s.mode = 'air';
-          s.vy = CFG.railEndPop;
+          s.vy = this.cfg.railEndPop;
           s.grind = null;
-          s.coyote = CFG.coyoteMs / 1000;
+          s.coyote = this.cfg.coyoteMs / 1000;
           // P-12: a jump pressed on this very frame used to be lost
-          if (input.jumpPressed && CFG.railEndJump) {
-            s.vy = CFG.jumpV * this.skater.air * this.airBoost;
+          if (input.jumpPressed && this.cfg.railEndJump) {
+            s.vy = this.cfg.jumpV * this.skater.air * this.airBoost;
             s.coyote = 0;
             ev.push({ type: 'jump' });
           }
@@ -608,47 +618,50 @@ export class Sim {
         }
         s.y = railY(f, s.x);
         // P-01: only part of a stance's difficulty speeds up the lean (EASIEST is the baseline stance)
-        const hard = CFG.stanceHardness === 1 ? tr.difficulty : EASIEST + (tr.difficulty - EASIEST) * CFG.stanceHardness;
+        const hard = this.cfg.stanceHardness === 1 ? tr.difficulty : EASIEST + (tr.difficulty - EASIEST) * this.cfg.stanceHardness;
         // T-26: balance pick-ups slow the runaway and the wobble; your own steering is as strong as ever
         const steady = this.steady,
-          k0 = ((CFG.balanceInstability * hard * (1 + s.fatigue * CFG.balanceTimeRamp)) / this.skater.balance) * steady;
-        const k = s.grindFakie ? k0 * (1 + CFG.fakieBalance) : k0; // P-06: fakie is a little less stable
-        const noise = (this.rng.next() * 2 - 1) * CFG.balanceNoise * tr.difficulty * steady;
+          k0 = ((this.cfg.balanceInstability * hard * (1 + s.fatigue * this.cfg.balanceTimeRamp)) / this.skater.balance) * steady;
+        const k = s.grindFakie ? k0 * (1 + this.cfg.fakieBalance) : k0; // P-06: fakie is a little less stable
+        const noise = (this.rng.next() * 2 - 1) * this.cfg.balanceNoise * tr.difficulty * steady;
         // P-01: steering scales with the stance so hard stances stay saveable; a fresh stance is calm for a moment
-        const control = Math.max(CFG.balanceControl, (CFG.balanceControlScale * CFG.balanceInstability * hard) / this.skater.balance);
-        const settle = CFG.balanceSettleMs > 0 ? Math.min(1, (s.stanceTime * 1000) / CFG.balanceSettleMs) : 1;
+        const control = Math.max(
+          this.cfg.balanceControl,
+          (this.cfg.balanceControlScale * this.cfg.balanceInstability * hard) / this.skater.balance,
+        );
+        const settle = this.cfg.balanceSettleMs > 0 ? Math.min(1, (s.stanceTime * 1000) / this.cfg.balanceSettleMs) : 1;
         s.balanceVel += ((k * s.balance + noise) * settle + clamp(input.balance, -1, 1) * control) * dt;
-        s.balanceVel *= 1 - CFG.balanceDamp * dt;
+        s.balanceVel *= 1 - this.cfg.balanceDamp * dt;
         s.balance += s.balanceVel * dt;
-        s.combo[s.combo.length - 1].points += tr.points * CFG.grindPointsRate * dt * this.fk(s.grindFakie);
+        s.combo[s.combo.length - 1].points += tr.points * this.cfg.grindPointsRate * dt * this.fk(s.grindFakie);
         if (Math.abs(s.balance) > 1) {
           this.bail('balance', ev);
           return ev;
         }
         if (input.trick) {
-          const nt = trickForSlot('grind', input.trick, this.playerLevel);
+          const nt = trickForSlot('grind', input.trick, this.playerLevel, this.cfg);
           if (nt && nt.id !== s.grindTrick) {
             s.grindTrick = nt.id;
             s.combo.push(this.entry(nt, s.grindFakie, 1));
             // P-15: a switch-up rushed after the last one shoves harder (twice as hard under half the window) and gets no calm moment
             const gap = s.switchAge * 1000,
-              rush = CFG.rushMs > 0 && gap < CFG.rushMs ? (gap < CFG.rushMs / 2 ? 2 : 1) : 0;
+              rush = this.cfg.rushMs > 0 && gap < this.cfg.rushMs ? (gap < this.cfg.rushMs / 2 ? 2 : 1) : 0;
             const side = this.rng.next() < 0.5 ? -1 : 1;
-            s.balanceVel += side * CFG.switchUpKick * nt.difficulty; // switch-ups wobble you
+            s.balanceVel += side * this.cfg.switchUpKick * nt.difficulty; // switch-ups wobble you
             // P-15a: each further rushed switch-up in a row shoves harder still (the 2nd ×(1 + rushChain), the 3rd ×(1 + 2·rushChain) …)
             s.rushChain = rush ? s.rushChain + 1 : 0;
-            if (rush) s.balanceVel += side * CFG.rushKick * rush * (1 + (s.rushChain - 1) * CFG.rushChain);
-            s.stanceTime = rush ? CFG.balanceSettleMs / 1000 : 0;
+            if (rush) s.balanceVel += side * this.cfg.rushKick * rush * (1 + (s.rushChain - 1) * this.cfg.rushChain);
+            s.stanceTime = rush ? this.cfg.balanceSettleMs / 1000 : 0;
             s.switchAge = 0;
             ev.push({ type: 'switchUp', trickId: nt.id, fakie: s.grindFakie });
           }
         }
         if (input.jumpPressed) {
           s.mode = 'air';
-          s.vy = CFG.jumpV * this.skater.air * this.airBoost;
+          s.vy = this.cfg.jumpV * this.skater.air * this.airBoost;
           s.grind = null;
           ev.push({ type: 'jump' });
-        } else if (input.drop && CFG.railDrop) {
+        } else if (input.drop && this.cfg.railDrop) {
           // P-17: step off downward. You fall to whatever is below (another rail or ledge, else the street); the combo carries on.
           s.mode = 'air';
           s.vy = 0;
@@ -665,7 +678,7 @@ export class Sim {
     if (s.invuln <= 0) {
       for (const f of this.level.near(s.x)) {
         if (isObstacle(f)) {
-          if (s.x + CFG.halfW > f.x && s.x - CFG.halfW < f.x + f.w && s.y < topY(f)) {
+          if (s.x + this.cfg.halfW > f.x && s.x - this.cfg.halfW < f.x + f.w && s.y < topY(f)) {
             this.bail('obstacle', ev);
             break;
           }
@@ -683,7 +696,7 @@ export class Sim {
 
   /** P-06: fakie tricks are named, scored and counted separately from their forward versions. */
   private fk(fakie: boolean): number {
-    return fakie ? 1 + CFG.fakieBonus : 1;
+    return fakie ? 1 + this.cfg.fakieBonus : 1;
   }
   private entry(tr: { id: string; name: string; points: number }, fakie: boolean, scale: number): ComboEntry {
     return fakie
@@ -692,7 +705,7 @@ export class Sim {
   }
   /** `turn`: the plain 180 (P-12), whatever the slot's unlocked trick is. */
   private startAirTrick(dir: Dir, ev: SimEvent[], turn = false): void {
-    const tr = turn ? TRICKS.spin180 : trickForSlot('air', dir, this.playerLevel);
+    const tr = turn ? TRICKS.spin180 : trickForSlot('air', dir, this.playerLevel, this.cfg);
     if (tr) {
       this.s.airTrick = { id: tr.id, timeLeft: tr.duration, dir, age: 0, fakie: this.s.fakie, held: 0, holding: false };
       ev.push({ type: 'airTrickStart', trickId: tr.id });
@@ -703,14 +716,14 @@ export class Sim {
       tr = TRICKS[s.airTrick!.id],
       held = s.airTrick!.held;
     // P-25: a held grab is worth its points again for every 1 / grabHoldRate seconds it was held
-    s.combo.push(this.entry(tr, s.airTrick!.fakie, held > 0 ? grabBonus(held) : 1));
+    s.combo.push(this.entry(tr, s.airTrick!.fakie, held > 0 ? grabBonus(held, this.cfg) : 1));
     ev.push(
       held > 0
         ? { type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie, held }
         : { type: 'airTrickDone', trickId: tr.id, fakie: s.airTrick!.fakie },
     );
     // P-06: half-turns leave you facing the other way (180, 540 — not 360)
-    if (CFG.fakieEnabled && tr.id.startsWith('spin') && (Number(tr.id.slice(4)) / 180) % 2 === 1) s.fakie = !s.fakie;
+    if (this.cfg.fakieEnabled && tr.id.startsWith('spin') && (Number(tr.id.slice(4)) / 180) % 2 === 1) s.fakie = !s.fakie;
     s.doneDir = s.airTrick!.dir;
     s.airTrick = null;
   }
@@ -718,7 +731,7 @@ export class Sim {
   private graceLand(ev: SimEvent[]): void {
     const t = this.s.airTrick;
     // P-25: a grab still being held is not nearly finished
-    if (t && !t.holding && CFG.landGraceMs > 0 && t.timeLeft * 1000 <= CFG.landGraceMs + 1e-6) this.completeAirTrick(ev);
+    if (t && !t.holding && this.cfg.landGraceMs > 0 && t.timeLeft * 1000 <= this.cfg.landGraceMs + 1e-6) this.completeAirTrick(ev);
   }
   private clearAir(): void {
     const s = this.s;
@@ -733,7 +746,7 @@ export class Sim {
 
   private startGrind(f: Feature, ev: SimEvent[], dir: Dir | null = null): void {
     const s = this.s,
-      tr = (dir && trickForSlot('grind', dir, this.playerLevel)) || trickForSlot('grind', null, this.playerLevel)!;
+      tr = (dir && trickForSlot('grind', dir, this.playerLevel, this.cfg)) || trickForSlot('grind', null, this.playerLevel, this.cfg)!;
     this.clearAir();
     s.mode = 'grind';
     s.grind = f;
@@ -749,19 +762,19 @@ export class Sim {
     // P-18: hopping off and locking back on is not a reset. Within the window the new grind picks up the balance the last one
     // ended in — lean, the speed it was tipping at, and how tired the grind was — less the longer you were off a rail, with no calm moment.
     const away = (s.t - s.leftAt) * 1000;
-    if (CFG.balanceCarryMs > 0 && away < CFG.balanceCarryMs) {
+    if (this.cfg.balanceCarryMs > 0 && away < this.cfg.balanceCarryMs) {
       // a short hop (under a fifth of the window) keeps everything; after that it fades to nothing by the end of the window
       // P-18a: `fade` is how much time alone has left of it; `c` is how much of the wobble comes back (balanceCarry of that)
-      const hold = CFG.balanceCarryMs * 0.2,
-        fade = away <= hold ? 1 : 1 - (away - hold) / (CFG.balanceCarryMs - hold),
-        c = CFG.balanceCarry * fade,
+      const hold = this.cfg.balanceCarryMs * 0.2,
+        fade = away <= hold ? 1 : 1 - (away - hold) / (this.cfg.balanceCarryMs - hold),
+        c = this.cfg.balanceCarry * fade,
         kept = s.leftBalance * c;
       if (Math.abs(kept) > Math.abs(s.balance)) s.balance = clamp(kept, -0.92, 0.92);
       // landing on a rail already leaning jolts you further the same way: full strength from a 0.3 lean, nothing if you left level
-      s.balanceVel = s.leftVel * c + Math.sign(s.balance) * CFG.relockKick * c * Math.min(1, Math.abs(kept) / 0.3);
+      s.balanceVel = s.leftVel * c + Math.sign(s.balance) * this.cfg.relockKick * c * Math.min(1, Math.abs(kept) / 0.3);
       // how tired the grind was comes back whole (less only for time away): a hop must not be a rest, or hopping is the way to ride forever
       s.fatigue = s.leftFatigue * fade;
-      s.stanceTime = (CFG.balanceSettleMs / 1000) * Math.min(1, c);
+      s.stanceTime = (this.cfg.balanceSettleMs / 1000) * Math.min(1, c);
     }
     s.grindFakie = s.fakie;
     s.combo.push(this.entry(tr, s.grindFakie, 0.5));
@@ -770,8 +783,8 @@ export class Sim {
 
   private bank(ev: SimEvent[]): void {
     const s = this.s,
-      pts = comboValue(s.combo),
-      mult = comboMult(s.combo);
+      pts = comboValue(s.combo, this.cfg),
+      mult = comboMult(s.combo, this.cfg);
     s.score += pts;
     s.bestCombo = Math.max(s.bestCombo, pts);
     s.bestMult = Math.max(s.bestMult, mult);
@@ -790,9 +803,9 @@ export class Sim {
     this.clearAir();
     if (!this.freeLives) s.lives -= 1;
     s.bails++;
-    s.bailTimer = CFG.bailTime;
-    s.invuln = CFG.bailTime + CFG.invulnTime;
-    s.speed *= CFG.bailSpeedFactor;
+    s.bailTimer = this.cfg.bailTime;
+    s.invuln = this.cfg.bailTime + this.cfg.invulnTime;
+    s.speed *= this.cfg.bailSpeedFactor;
     s.vy = 0;
     s.pushT = 0;
     s.pushAge = 99;

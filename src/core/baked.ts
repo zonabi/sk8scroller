@@ -7,7 +7,7 @@
  * endless and test courses play, and it is what a stage falls back to whenever no baked layout fits — an unbaked stage, a
  * layout switch flipped in the tuning panel, or a recording from before the bake (`CFG.stageBaked` 0).
  */
-import { CFG, type CfgKey } from './config';
+import { CFG, type Tuning } from './config';
 import type { Feature, Level, Piece, Pickup, Slope } from './level';
 
 /**
@@ -18,9 +18,9 @@ import type { Feature, Level, Piece, Pickup, Slope } from './level';
  */
 export const LAYOUT_KNOBS = ['stageSet', 'stageBlocks', 'stageHills', 'planters', 'planterTubs', 'pickups', 'groundLines'] as const;
 export type LayoutKnobs = Record<(typeof LAYOUT_KNOBS)[number], number>;
-export const layoutKnobs = (): LayoutKnobs => {
+export const layoutKnobs = (cfg: Tuning = CFG): LayoutKnobs => {
   const k = {} as LayoutKnobs;
-  for (const key of LAYOUT_KNOBS) k[key] = CFG[key as CfgKey];
+  for (const key of LAYOUT_KNOBS) k[key] = cfg[key];
   return k;
 };
 
@@ -66,7 +66,7 @@ export function bake(level: Level, seed: number, version: string): BakedStage {
     id: level.stage.id,
     seed,
     version,
-    knobs: layoutKnobs(),
+    knobs: layoutKnobs(level.cfg),
     features,
     blocks: blocks.map(b => {
       const o: BakedBlock = { x: b.x, w: b.w, floors: b.floors, id: b.id };
@@ -100,5 +100,5 @@ export function unbake(b: BakedStage): { features: Feature[]; terrain: Slope[]; 
 }
 
 /** Does this baked layout fit the tuning in force? */
-export const bakedFits = (b: BakedStage, seed: number): boolean =>
-  !!CFG.stageBaked && b.seed === seed && LAYOUT_KNOBS.every(k => b.knobs[k] === CFG[k as CfgKey]);
+export const bakedFits = (b: BakedStage, seed: number, cfg: Tuning = CFG): boolean =>
+  !!cfg.stageBaked && b.seed === seed && LAYOUT_KNOBS.every(k => b.knobs[k] === cfg[k]);

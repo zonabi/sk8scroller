@@ -177,8 +177,17 @@ const DEF = {
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
-/** The live values. Read this everywhere; never cache a value across steps. */
-export const CFG: Record<CfgKey, number> = { ...DEF };
+/** A whole set of tuning values. */
+export type Tuning = Record<CfgKey, number>;
+/**
+ * The live values: what the game is played with, and what the tuning panel changes. Never cache a value across steps.
+ * ER-A3: the rules do not read this directly any more. A `Sim` is handed its tuning (`SimOptions.cfg`) and the level and the
+ * bots take it from the sim; this object is only the default, so the game, the panel and the tests work as they did — and a
+ * sim given a tuning of its own (`tuningOf`, `recordedTuning`) runs beside others without anything being swapped and put back.
+ */
+export const CFG: Tuning = { ...DEF };
+/** A tuning of its own: the defaults with `over` on top, frozen. For a sim that must not follow the live values. */
+export const tuningOf = (over: Partial<Tuning> = {}): Readonly<Tuning> => Object.freeze({ ...DEFAULTS, ...over });
 
 /** Pre-change values for keys introduced by a playtest change (see header). */
 // prettier-ignore

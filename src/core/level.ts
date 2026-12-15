@@ -1,4 +1,4 @@
-import { CFG } from './config';
+import { CFG, type Tuning } from './config';
 import { Rng } from './rng';
 import type { StageDef } from './stage';
 import { bakedFits, unbake } from './baked';
@@ -291,7 +291,7 @@ const tower = (lv: Level, x: number): number => {
  */
 export const FOOT_H = 24;
 const footRail = (lv: Level, x: number, w: number): void => {
-  if (CFG.groundLines) lv.add('rail', x, w, FOOT_H).foot = true;
+  if (lv.cfg.groundLines) lv.add('rail', x, w, FOOT_H).foot = true;
 };
 const apartment = (lv: Level, x: number, tall: boolean | 'tower'): number => {
   lv.add('ledge', x, 150, 16);
@@ -373,9 +373,9 @@ const STAGE_EXTRA: typeof PATTERNS = [
         row = n * TUB_W + (n - 1) * TUB_GAP,
         aw = Math.max(300, row + 60);
       // T-32d: on the second set the row is one or two tubs, set back (nothing to hit); the dice and the shop are the same
-      if (CFG.planters && CFG.planterTubs && lv.stage?.acts)
+      if (lv.cfg.planters && lv.cfg.planterTubs && lv.stage?.acts)
         for (let i = 0; i < n - 2; i++) tub(lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16));
-      else if (CFG.planters) for (let i = 0; i < n; i++) lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16).look = 'planter-tub';
+      else if (lv.cfg.planters) for (let i = 0; i < n; i++) lv.add('ledge', x + i * (TUB_W + TUB_GAP), TUB_W, 16).look = 'planter-tub';
       else lv.add('ledge', x, row, 16);
       lv.add('rail', x + 40, aw, AWNING_H, undefined, 'awning');
       return 40 + aw + 60;
@@ -827,15 +827,18 @@ export class Level {
   /** ER-A2: this stage came from stored data (`core/stages`), not from the generator. */
   baked = false;
   /** `generate`: lay a stage out from its patterns even when a baked layout exists (the bake tool, and the tests of the generator). */
-  constructor(seed: number, opts: { longRailAt?: number; course?: Course; stage?: StageDef; generate?: boolean } = {}) {
+  /** ER-A3: the tuning this level is laid out and played under: the sim's (the live `CFG` when a level is made on its own). */
+  readonly cfg: Tuning;
+  constructor(seed: number, opts: { longRailAt?: number; course?: Course; stage?: StageDef; generate?: boolean; cfg?: Tuning } = {}) {
+    this.cfg = opts.cfg ?? CFG;
     this.rng = new Rng(seed);
     this.longRailAt = opts.longRailAt ?? 0;
     this.course = opts.course ?? 'street';
     this.stage = this.course === 'stage' ? (opts.stage ?? null) : null;
     if (this.stage) {
       // ER-A2: an approved stage is stored, not laid out again — unless nothing baked fits what is being asked for
-      const baked = opts.generate ? undefined : BAKED[CFG.stageSet]?.[this.stage.id];
-      if (baked && bakedFits(baked, seed)) {
+      const baked = opts.generate ? undefined : BAKED[this.cfg.stageSet]?.[this.stage.id];
+      if (baked && bakedFits(baked, seed, this.cfg)) {
         Object.assign(this, unbake(baked));
         this.baked = true;
         return;
@@ -843,7 +846,7 @@ export class Level {
       if (this.stage.acts) this.layOutActs(this.stage, seed);
       else if (this.stage.pool) this.layOutPool(this.stage);
       else this.layOutStage(this.stage);
-      if (CFG.pickups) {
+      if (this.cfg.pickups) {
         if (this.stage.acts) this.layPickups2(this.stage, seed);
         else this.layPickups(this.stage, seed);
       }
@@ -858,7 +861,7 @@ export class Level {
    */
   private layOutStage(st: StageDef): void {
     const LONGEST = 400; // no street pattern available at stage difficulty is longer than this
-    const blocks = CFG.stageBlocks ? STAGE_BLOCKS : NONE;
+    const blocks = this.cfg.stageBlocks ? STAGE_BLOCKS : NONE;
     while (this.genX < st.length - 500) {
       const cp = st.checkpoints.find(c => this.genX + LONGEST > c - 60 && this.genX < c + 140);
       if (cp !== undefined) {
@@ -910,7 +913,7 @@ export class Level {
   private layOutPool(st: StageDef): void {
     const pool = st.pool!.map(([name, weight, from]) => ({ p: NAMED[name], weight, from: from ?? 0 }));
     const d0 = st.minD ?? 0,
-      hills = CFG.stageHills ? (st.hills ?? 0) : 0;
+      hills = this.cfg.stageHills ? (st.hills ?? 0) : 0;
     const zone = (a: number, b: number) => st.checkpoints.find(c => b > c - 250 && a < c + 140);
     let onTop = 0,
       stay = 1; // patterns laid on the raised stretch, and how many it gets
@@ -1072,7 +1075,7 @@ export class Level {
         from = ai ? acts[ai - 1].to : 0,
         d0 = ai ? acts[ai - 1].d : (st.minD ?? 0);
       const d = d0 + (act.d - d0) * Math.min(1, (frac - from) / Math.max(1e-6, act.to - from));
-      const hills = CFG.stageHills ? (act.hills ?? 0) : 0;
+      const hills = this.cfg.stageHills ? (act.hills ?? 0) : 0;
       // hills: down again once the raised stretch has had its patterns, or when the finale is near
       if (this.elev > 0 && (!hills || onTop >= stay || this.genX > finaleAt - 1500)) {
         const top = this.elev,
@@ -1213,7 +1216,7 @@ export class Level {
    * of the awning's start). A stoop that leads its shop by 100 stays a plain step: a planter there looked like it belonged to nothing.
    */
   private dress2(n0: number): void {
-    if (!CFG.planters) return;
+    if (!this.cfg.planters) return;
     for (let i = n0; i < this.features.length; i++) {
       const f = this.features[i];
       if (f.kind !== 'ledge' || f.step || f.look) continue;
@@ -1239,7 +1242,7 @@ export class Level {
    * level street (something else stands there, or the ground slopes) is left out.
    */
   private layTubs(): void {
-    if (!CFG.planterTubs || !CFG.planters) return;
+    if (!this.cfg.planterTubs || !this.cfg.planters) return;
     const fs = this.features,
       add: Feature[] = [];
     let groups = 0;
@@ -1333,7 +1336,7 @@ export class Level {
    * same with the switch on or off.
    */
   private dress(n0: number): void {
-    if (!CFG.planters || (this.course !== 'street' && this.course !== 'stacks' && this.course !== 'stage')) return;
+    if (!this.cfg.planters || (this.course !== 'street' && this.course !== 'stacks' && this.course !== 'stage')) return;
     for (let i = n0; i < this.features.length; i++) {
       const f = this.features[i];
       if (f.kind !== 'ledge' || f.step || f.look) continue;
@@ -1541,7 +1544,7 @@ export class Level {
    * dice are not touched, so with the switch at 0 every layout is exactly as before. Returns how far the pattern was moved.
    */
   private clearLanding(n0: number): number {
-    if (CFG.dropClear <= 0) return 0;
+    if (this.cfg.dropClear <= 0) return 0;
     const fresh = this.features.slice(n0);
     let first = Infinity;
     for (const f of fresh) if ((isObstacle(f) || (f.kind === 'ledge' && f.step !== 'setback')) && f.x < first) first = f.x;
@@ -1555,12 +1558,14 @@ export class Level {
       for (const b of blocks) b.x += move;
     }
     // where this pattern's own high rails let you down
-    const v = (CFG.baseSpeed + CFG.maxSpeedBonus) * 1.1;
+    const v = (this.cfg.baseSpeed + this.cfg.maxSpeedBonus) * 1.1;
     for (const f of fresh) {
       const h = f.h2 ?? f.h;
       if (f.kind !== 'rail' || h < DROP_FROM) continue;
-      const air = CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity);
-      this.clearTo = Math.max(this.clearTo, f.x + f.w + v * (air + CFG.dropClear));
+      const air =
+        this.cfg.jumpV / this.cfg.gravity +
+        Math.sqrt((2 * (h + (this.cfg.jumpV * this.cfg.jumpV) / (2 * this.cfg.gravity))) / this.cfg.gravity);
+      this.clearTo = Math.max(this.clearTo, f.x + f.w + v * (air + this.cfg.dropClear));
     }
     return move;
   }
@@ -1604,7 +1609,7 @@ export class Level {
       this.sinceSlope++;
       const d = Math.min(this.course === 'slopes' ? 0.3 : 1, this.genX / 15000);
       // T-29: apartment blocks join the street and stacks pools (behind a switch, so earlier recordings keep their layouts)
-      const blocks = CFG.apartments && (this.course === 'street' || this.course === 'stacks') ? T29 : NONE;
+      const blocks = this.cfg.apartments && (this.course === 'street' || this.course === 'stacks') ? T29 : NONE;
       const pool = (this.course === 'stacks' ? STACK_PATTERNS : PATTERNS).concat(blocks).filter(p => p.minD <= d);
       let r = this.rng.next() * pool.reduce((s, p) => s + p.weight, 0);
       let p = pool[0];

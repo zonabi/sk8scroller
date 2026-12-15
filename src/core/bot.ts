@@ -1,6 +1,5 @@
 import type { Dir, Input, Sim } from './sim';
 import { trickForSlot } from './tricks';
-import { CFG } from './config';
 import { BODY_H, isGrindable, railY, type Feature } from './level';
 
 /**
@@ -42,7 +41,7 @@ export function climberInput(sim: Sim): Input {
   if (s.mode !== 'grind' && s.mode !== 'ground') return input;
   if (s.mode === 'ground' && sim.level.kickerAt(s.x)) return input;
   const vy = sim.jumpSpeed,
-    g = CFG.gravity;
+    g = sim.cfg.gravity;
   for (const f of sim.level.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
@@ -80,7 +79,7 @@ export function climberInput(sim: Sim): Input {
       if (p.x > s.x + 300) break;
       const t = (p.x - s.x) / s.speed,
         y = s.y + vy * t - (g * t * t) / 2,
-        reach = CFG.pickupReach - 5;
+        reach = sim.cfg.pickupReach - 5;
       if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && p.y > y - reach && p.y < y + BODY_H + reach) {
         input.jumpPressed = true;
         input.jumpHeld = true;
@@ -111,7 +110,7 @@ const tapping = new WeakMap<Sim, boolean>();
  */
 function jumpLands(sim: Sim, f: Feature, held: boolean): number | null {
   const s = sim.s,
-    dt = CFG.dt;
+    dt = sim.cfg.dt;
   // the step that takes the jump still rolls or grinds one step forward; the flight starts from there
   let x = s.x + s.speed * dt,
     y = s.grind ? railY(s.grind, Math.min(x, s.grind.x + s.grind.w)) : s.y,
@@ -119,8 +118,8 @@ function jumpLands(sim: Sim, f: Feature, held: boolean): number | null {
   for (let i = 0; i < 100; i++) {
     const prev = y;
     x += s.speed * dt;
-    if (!held && vy > 0) vy -= CFG.jumpCutGravity * dt;
-    vy -= CFG.gravity * dt;
+    if (!held && vy > 0) vy -= sim.cfg.jumpCutGravity * dt;
+    vy -= sim.cfg.gravity * dt;
     y += vy * dt;
     if (x > f.x + f.w) return null;
     if (vy <= 0 && x >= f.x) {
@@ -171,7 +170,7 @@ export function collectorInput(sim: Sim): Input {
   }
   if (s.mode === 'ground' && lv.kickerAt(s.x)) return input;
   const vy = sim.jumpSpeed,
-    g = CFG.gravity;
+    g = sim.cfg.gravity;
   for (const f of lv.features) {
     if (f.x > s.x + 400) break;
     if (!isGrindable(f) || f === s.grind || f.x + f.w < s.x) continue;
@@ -211,7 +210,7 @@ export function collectorInput(sim: Sim): Input {
   if (!input.jumpPressed && target.on === 'gap' && target.x <= s.x + 300) {
     const t = (target.x - s.x) / s.speed,
       y = s.y + vy * t - (g * t * t) / 2,
-      reach = CFG.pickupReach - 5;
+      reach = sim.cfg.pickupReach - 5;
     if (t > 0.8 * (vy / g) && t < 1.25 * (vy / g) && target.y > y - reach && target.y < y + BODY_H + reach) {
       input.jumpPressed = true;
       input.jumpHeld = true;
@@ -239,7 +238,7 @@ export function varietyInput(sim: Sim): Input {
     s = sim.s;
   const fresh = (type: 'grind' | 'air', dirs: readonly Dir[], fakie: boolean): Dir | null => {
     for (const d of dirs) {
-      const tr = trickForSlot(type, d, sim.playerLevel);
+      const tr = trickForSlot(type, d, sim.playerLevel, sim.cfg);
       if (!tr || tr.id === s.grindTrick) continue;
       const id = fakie ? `fakie-${tr.id}` : tr.id;
       if (!s.combo.some(e => e.trickId === id)) return d;
