@@ -109,7 +109,7 @@ const DEF = {
   // T-25 the camera follows you up (view only: no rule reads these)
   camGround: 1, // how much of the ground's own height the camera climbs (1 = raised street sits where street always sits)
   camFollow: 0.7, // how much of your height above that the camera climbs, once you are past the dead zone
-  camDeadzone: 100, // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which NOVA's jump (98) cleared
+  camDeadzone: 100, // art px above the ground before the camera starts to follow, for a skater with air 1 (× air² for the others): an ordinary jump tops out at 81, so at four fifths of it for everyone. Was a flat 90 before T-25a, which MARIA's jump (98) cleared
   camSpeed: 4, // how fast the camera catches up, per second
   // T-35b frame pacing (view only: no rule reads it, and a recording replays the same with any value)
   frameSnapMs: 1, // a frame within this many ms of a whole step (or half, two, three) counts as exactly that, so a 60 Hz screen gets one step a frame instead of none-then-two. 0 = frames as they come (before T-35b)

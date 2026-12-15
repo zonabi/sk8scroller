@@ -402,7 +402,7 @@ export const STRETCH_STEPS = 3;
 export const isStretch = (r: Reach): boolean => {
   if (r.deck === 'street') return false;
   const e = Object.values(r.by).filter((v): v is Entry => !!v);
-  // "for nearly everyone": NOVA jumps a storey nobody else does, and one skater's short cut does not make a line easy
+  // "for nearly everyone": MARIA jumps a storey nobody else does, and one skater's short cut does not make a line easy
   return (
     e.length > 0 &&
     (e.length < Object.keys(r.by).length || e.filter(v => v.special.length > 0 || v.steps >= STRETCH_STEPS).length >= e.length - 1)

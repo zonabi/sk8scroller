@@ -222,7 +222,7 @@ describe('P-05 push', () => {
       rec = new Recorder();
     for (let i = 0; i < 120; i++) sim.step(rec.push({ ...NO_INPUT, jumpHeld: true, push: i === 30 }));
     const saved = JSON.parse(
-      JSON.stringify(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, sim)),
+      JSON.stringify(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'cruz', playerLevel: 1, longRail: false }, sim)),
     );
     expect([...inputsOf(saved)].filter(i => i.push).length).toBe(1);
   });
@@ -338,7 +338,7 @@ describe('recording', () => {
     while (sim.s.mode === 'air' && !(sim.s.vy < 0 && sim.s.y < 6)) go({});
     go({ jumpPressed: true }); // too early: still airborne
     for (let i = 0; i < 30; i++) go({});
-    const a = analyse(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, sim));
+    const a = analyse(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'cruz', playerLevel: 1, longRail: false }, sim));
     expect(a.ignoredJumps.length).toBe(1);
     expect(a.ignoredJumps[0].detail).toContain('jump buffer');
   });
@@ -996,13 +996,13 @@ describe('T-29 apartment blocks', () => {
       ).toBe(false),
     );
   });
-  it("T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; from the street the awning is NOVA's; nobody jumps a storey", () => {
-    const NOVA = SKATERS.find(s => s.id === 'nova')!;
+  it("T-29d: the awning is a jump up from the stoop and the second floor from the awning for everyone; from the street the awning is MARIA's; nobody jumps a storey", () => {
+    const MARIA = SKATERS.find(s => s.id === 'maria')!;
     for (const [from, to, skater, makes] of [
       [16, AWNING_H, SKATERS[0], true],
       [AWNING_H, FLOOR2_H, SKATERS[3], true],
-      [FLOOR2_H, FLOOR3_H, NOVA, false],
-      [0, AWNING_H, NOVA, true],
+      [FLOOR2_H, FLOOR3_H, MARIA, false],
+      [0, AWNING_H, MARIA, true],
       [0, AWNING_H, SKATERS[0], false],
     ] as const) {
       const sim = new Sim({ seed: 5, skater, playerLevel: 1 });
@@ -1312,7 +1312,7 @@ describe('a stacked fire escape (T-29i)', () => {
     expect(r.sim.s.grind).toBe(r.low);
     expect(r.sim.s.y).toBe(FLOOR2_H);
   });
-  it('a hop where the stair leaves the balcony lands on its handrail, which carries TANK up onto the third floor', () => {
+  it('a hop where the stair leaves the balcony lands on its handrail, which carries SHEA up onto the third floor', () => {
     const r = start(got.stair.x - 30);
     expect(r.rodeStair).toBe(true);
     expect(r.sim.s.mode).toBe('grind');
@@ -1602,7 +1602,7 @@ describe('P-25: held grabs', () => {
     for (let i = 0; i < 26; i++) go({ trickDown: UP | HOLD_BIT.right });
     for (let i = 0; i < 60; i++) go({});
     const saved = JSON.parse(
-      JSON.stringify(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, sim)),
+      JSON.stringify(rec.finish({ app: 't', device: 't', seed: 1, skaterId: 'cruz', playerLevel: 1, longRail: false }, sim)),
     );
     const back = [...inputsOf(saved)];
     expect(back.length).toBe(108);
@@ -1627,7 +1627,7 @@ describe('P-25: held grabs', () => {
     go2({ jumpPressed: true });
     go2({ trick: 'up', trickDown: UP });
     for (let i = 0; i < 70; i++) go2({ trickDown: UP });
-    const a2 = analyse(r2.finish({ app: 't', device: 't', seed: 1, skaterId: 'rio', playerLevel: 1, longRail: false }, s2));
+    const a2 = analyse(r2.finish({ app: 't', device: 't', seed: 1, skaterId: 'cruz', playerLevel: 1, longRail: false }, s2));
     expect(a2.bails.length).toBe(1);
     expect(a2.bails[0].detail).toMatch(/still holding Mute Grab/);
   });

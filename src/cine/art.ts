@@ -50,7 +50,7 @@ function shaded(q: Pix, pts: number[][], r: Ramp, hi = 0.24, lo = 0.74): void {
 export type Setup = 'flat' | 'anti' | 'hilo' | 'free';
 export const SETUP_NAME: Record<Setup, string> = { flat: 'FLAT', anti: 'ANTI-ROCKER', hilo: 'HI-LO', free: 'FREESTYLE' };
 /** Which setup each skater rides. PROPOSAL — see docs/story/BIBLE.md, open question Q-03. */
-export const RIDES: Record<string, Setup> = { rio: 'flat', dex: 'hilo', nova: 'anti', tank: 'free' };
+export const RIDES: Record<string, Setup> = { cruz: 'flat', rob: 'hilo', maria: 'anti', shea: 'free' };
 
 export const SKATE_W = 240,
   SKATE_H = 184,
@@ -79,10 +79,10 @@ export interface Make {
   frame: 'plain' | 'slots' | 'ribbed';
 }
 export const MAKES: Record<string, Make> = {
-  rio: { cuff: 'high', instep: 'laces', panel: 'plain', toe: 'round', soul: 'slim', frame: 'plain' }, // the classic all-round boot
-  dex: { cuff: 'low', instep: 'strap', panel: 'vents', toe: 'round', soul: 'slim', frame: 'slots' }, // light and fast: low cuff, vents, drilled frame
-  nova: { cuff: 'high', instep: 'laces', panel: 'band', toe: 'round', soul: 'slim', frame: 'ribbed' }, // park boot with a loud side band
-  tank: { cuff: 'high', instep: 'both', panel: 'split', toe: 'box', soul: 'wide', frame: 'plain' }, // a brick: box toe, huge soul plate, everything strapped down
+  cruz: { cuff: 'high', instep: 'laces', panel: 'plain', toe: 'round', soul: 'slim', frame: 'plain' }, // the classic all-round boot
+  rob: { cuff: 'low', instep: 'strap', panel: 'vents', toe: 'round', soul: 'slim', frame: 'slots' }, // light and fast: low cuff, vents, drilled frame
+  maria: { cuff: 'high', instep: 'laces', panel: 'band', toe: 'round', soul: 'slim', frame: 'ribbed' }, // park boot with a loud side band
+  shea: { cuff: 'high', instep: 'both', panel: 'split', toe: 'box', soul: 'wide', frame: 'plain' }, // a brick: box toe, huge soul plate, everything strapped down
 };
 
 /**
@@ -93,7 +93,7 @@ export function bigSkate(sk: SkaterDef, setup: Setup, buckle = 1, spin = 0, only
   const p = new Pix(SKATE_W, SKATE_H),
     C = sk.colors,
     G = SKATE_GROUND,
-    M = MAKES[sk.id] ?? MAKES.rio;
+    M = MAKES[sk.id] ?? MAKES.cruz;
   const boot = ramp(C.skate),
     wheel = ramp(C.wheel),
     accent = ramp(C.hair),

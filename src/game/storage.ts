@@ -27,7 +27,7 @@ const DEFAULT: Save = {
   v: 2,
   xp: 0,
   best: 0,
-  skaterId: 'rio',
+  skaterId: 'cruz',
   tilt: false,
   mute: false,
   seenHow: false,

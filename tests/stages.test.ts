@@ -786,10 +786,10 @@ for (const SET of [1, 2] as const)
         });
         const r = reach(s.level),
           by = (i: number, who: string) => r.find(k => k.f === s.level.features[i])!.by[who]!;
-        expect(by(0, 'RIO').how).toBe('street');
-        expect(by(1, 'RIO').steps).toBe(2); // stoop, then awning
-        expect(by(1, 'NOVA').steps).toBe(1); // NOVA jumps it from the street
-        expect(by(3, 'TANK').special).toEqual(['kicker']);
+        expect(by(0, 'CRUZ').how).toBe('street');
+        expect(by(1, 'CRUZ').steps).toBe(2); // stoop, then awning
+        expect(by(1, 'MARIA').steps).toBe(1); // MARIA jumps it from the street
+        expect(by(3, 'SHEA').special).toEqual(['kicker']);
         expect(r.filter(isStretch).map(k => k.f)).toEqual([s.level.features[3]]);
       });
       it1("every stage passes with no ERROR, has at least two stretch lines, and each city's stages ask more as they go", () => {
@@ -1444,7 +1444,7 @@ describe('the review, second helping', () => {
   it("counts a bot's runs: points a second, the share of the score in its biggest combos, grinds by level, pick-ups", () => {
     const run = (score: number, combos: number[], picked: number[]) => ({
       bot: 'climber' as const,
-      skater: 'RIO',
+      skater: 'CRUZ',
       seed: 1,
       finished: true,
       restarts: 0,

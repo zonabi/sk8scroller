@@ -234,7 +234,7 @@ const PATTERNS: { name: string; weight: number; minD: number; make: Pattern }[] 
  * T-29: an apartment block. A stoop to hop onto, the awning of the shop on its ground floor, then fire-escape balconies
  * on the second and third floors: each is a jump up from the one before, and you can drop back down from any of them.
  * T-29d (his call: storeys a skater fits in, and it may change the lines): a ground floor is 102 tall and every floor above it 60,
- * so a balcony rail was 114 or 174 up, and a shop awning is 64. That puts the awning out of a street jump for everyone but NOVA
+ * so a balcony rail was 114 or 174 up, and a shop awning is 64. That puts the awning out of a street jump for everyone but MARIA
  * (the stoop is the way on for the rest).
  * T-29h (his call again: every storey as tall as the ground floor): floors are 102 apart all the way up, so the third-floor rail is
  * at 216 — out of anyone's jump, and reached by the fire escape's own stair instead (see `zigzag`).
@@ -785,7 +785,7 @@ const HILL2_ROLL: readonly (readonly [readonly Seg[], number, readonly Seg[]])[]
  * T-27b: clear street between two patterns of a stage's finale, from the end of one's last feature to the start of the next:
  * a full jump at top speed (the least the endless courses ever leave). Before a building it is FINALE_STOOP: room for the
  * fastest skater to come down off the pattern before — or off a jump over a barrier — and still hop onto the front of the
- * stoop. With less, the finale's upper lines were out of DEX's reach at top speed.
+ * stoop. With less, the finale's upper lines were out of ROB's reach at top speed.
  */
 const FINALE_GAP = 210,
   FINALE_STOOP = 380;

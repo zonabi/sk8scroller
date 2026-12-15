@@ -25,7 +25,7 @@ const env = (): Env & { RUNS: ReturnType<typeof fakeKV> } => ({ RUNS: fakeKV(), 
 const run = (over: object = {}) => ({
   v: 1,
   app: '0.27.1',
-  skaterId: 'nova',
+  skaterId: 'maria',
   steps: [3, 0, 0, 2, 1, 0],
   result: { distance: 823, score: 33937 },
   who: 'ab12cd',
@@ -43,7 +43,7 @@ const AT = new Date('2026-12-12T21:30:05Z');
 
 describe('run collector (ER-D1)', () => {
   it('names a run the way the dev server does', () => {
-    expect(fileName(run(), AT)).toBe('2026-12-12-21-30-05_nova_823m_33937pts.json');
+    expect(fileName(run(), AT)).toBe('2026-12-12-21-30-05_maria_823m_33937pts.json');
     expect(fileName({ skaterId: '../../etc', result: { distance: '1;rm', score: null } }, AT)).toBe(
       '2026-12-12-21-30-05_etc_1rmm_nullpts.json',
     );
@@ -55,7 +55,7 @@ describe('run collector (ER-D1)', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe(GAME);
     const { file } = (await r.json()) as { file: string };
-    expect(file).toBe('2026-12-12-21-30-05_nova_823m_33937pts.json');
+    expect(file).toBe('2026-12-12-21-30-05_maria_823m_33937pts.json');
     expect(JSON.parse(e.RUNS.map.get('run/' + file)!)).toEqual(run());
   });
 
@@ -93,9 +93,9 @@ describe('run collector (ER-D1)', () => {
     expect((await handle(get('/runs', 'wrong'), e)).status).toBe(401);
     const all = (await (await handle(get('/runs', 'secret'), e)).json()) as { files: string[] };
     expect(all.files).toEqual([
-      '2026-12-12-21-30-05_nova_100m_1pts.json',
-      '2026-12-12-21-30-06_nova_101m_1pts.json',
-      '2026-12-12-21-30-07_nova_102m_1pts.json',
+      '2026-12-12-21-30-05_maria_100m_1pts.json',
+      '2026-12-12-21-30-06_maria_101m_1pts.json',
+      '2026-12-12-21-30-07_maria_102m_1pts.json',
     ]);
     const later = (await (await handle(get('/runs?after=' + all.files[0], 'secret'), e)).json()) as { files: string[] };
     expect(later.files).toEqual(all.files.slice(1));

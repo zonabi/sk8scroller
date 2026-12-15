@@ -174,7 +174,7 @@ const SCENARIOS = [
       await throughCard(page, 'atx1');
     },
     PHONE,
-    { v: 2, xp: 0, best: 0, skaterId: 'rio', seenHow: true, course: 'stage', stage: 'nyc3', stages: {} },
+    { v: 2, xp: 0, best: 0, skaterId: 'cruz', seenHow: true, course: 'stage', stage: 'nyc3', stages: {} },
   ],
   // "back" on the title card (his note, 2026-12-10): the menu again, no run started, nothing recorded, nothing stale — then the same stage
   // started again plays as if it had never been left. Once by ESC before the run was even built, once by a tap on the sticker with the street standing ready

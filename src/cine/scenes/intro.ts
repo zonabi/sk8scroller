@@ -54,14 +54,14 @@ const CREW = 'SK8ATX'; // tentative (2026-12-03)
 const GAME = 'SK8SCROLLER';
 
 // ---- cast ---------------------------------------------------------------------------------------------------------
-const [RIO, DEX, NOVA, TANK] = SKATERS;
+const [CRUZ, ROB, MARIA, SHEA] = SKATERS;
 /** Card colour and the tricks each one shows off. */
 // prettier-ignore
 const CAST: { sk: SkaterDef; col: number; grind: PoseName; air: PoseName }[] = [
-  { sk: RIO, col: 0xff3d6e, grind: 'soul', air: 'mute' },
-  { sk: NOVA, col: 0x00c2ee, grind: 'topsoul', air: 'rocket' },
-  { sk: DEX, col: 0x3dff8f, grind: 'makio', air: 'safety' },
-  { sk: TANK, col: 0xffb000, grind: 'royale', air: 'stale' },
+  { sk: CRUZ, col: 0xff3d6e, grind: 'soul', air: 'mute' },
+  { sk: MARIA, col: 0x00c2ee, grind: 'topsoul', air: 'rocket' },
+  { sk: ROB, col: 0x3dff8f, grind: 'makio', air: 'safety' },
+  { sk: SHEA, col: 0xffb000, grind: 'royale', air: 'stale' },
 ];
 const frame = (sk: SkaterDef, pose: PoseName): Pix => once(`sk|${sk.id}|${pose}`, () => drawSkater(sk, POSES[pose]));
 const ROLL: PoseName[] = ['roll0', 'roll1', 'roll2', 'roll3'];
@@ -138,15 +138,15 @@ const s01: Shot = {
     const put = (pix: Pix, x: number, lane: number): void => {
       out.push({ pix: shadow(), x, y: G + lane + 2 }, { pix, x, y: G + lane, ax: OX, ay: GY, flip: true });
     };
-    // RIO rolls up from the right and stops with the others; NOVA points the flyer out as he gets there
+    // CRUZ rolls up from the right and stops with the others; MARIA points the flyer out as he gets there
     const u = ramp01(c.t, 0.3, 0.6, 'out'),
       rx = lerp(720, 352, u);
-    put(still(TANK, 'folded', FOLDED), 306, -1);
-    // DEX is down at the planter doing up a buckle (the next shot), then stands up with the others (his note, 2026-12-14)
+    put(still(SHEA, 'folded', FOLDED), 306, -1);
+    // ROB is down at the planter doing up a buckle (the next shot), then stands up with the others (his note, 2026-12-14)
     const up = ramp01(c.t, 0.5, 0.58, 'lin');
-    put(up <= 0 ? frame(DEX, 'land') : up < 1 ? still(DEX, 'rise', RISE) : still(DEX, 'stand', STAND), 400, -2);
-    put(still(NOVA, c.t > 0.5 ? 'point' : 'stand', c.t > 0.5 ? POINT : STAND), 262, 1);
-    put(u < 1 ? frame(RIO, ROLL[Math.floor(c.s * 9 * (1 - u * 0.6)) % 4]) : still(RIO, 'stand', STAND), rx, 3);
+    put(up <= 0 ? frame(ROB, 'land') : up < 1 ? still(ROB, 'rise', RISE) : still(ROB, 'stand', STAND), 400, -2);
+    put(still(MARIA, c.t > 0.5 ? 'point' : 'stand', c.t > 0.5 ? POINT : STAND), 262, 1);
+    put(u < 1 ? frame(CRUZ, ROLL[Math.floor(c.s * 9 * (1 - u * 0.6)) % 4]) : still(CRUZ, 'stand', STAND), rx, 3);
     return out;
   },
 };
@@ -256,7 +256,7 @@ function card(id: string, n: number): Shot {
 
 // ---- S08: the skate -----------------------------------------------------------------------------------------------
 const s08: Shot = (() => {
-  const sk = NOVA,
+  const sk = MARIA,
     col = 0x7b2ff7,
     S = 1.25,
     OX8 = 246,
@@ -349,9 +349,9 @@ const s08: Shot = (() => {
  * Revision 6 (his notes on the video, 2026-12-14): "still the same exact speed and same exact distance" — so the gaps are uneven
  * from the first frame and never stop changing (40 to 250 px, where revision 5 moved between 58 and 70), each rides at their own
  * depth on the pavement, and the wide part of the shot is held closer so it can be seen. The cones and the weave are gone.
- * RIO turns fakie late, a second before the rail, and STAYS fakie: hops on backwards, grinds it fakie, leaves it fakie.
- * More of the stage furniture, and it is ridden: a low rail (RIO), a brick planter (DEX), a kicker onto a shop awning (NOVA),
- * a concrete planter (TANK), with a bench planter and tubs along the wall.
+ * CRUZ turns fakie late, a second before the rail, and STAYS fakie: hops on backwards, grinds it fakie, leaves it fakie.
+ * More of the stage furniture, and it is ridden: a low rail (CRUZ), a brick planter (ROB), a kicker onto a shop awning (MARIA),
+ * a concrete planter (SHEA), with a bench planter and tubs along the wall.
  *
  * How it is built. `leadX(s)` is where the front of the pack would be at a steady roll; the camera follows that, as before.
  * A skater is `leadX − slot`: SLOT is how far behind the front each one is, keyed in seconds and eased between keys, so a
@@ -408,7 +408,7 @@ const SHOP_B9 = { x: 1690, w: 400 },
   BOX9 = { x: 1740, w: 260 },
   SHOP_A9 = { x: 2122, w: 200 },
   TUBS9 = [2150, 2243];
-const FAKIE9 = { from: 1900, turn: 72 }; // RIO: where the turn to fakie starts and how much street it takes; he does not turn back
+const FAKIE9 = { from: 1900, turn: 72 }; // CRUZ: where the turn to fakie starts and how much street it takes; he does not turn back
 interface Part9 {
   slot: Key9[];
   sway: [amp: number, secs: number];
@@ -416,28 +416,28 @@ interface Part9 {
   lines: Line9[];
   jump: [late: number, high: number];
 }
-/** In CAST order: RIO, NOVA, DEX, TANK. On the rail the order is RIO, DEX, NOVA, TANK, and the gaps keep moving there too (his note, 2026-12-14: "vary more, throughout the whole scene, including the end"): never closer than about 40. */
+/** In CAST order: CRUZ, MARIA, ROB, SHEA. On the rail the order is CRUZ, ROB, MARIA, SHEA, and the gaps keep moving there too (his note, 2026-12-14: "vary more, throughout the whole scene, including the end"): never closer than about 40. */
 // prettier-ignore
 const PARTS9: Part9[] = [
-  { // RIO, all-rounder: pumps ahead for the low rail, coasts while the others catch up, turns fakie past the taco shop and takes the big rail backwards
+  { // CRUZ, all-rounder: pumps ahead for the low rail, coasts while the others catch up, turns fakie past the taco shop and takes the big rail backwards
     slot: [[0, 0], [2, 0], [3.4, -30], [5, 12], [6.5, 40], [8.2, -6], [9.6, -22], [11, 6], [12.2, -12], [13, -4]], sway: [6, 3.1],
     lane: [[900, 0], [1220, 0], [1330, 3], [2200, 3], [2290, 0]],
     lines: [{ x0: LOW9.x - 50, x1: LOW9.x, x2: LOW9.x + LOW9.w, x3: LOW9.x + LOW9.w + 60, h: LOW9.h, up: 16, down: 16, grind: 'soul', air: 'jump' }, RAIL9],
     jump: [0, 1],
   },
-  { // NOVA, big air: right on RIO's heels at first, eases off and lets DEX by, then sprints at the kicker that throws her up onto the shop's awning
+  { // MARIA, big air: right on CRUZ's heels at first, eases off and lets ROB by, then sprints at the kicker that throws her up onto the shop's awning
     slot: [[0, 52], [2.2, 64], [4, 128], [5.3, 96], [6.6, 66], [8.2, 118], [9.4, 146], [10.6, 104], [11.8, 132], [13, 112]], sway: [7, 2.3],
     lane: [[900, 1], [1480, 1], [1590, 0]],
     lines: [{ x0: KICK9.x + KICK9.w, x1: SHOP_B9.x + 70, x2: SHOP_B9.x + 350, x3: SHOP_B9.x + 500, h: AWNING_UP, h0: KICK9.h, up: 14, down: 30, grind: 'mizou', air: 'liukang', solid: true }, RAIL9],
     jump: [0.12, 1.3],
   },
-  { // DEX, the fast one: starts well back, winds up, swings out past NOVA, cuts in to grind the brick planter, then drifts and closes again
+  { // ROB, the fast one: starts well back, winds up, swings out past MARIA, cuts in to grind the brick planter, then drifts and closes again
     slot: [[0, 150], [1.6, 156], [3.6, 60], [4.8, 44], [6, 74], [7.4, 104], [8.6, 70], [10, 26], [11.2, 58], [12.3, 40], [13, 52]], sway: [5, 2.9],
     lane: [[700, 5], [1150, 5], [1215, BRICK9.lane], [1400, BRICK9.lane], [1500, 4], [2180, 4], [2290, 0]],
     lines: [{ x0: BRICK9.x - 50, x1: BRICK9.x, x2: BRICK9.x + BRICK9.w, x3: BRICK9.x + BRICK9.w + 56, h: PLANTER_UP, up: 14, down: 14, grind: 'fishbrain', air: 'jump', solid: true }, RAIL9],
     jump: [-0.1, 0.94],
   },
-  { // TANK, locked-in grinds: drops a long way back taking it easy, then puts his head down, catches them and takes the whole planter under NOVA's awning
+  { // SHEA, locked-in grinds: drops a long way back taking it easy, then puts his head down, catches them and takes the whole planter under MARIA's awning
     slot: [[0, 205], [2.5, 218], [4, 262], [5.6, 196], [7.2, 180], [8.6, 178], [9.8, 214], [11, 176], [12.2, 200], [13, 186]], sway: [5, 3.7],
     lane: [[900, 2], [1560, 2], [1670, BACK_LANE], [2062, BACK_LANE], [2132, 0]],
     lines: [{ x0: BOX9.x - 50, x1: BOX9.x, x2: BOX9.x + BOX9.w, x3: BOX9.x + BOX9.w + 56, h: PLANTER_UP, up: 12, down: 12, grind: 'frontside', air: 'jump', solid: true }, RAIL9],
@@ -476,7 +476,7 @@ const s09: Shot = {
   move: 'tracking; pull-out to reveal the crew; follows them down the street; dutch push-in on the grind; pull-out; punch on the jump',
   dur: DUR9,
   in: 'wipe',
-  note: 'Tight on one skater. Pull out: four of them, strung out, each at their own pace and never the same distance apart. DEX speeds past NOVA, TANK drops back and catches up, and they play down the street — a low rail, a brick planter, a kicker up to a shop awning, a long planter — then RIO turns fakie and they take the same rail one after another, RIO backwards, and launch together.',
+  note: 'Tight on one skater. Pull out: four of them, strung out, each at their own pace and never the same distance apart. ROB speeds past MARIA, SHEA drops back and catches up, and they play down the street — a low rail, a brick planter, a kicker up to a shop awning, a long planter — then CRUZ turns fakie and they take the same rail one after another, CRUZ backwards, and launch together.',
   sound:
     'Full beat drops on the pull-out. Wheel rumble, short grind hisses as each takes a line, four stacking up on the rail, silence in the air.',
   cam: (c: Ctx): Cam => {
@@ -516,7 +516,7 @@ const s09: Shot = {
         over = false,
         pn: PoseName | null = null,
         turning: Pix | null = null;
-      // RIO turns fakie with the game's own turn frames and stays that way: its fakie roll, and every pose after it done fakie (never a plain mirror)
+      // CRUZ turns fakie with the game's own turn frames and stays that way: its fakie roll, and every pose after it done fakie (never a plain mirror)
       const back = i === 0 && x > FAKIE9.from + FAKIE9.turn;
       if (i === 0 && x > FAKIE9.from && !back) turning = spin(sk, Math.round(((x - FAKIE9.from) / FAKIE9.turn) * (SPIN_FRAMES / 2)));
       if (i === 1 && x > KICK9.x && x <= KICK9.x + KICK9.w) {
@@ -586,7 +586,7 @@ const s10: Shot = {
   type: 'WS (freeze-frame)',
   move: 'static, punch-in settle',
   dur: 1.8,
-  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab, RIO fakie. Their name slams in: this is the crew.',
+  note: 'Freeze at the top of the jump: all four mid-trick, each a different grab, CRUZ fakie. Their name slams in: this is the crew.',
   sound: 'Music cuts to one held chord. Record-scratch stab.',
   cam: [
     [0, { x: 320, y: 180, z: 1.3 }],
@@ -596,7 +596,7 @@ const s10: Shot = {
   layers: () => [{ pix: burst(SW, SH, 320, 210, 0x54206e, 0x26134c), par: 1 }],
   sprites: c => {
     const out: Sprite[] = CAST.map(({ sk, air }, i) => ({
-      // RIO left the rail fakie, so he is fakie in the freeze too (his answer, 2026-12-14)
+      // CRUZ left the rail fakie, so he is fakie in the freeze too (his answer, 2026-12-14)
       pix: i === 0 ? ffr(sk, air) : frame(sk, air),
       flip: i === 0,
       x: 110 + i * 140,
@@ -621,8 +621,8 @@ const s10: Shot = {
 // ---- S11: title ----------------------------------------------------------------------------------------------------
 /**
  * Revision 8 (his notes, 2026-12-14): "they're still equidistant — make them vary" and "the background should be more interesting".
- * So each crosses at their own speed (165 to 235 px/s: DEX comes from the back and passes two of them), and the street is the
- * game's: two shops, planters, a low rail. TANK takes the bench planter, NOVA pops a grab, DEX grinds the rail, RIO just rolls.
+ * So each crosses at their own speed (165 to 235 px/s: ROB comes from the back and passes two of them), and the street is the
+ * game's: two shops, planters, a low rail. SHEA takes the bench planter, MARIA pops a grab, ROB grinds the rail, CRUZ just rolls.
  */
 const BENCH11 = { x: 190, w: 110 },
   RAIL11 = { x: 430, w: 150, h: 19 };
@@ -633,7 +633,7 @@ interface Part11 {
   line?: Line9;
   hop?: [at: number, secs: number, high: number];
 }
-/** In CAST order: RIO, NOVA, DEX, TANK. */
+/** In CAST order: CRUZ, MARIA, ROB, SHEA. */
 // prettier-ignore
 const PARTS11: Part11[] = [
   { x0: 120, v: 175, lane: [[0, 3]] },

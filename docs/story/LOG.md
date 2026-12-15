@@ -1,5 +1,9 @@
 # Session log (newest first)
 
+## 2026-12-15 — The crew renamed
+
+**Decided by the user:** RIO is CRUZ, DEX is ROB, NOVA is MARIA, TANK is SHEA, everywhere — intro, game, docs. He waived the review branch for this one ("no need to hold the intro review on a separate branch for this simple update"). The intro reads names from `core/skaters.ts`, so its cards changed with the rules; only comments, shot notes and the storyboard sheet needed the new names. Entries below this one keep the names they were written with.
+
 ## 2026-12-03 — His first answers; intro revision 1 prepared for review
 
 **Decided by the user:** setups as proposed; each skater's skates look different (different makes), cutscenes only;

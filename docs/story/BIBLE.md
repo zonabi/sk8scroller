@@ -14,19 +14,20 @@ build placeholders on, never to be treated as decided. **OPEN** = needs his answ
 - **LOCKED 2026-11-29** — The crew rides **mixed setups**, one per skater.
 - **LOCKED 2026-11-29** — The intro is a ~30 s title sequence: fast cuts, no dialogue.
 - **LOCKED 2026-11-29** — H-block skates appear in cutscene art only for now; the approved in-game sprites stay as they are.
-- **LOCKED 2026-12-03** — Setups: RIO flat, DEX hi-lo, NOVA anti-rocker, TANK freestyle ("these are good assignments").
+- **LOCKED 2026-12-03** — Setups: CRUZ flat, ROB hi-lo, MARIA anti-rocker, SHEA freestyle ("these are good assignments").
 - **LOCKED 2026-12-03** — Each skater's skates look different from the others', as if they bought different brands. Cutscene art only; in-game characters unchanged for now. Brands are invented, never real ones.
 - **LOCKED 2026-12-03** — On an anti-rocker setup the two inner wheels are roughly 70% the size of the outer ones.
+- **LOCKED 2026-12-15** — The crew's names are **CRUZ, ROB, MARIA, SHEA** (until then RIO, DEX, NOVA, TANK, in that order). Same four characters, looks and stats; ids in the code follow the names, and an old save or recording that says `rio` still finds CRUZ (`skaterIdNow` in `core/skaters.ts`). Logs and notes written before this date keep the old names.
 - **TENTATIVE 2026-12-03 (his words: "tentative names")** — The crew is **SK8ATX**. The comp is **Global Grind**. Use them everywhere; expect them to change.
 
 ## The crew (from `src/core/skaters.ts` — names, looks and stats are already in the game)
 
 | | In the game today | Rides (LOCKED 2026-12-03) | Something to get better at (PROPOSED, Q-05) |
 |---|---|---|---|
-| **RIO** | All-rounder. Pink beanie | Flat — does a bit of everything | Good at everything, great at nothing: has to find a style of their own |
-| **DEX** | Fast, sketchy on rails. Green mohawk | Hi-lo — built for speed | Slowing down enough to lock a grind |
-| **NOVA** | Big air. Puffs | Anti-rocker — small grind wheels | Committing: lands big, bails when it counts |
-| **TANK** | Locked-in grinds. Backwards cap | Freestyle — the whole middle is grind block | Leaving the ground |
+| **CRUZ** | All-rounder. Pink beanie | Flat — does a bit of everything | Good at everything, great at nothing: has to find a style of their own |
+| **ROB** | Fast, sketchy on rails. Green mohawk | Hi-lo — built for speed | Slowing down enough to lock a grind |
+| **MARIA** | Big air. Puffs | Anti-rocker — small grind wheels | Committing: lands big, bails when it counts |
+| **SHEA** | Locked-in grinds. Backwards cap | Freestyle — the whole middle is grind block | Leaving the ground |
 
 Because the lead is whoever you play, each skater's "thing to get better at" is the same story told four ways.
 The stats already say what each one is bad at; the story can simply make that the point.
