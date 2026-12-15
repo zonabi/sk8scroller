@@ -2,6 +2,83 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-14 — A frame that is one step long is one step: snap, don't blend (T-35b, 0.27.4)
+T-35a's first run settled it. His Mac in Safari, AUSTIN 1 on 0.27.3: 637 of 4397 frames uneven (319 with no step, 318 with
+two), about nine a second for the whole run, on a frame clock that was clean (avg 16.67 ms, 3 frames over 25 ms) and with the
+accumulator on the edge of a step in every 10 s window. Chrome on the same laptop ran at 120 Hz, a step every other frame, no
+two-step frame. So the stutter was ours, not his laptop's. It did not fade later in the run as he had felt; his screen is too
+close to 60 Hz to drift off the edge. Three ways out were put to him: (A) count a frame within 1 ms of a whole step, half a
+step or two or three steps as exactly that (`snapDelta`, `game/pacing.ts`, knob `frameSnapMs`); (B) draw between the last two
+steps; (C) start the accumulator half a step in. He chose A. Why A: it removes the cause on the screens that have it, it is a
+few lines in the loop, a recording replays the same, and the same measurement proves it. B is the full answer (and would give
+true 120 fps motion on his iPad and in Chrome) but touches how every moving thing is drawn; C only moves the edge, and a
+screen a hair off 60 Hz drifts back to it. What A costs: on a 59.94 Hz screen the game runs 0.1% slow against the wall clock.
+Screens at 75, 90 or 144 Hz are passed through as before, uneven by nature without B. The model in `tests/pacing.test.ts`
+gives 0 to about 8 uneven frames a second without the snap depending on where in a millisecond a run starts (which fits
+"sometimes choppy") and none with it. Not explained: why it felt worse this week than last; the loop is old.
+Would change our mind: his next Safari run still counting uneven frames, or the feel not changing with the count at zero.
+**Outcome, same night on 0.27.4:** "it feels good again … even on laptop screen it feels good and buttery", and the phone
+"felt good as well". Mac Chrome 0 uneven of 4450 frames; Mac Safari on the laptop screen at Z4 3 in 21 s (it was 9 a second);
+iPhone upright 32 of 5931. These runs are the bar now (CLAUDE.md, Performance). Two things seen and left alone: (1) the uneven
+frames that remain follow frames that came a little late — Phaser's 10-frame average lifts the delta past the 1 ms tolerance
+for some frames and drops it under for others, which reads as a two-step frame and then a frame with none; feeding the snap
+the unsmoothed delta might avoid most of them. Untested, and only worth it if a device feels less than smooth. (2) The first
+Safari run after a page load had a rough first 10 s (27 late frames, one of 171 ms); the second run did not. One run: watch it.
+
+## 2026-12-14 — Measure the frame beat before touching it (T-35a, 0.27.3)
+He felt the Mac (Safari) jitter more than before, worst at the start of a stage, while his recordings were the cleanest yet
+(worst frame 17 ms, 0% slow). Two blind spots explain how both can be true: the frame time a scene gets from Phaser is a
+10-frame average (one dropped frame reads as "worst 18", and the hitch list has never had an entry), and the first 60 frames
+of a run were left out. And one suspect the old numbers could not see: steps are fixed at 1/60 s and drawn without blending,
+and the accumulator is set to exactly 0 as a run starts, which is the edge where clock noise gives a frame no step and the next
+one two. A model of it (Safari's whole-millisecond clock, a display a hair off 60 Hz) gives a rough first 10 s that clears and
+can come back; it is a model, not a measurement. So this change only measures: the unsmoothed frame clock and, per 10 s, frames
+with no step, with two or more, over 25 ms, and where the accumulator stood. Nothing about how the game steps or draws changed.
+`?z=2` and Safari zoom reset did not change the feel for him, which is why sharpness (Z2 → Z4 since ER-P4) is not the first
+suspect. Would change our mind: his next run showing no uneven frames — then the cause is in the compositor or the display, not
+in our loop. If it shows them: the candidates are blending the draw between steps, or starting the accumulator at half a step.
+
+## 2026-12-12 — The code is formatted by Prettier, tables excepted, and the intro's files wait (ER-H2)
+One mechanical commit (in `.git-blame-ignore-revs`): 12,600 lines became 20,500, and lines over 160 characters went from 512 to
+the 89 that are comments and strings. Proof that nothing changed: the built bundle has the same hash before and after, the sim
+report is identical, the golden runs replay. 25 data tables (stage lists, act lists, pools, knobs, hill tables) that Prettier
+would have tripled in length keep one record per row under `// prettier-ignore`: a table is read across. `src/cine`,
+`tools/board.ts` and `tools/film.ts` are left out until `intro-midlayer` is merged, because formatting them on main would turn
+that merge into a line-by-line conflict. Would change our mind on 140 columns: nothing technical; it is taste, and one command.
+
+## 2026-12-12 — The run collector is a Cloudflare Worker with KV, open to write, closed to read (ER-D1)
+The testers' build posted runs to `/__run`, which only the dev server answers, so no tester's run ever came back. Now a build
+with `VITE_RUN_COLLECTOR` set posts to `collector/`. Writing needs no login because the game has none: a run is checked for
+shape, size (256 KB) and origin, nothing else is stored. Reading needs a token, because a recording says what device someone
+plays on. KV over R2 because the free plan covers it without a card (1,000 writes a day; a run is 5 KB). Each run carries a
+random six-letter name for the browser so a tester's runs group together; no account, name or location. Would change our mind:
+abuse of the open write (add a shared key in the build, or Turnstile), or more than a few hundred runs a day.
+
+## 2026-12-12 — The browser checks gate the publish, and qa is split in four (ER-D2)
+Every push to main still publishes, but only after `check`, `qa`, `perf` and `review` pass on GitHub. qa takes 16 minutes end to
+end because each scenario watches for its listed seconds whatever the machine, so the workflow plays it as four jobs
+(`QA_SHARD=k/4`); the wait for testers is set by the slowest job, not the sum. Perf's CPU budget is 4 ms there instead of 3
+(a shared runner; this box measures 1.3–1.5). Would change our mind: a check that fails for no reason twice — loosen or fix
+that check rather than making the gate advisory.
+
+## 2026-12-12 — The layer rule is enforced where the folders already are; the painters did not move (ER-A5)
+The review suggested moving the pure painters to `src/art`. They stay in `src/game/art`: the folder is already pure (it
+typechecks with no DOM library), a move would touch every import while `intro-midlayer` is unmerged, and the rule can name the
+folder as it is. `tsconfig.pure.json` covers core, cine (not `player.ts`) and game/art; ESLint bans the imports. The first run
+found one clock read in core that a grep had missed: the timestamp on a saved recording (kept, with the one disable comment).
+
+## 2026-12-12 — The sharpness cap climbs back, with a doubling wait (ER-P4)
+A slow run lowered Z for good. Now three clean runs (under 5% slow frames, at least 8 s, not a bot) raise it a level; each new
+step-down doubles the wait (3, 6, 12, 24) so a device that cannot hold the sharper level tries it less and less often: seven
+slow runs in a hundred instead of one in four. No reset on a new app version: with several builds a day that would be a bad
+run per build on a weak phone. Settings shows a softened picture and lets the player sharpen it at once.
+
+## 2026-12-12 — The bot sim runs as jobs on child processes; the report must stay identical (ER-H1)
+`tools/sim.ts` is 42 jobs that share nothing; they are forked over the cores and printed in listed order. The report was
+diffed against the old one at 3, 20 and 200 seeds: identical. 3 min 25 s → 2 min 5 s on two cores, less with more. Child
+processes rather than worker threads because `tsx` hands its loader to a fork without ceremony. `check:fast` is 20 seeds:
+several blocks already play 20 whatever is asked, so it is a third of the time, not a tenth.
+
 ## 2026-12-10 — Stage set 2 is laid in acts, and its targets are derived, so a pattern change means a new search
 Set 2 stages are a list of acts (pool, spacing, how hard) plus a finale, still generated from a seed chosen by search; the
 second-star targets are the climbing bot's median × 1.25 and a test fails when one goes stale. So changing any pattern a stage

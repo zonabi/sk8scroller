@@ -10,13 +10,29 @@ import { INK, Pix, bayer, mix, ramp } from '../src/game/art/pixel';
 import { GY, OX, POSES, drawSkater } from '../src/game/art/skater';
 import { writePng } from './sprites';
 
-const W = 640, H = 360, WALL_TOP = 201, STREET_TOP = 297, GROUND = 304;
+const W = 640,
+  H = 360,
+  WALL_TOP = 201,
+  STREET_TOP = 297,
+  GROUND = 304;
 type Time = 'day' | 'sunset' | 'night';
 type Light = [x: number, y: number, w: number, h: number, c: number];
-interface Ctx { p: Pix; r: Rng; time: Time; lights: Light[] }
-interface City { id: string; name: string; tag: string; sky: Record<Time, [number, number][]>; paint: (c: Ctx) => void }
+interface Ctx {
+  p: Pix;
+  r: Rng;
+  time: Time;
+  lights: Light[];
+}
+interface City {
+  id: string;
+  name: string;
+  tag: string;
+  sky: Record<Time, [number, number][]>;
+  paint: (c: Ctx) => void;
+}
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
+// prettier-ignore
 const FONT: Record<string, string> = {
   A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110', C: '01111100001000010000100001000001111', D: '11110100011000110001100011000111110',
   E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000', G: '01111100001000010011100011000101111', H: '10001100011000111111100011000110001',
@@ -30,7 +46,13 @@ const FONT: Record<string, string> = {
 function text(p: Pix, x: number, y: number, s: string, scale: number, c: number, shadow = INK): number {
   for (const ch of s.toUpperCase()) {
     const g = FONT[ch];
-    if (g) for (let i = 0; i < 35; i++) if (g[i] === '1') { const gx = x + (i % 5) * scale, gy = y + Math.floor(i / 5) * scale; p.rect(gx + 1, gy + 1, scale, scale, shadow); }
+    if (g)
+      for (let i = 0; i < 35; i++)
+        if (g[i] === '1') {
+          const gx = x + (i % 5) * scale,
+            gy = y + Math.floor(i / 5) * scale;
+          p.rect(gx + 1, gy + 1, scale, scale, shadow);
+        }
     if (g) for (let i = 0; i < 35; i++) if (g[i] === '1') p.rect(x + (i % 5) * scale, y + Math.floor(i / 5) * scale, scale, scale, c);
     x += (ch === ' ' ? 4 : 6) * scale;
   }
@@ -39,49 +61,92 @@ function text(p: Pix, x: number, y: number, s: string, scale: number, c: number,
 const textW = (s: string, scale: number) => [...s].reduce((n, ch) => n + (ch === ' ' ? 4 : 6) * scale, 0) - scale;
 
 function gradient(p: Pix, y0: number, y1: number, stops: [number, number][]): void {
-  const at = (t: number) => { for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); return stops[stops.length - 1][1]; };
+  const at = (t: number) => {
+    for (let i = 1; i < stops.length; i++)
+      if (t <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+    return stops[stops.length - 1][1];
+  };
   const BANDS = 20;
-  for (let y = y0; y < y1; y++) for (let x = 0; x < p.w; x++) { const f = ((y - y0) / (y1 - y0)) * BANDS, b = Math.floor(f); p.set(x, y, at((b + (f - b > bayer(x, y) ? 1 : 0)) / BANDS)); }
+  for (let y = y0; y < y1; y++)
+    for (let x = 0; x < p.w; x++) {
+      const f = ((y - y0) / (y1 - y0)) * BANDS,
+        b = Math.floor(f);
+      p.set(x, y, at((b + (f - b > bayer(x, y) ? 1 : 0)) / BANDS));
+    }
 }
 /** How much of the light is gone, and what colour the dark is, per time of day. */
 const AMBIENT: Record<Time, [number, number]> = { day: [0, 0], sunset: [0.22, 0x7a2a5a], night: [0.5, 0x1a1040] };
-const amb = (c: Ctx, col: number, extra = 0): number => { const [t, k] = AMBIENT[c.time]; return mix(col, k, Math.min(0.85, t + extra)); };
+const amb = (c: Ctx, col: number, extra = 0): number => {
+  const [t, k] = AMBIENT[c.time];
+  return mix(col, k, Math.min(0.85, t + extra));
+};
 const litChance = (c: Ctx) => (c.time === 'night' ? 0.4 : c.time === 'sunset' ? 0.2 : 0.03);
 
 /** A plain building with a window grid. `far` thins the detail and pushes it into the haze. */
 function block(c: Ctx, x: number, top: number, w: number, col: number, far: number, bottom = WALL_TOP + 6): void {
   const base = amb(c, col, far);
   c.p.rect(x, top, w, bottom - top, base);
-  c.p.rect(x, top, w, 1, mix(base, 0xffffff, 0.18)); c.p.rect(x, top, 1, bottom - top, mix(base, INK, 0.3)); c.p.rect(x + w - 1, top, 1, bottom - top, mix(base, 0xffffff, 0.08));
-  const pw = far > 0.3 ? 5 : 7, ph = far > 0.3 ? 7 : 9;
-  for (let wy = top + 5; wy < bottom - 5; wy += ph) for (let wx = x + 3; wx < x + w - 4; wx += pw) {
-    if (c.r.next() < litChance(c)) c.lights.push([wx, wy, pw - 3, ph - 4, c.r.next() < 0.5 ? 0xffd98a : 0xffa860]);
-    else c.p.rect(wx, wy, pw - 3, ph - 4, mix(base, c.time === 'day' ? 0x9fd0ff : INK, c.time === 'day' ? 0.35 : 0.3));
-  }
+  c.p.rect(x, top, w, 1, mix(base, 0xffffff, 0.18));
+  c.p.rect(x, top, 1, bottom - top, mix(base, INK, 0.3));
+  c.p.rect(x + w - 1, top, 1, bottom - top, mix(base, 0xffffff, 0.08));
+  const pw = far > 0.3 ? 5 : 7,
+    ph = far > 0.3 ? 7 : 9;
+  for (let wy = top + 5; wy < bottom - 5; wy += ph)
+    for (let wx = x + 3; wx < x + w - 4; wx += pw) {
+      if (c.r.next() < litChance(c)) c.lights.push([wx, wy, pw - 3, ph - 4, c.r.next() < 0.5 ? 0xffd98a : 0xffa860]);
+      else c.p.rect(wx, wy, pw - 3, ph - 4, mix(base, c.time === 'day' ? 0x9fd0ff : INK, c.time === 'day' ? 0.35 : 0.3));
+    }
 }
 function row(c: Ctx, y0: number, y1: number, cols: number[], far: number, wMin: number, wMax: number): void {
-  for (let x = -10; x < W;) { const w = c.r.int(wMin, wMax); block(c, x, c.r.int(y0, y1), w, c.r.pick(cols), far); x += w + c.r.int(0, 6); }
+  for (let x = -10; x < W;) {
+    const w = c.r.int(wMin, wMax);
+    block(c, x, c.r.int(y0, y1), w, c.r.pick(cols), far);
+    x += w + c.r.int(0, 6);
+  }
 }
 function street(c: Ctx, pave: number, road: number, opts: { tiles?: number; planks?: boolean } = {}): void {
-  const p = c.p, pv = amb(c, pave), rd = amb(c, road);
-  p.rect(0, STREET_TOP, W, 13, pv); p.rect(0, STREET_TOP, W, 1, mix(pv, 0xffffff, 0.3)); p.rect(0, STREET_TOP + 13, W, 2, mix(pv, INK, 0.5));
+  const p = c.p,
+    pv = amb(c, pave),
+    rd = amb(c, road);
+  p.rect(0, STREET_TOP, W, 13, pv);
+  p.rect(0, STREET_TOP, W, 1, mix(pv, 0xffffff, 0.3));
+  p.rect(0, STREET_TOP + 13, W, 2, mix(pv, INK, 0.5));
   if (opts.planks) for (let x = 0; x < W; x += 14) p.rect(x, STREET_TOP + 1, 1, 12, mix(pv, INK, 0.35));
   else for (let x = 0; x < W; x += opts.tiles ?? 44) p.rect(x, STREET_TOP + 1, 1, 12, mix(pv, INK, 0.25));
-  if (opts.tiles && opts.tiles < 30) for (let x = 0; x < W; x += opts.tiles) for (let y = STREET_TOP + 1; y < STREET_TOP + 13; y += 6) if (((x / opts.tiles) + (y >> 2)) % 2 === 0) p.rect(x + 1, y, opts.tiles - 1, 6, mix(pv, 0xffffff, 0.12));
+  if (opts.tiles && opts.tiles < 30)
+    for (let x = 0; x < W; x += opts.tiles)
+      for (let y = STREET_TOP + 1; y < STREET_TOP + 13; y += 6)
+        if ((x / opts.tiles + (y >> 2)) % 2 === 0) p.rect(x + 1, y, opts.tiles - 1, 6, mix(pv, 0xffffff, 0.12));
   p.rect(0, STREET_TOP + 15, W, H - STREET_TOP - 15, rd);
-  for (let i = 0; i < 900; i++) { const x = c.r.int(0, W), y = c.r.int(STREET_TOP + 16, H); p.set(x, y, mix(rd, c.r.next() < 0.5 ? 0xffffff : INK, 0.12)); }
+  for (let i = 0; i < 900; i++) {
+    const x = c.r.int(0, W),
+      y = c.r.int(STREET_TOP + 16, H);
+    p.set(x, y, mix(rd, c.r.next() < 0.5 ? 0xffffff : INK, 0.12));
+  }
   for (let x = 6; x < W; x += 64) p.rect(x, 338, 30, 3, amb(c, 0xe8c840));
 }
 function rail(c: Ctx, x: number, w: number, h: number, col = 0xb8c2d8): number {
-  const y = GROUND - h, s = ramp(amb(c, col));
-  for (let px = x + 4; px < x + w - 2; px += 46) { c.p.rect(px, y + 3, 3, h - 3, s[0]); c.p.rect(px, y + 3, 1, h - 3, s[1]); c.p.rect(px - 1, GROUND - 2, 5, 2, s[0]); }
-  c.p.rect(x - 1, y - 1, w + 2, 5, INK); c.p.rect(x, y, w, 1, s[2]); c.p.rect(x, y + 1, w, 1, s[1]); c.p.rect(x, y + 2, w, 1, s[0]);
+  const y = GROUND - h,
+    s = ramp(amb(c, col));
+  for (let px = x + 4; px < x + w - 2; px += 46) {
+    c.p.rect(px, y + 3, 3, h - 3, s[0]);
+    c.p.rect(px, y + 3, 1, h - 3, s[1]);
+    c.p.rect(px - 1, GROUND - 2, 5, 2, s[0]);
+  }
+  c.p.rect(x - 1, y - 1, w + 2, 5, INK);
+  c.p.rect(x, y, w, 1, s[2]);
+  c.p.rect(x, y + 1, w, 1, s[1]);
+  c.p.rect(x, y + 2, w, 1, s[0]);
   return y;
 }
 function ledge(c: Ctx, x: number, w: number, h: number, col: number, speck?: number[]): number {
-  const y = GROUND - h, s = ramp(amb(c, col));
-  c.p.rect(x - 1, y - 1, w + 2, h + 2, INK); c.p.rect(x, y, w, h, s[1]); c.p.rect(x, y, w, 2, s[2]); c.p.rect(x, y + h - 3, w, 3, s[0]);
-  if (speck) for (let i = 0; i < w * h / 5; i++) c.p.rect(x + c.r.int(0, w - 2), y + c.r.int(2, h - 2), 2, 2, amb(c, c.r.pick(speck)));
+  const y = GROUND - h,
+    s = ramp(amb(c, col));
+  c.p.rect(x - 1, y - 1, w + 2, h + 2, INK);
+  c.p.rect(x, y, w, h, s[1]);
+  c.p.rect(x, y, w, 2, s[2]);
+  c.p.rect(x, y + h - 3, w, 3, s[0]);
+  if (speck) for (let i = 0; i < (w * h) / 5; i++) c.p.rect(x + c.r.int(0, w - 2), y + c.r.int(2, h - 2), 2, 2, amb(c, c.r.pick(speck)));
   c.p.rect(x, y, w, 1, amb(c, 0xdfe6f2));
   return y;
 }
@@ -90,20 +155,47 @@ function skater(c: Ctx, x: number, feetY: number, pose: keyof typeof POSES, who 
   c.p.blit(s, x - OX, feetY - GY);
 }
 function awning(c: Ctx, x: number, y: number, w: number, a: number, b: number, drop = 16): void {
-  const A = ramp(amb(c, a)), B = ramp(amb(c, b));
-  for (let px = x; px < x + w; px++) { const k = (px - x) % 10, col = Math.floor((px - x) / 10) % 2 ? B : A, hem = drop - (k === 0 || k === 9 ? 3 : k === 1 || k === 8 ? 1 : 0); for (let i = 0; i < hem; i++) c.p.set(px, y + 4 + i, i < 3 ? col[2] : i > hem - 4 ? col[0] : col[1]); }
-  const st = ramp(amb(c, 0xb8c2d8)); c.p.rect(x - 1, y - 1, w + 2, 5, INK); c.p.rect(x, y, w, 1, st[2]); c.p.rect(x, y + 1, w, 2, st[1]);
+  const A = ramp(amb(c, a)),
+    B = ramp(amb(c, b));
+  for (let px = x; px < x + w; px++) {
+    const k = (px - x) % 10,
+      col = Math.floor((px - x) / 10) % 2 ? B : A,
+      hem = drop - (k === 0 || k === 9 ? 3 : k === 1 || k === 8 ? 1 : 0);
+    for (let i = 0; i < hem; i++) c.p.set(px, y + 4 + i, i < 3 ? col[2] : i > hem - 4 ? col[0] : col[1]);
+  }
+  const st = ramp(amb(c, 0xb8c2d8));
+  c.p.rect(x - 1, y - 1, w + 2, 5, INK);
+  c.p.rect(x, y, w, 1, st[2]);
+  c.p.rect(x, y + 1, w, 2, st[1]);
 }
 function sign(c: Ctx, cx: number, y: number, s: string, neon: number, scale = 2): void {
-  const w = textW(s, scale) + 12, x = Math.round(cx - w / 2);
-  c.p.rect(x, y, w, 7 * scale + 8, INK); c.p.rect(x + 1, y + 1, w - 2, 7 * scale + 6, mix(INK, neon, 0.12));
+  const w = textW(s, scale) + 12,
+    x = Math.round(cx - w / 2);
+  c.p.rect(x, y, w, 7 * scale + 8, INK);
+  c.p.rect(x + 1, y + 1, w - 2, 7 * scale + 6, mix(INK, neon, 0.12));
   text(c.p, x + 6, y + 4, s, scale, c.time === 'day' ? mix(neon, 0xffffff, 0.2) : neon, mix(neon, INK, 0.65));
 }
 function palm(c: Ctx, x: number, base: number, h: number): void {
-  const t = amb(c, 0x6b4a2e), g = ramp(amb(c, 0x2f8f4e));
+  const t = amb(c, 0x6b4a2e),
+    g = ramp(amb(c, 0x2f8f4e));
   for (let i = 0; i < h; i++) c.p.rect(x + Math.round(Math.sin(i / 14) * 3), base - i, 3, 1, i % 4 ? t : mix(t, INK, 0.3));
-  const tx = x + Math.round(Math.sin(h / 14) * 3) + 1, ty = base - h;
-  for (const [dx, dy] of [[-18, 4], [-14, -6], [-4, -11], [8, -9], [17, -2], [19, 7], [-20, 10]]) for (let i = 0; i <= 12; i++) { const px = tx + (dx * i) / 12, py = ty + (dy * i) / 12 + (i * i) / 30; c.p.rect(px, py, 2, 2, i > 8 ? g[0] : g[1]); c.p.set(px, py - 1, g[2]); }
+  const tx = x + Math.round(Math.sin(h / 14) * 3) + 1,
+    ty = base - h;
+  for (const [dx, dy] of [
+    [-18, 4],
+    [-14, -6],
+    [-4, -11],
+    [8, -9],
+    [17, -2],
+    [19, 7],
+    [-20, 10],
+  ])
+    for (let i = 0; i <= 12; i++) {
+      const px = tx + (dx * i) / 12,
+        py = ty + (dy * i) / 12 + (i * i) / 30;
+      c.p.rect(px, py, 2, 2, i > 8 ? g[0] : g[1]);
+      c.p.set(px, py - 1, g[2]);
+    }
 }
 function label(p: Pix, city: City, stage: string): void {
   p.rect(0, 0, W, 30, mix(INK, 0x000000, 0.2));
@@ -113,6 +205,7 @@ function label(p: Pix, city: City, stage: string): void {
 }
 
 // ---- the five cities ----------------------------------------------------------------------------------------------
+// prettier-ignore
 const CITIES: City[] = [
   {
     id: 'new-york', name: 'NEW YORK', tag: 'STOOPS SCAFFOLDS FIRE ESCAPES',
@@ -281,12 +374,16 @@ const CITIES: City[] = [
 
 /** Switch on every light collected so far. Called before the street furniture is drawn, so lit windows stay behind it. */
 function flush(c: Ctx): void {
-  for (const [x, y, w, h, col] of c.lights) { c.p.rect(x, y, w, h, col); c.p.rect(x, y, w, 1, mix(col, 0xffffff, 0.5)); }
+  for (const [x, y, w, h, col] of c.lights) {
+    c.p.rect(x, y, w, h, col);
+    c.p.rect(x, y, w, 1, mix(col, 0xffffff, 0.5));
+  }
   c.lights.length = 0;
 }
 
 function render(city: City, time: Time, stage: string, seed = 5): Pix {
-  const p = new Pix(W, H), c: Ctx = { p, r: new Rng(seed + city.id.length * 31), time, lights: [] };
+  const p = new Pix(W, H),
+    c: Ctx = { p, r: new Rng(seed + city.id.length * 31), time, lights: [] };
   gradient(p, 0, WALL_TOP + 8, city.sky[time]);
   if (time === 'night') for (let i = 0; i < 110; i++) p.set(c.r.int(0, W), c.r.int(30, 150), c.r.next() < 0.25 ? 0xffffff : 0x9a8ad0);
   city.paint(c);
@@ -296,17 +393,27 @@ function render(city: City, time: Time, stage: string, seed = 5): Pix {
 }
 
 fs.mkdirSync('docs/concept', { recursive: true });
-const STAGE_TIME: [string, Time][] = [['STAGE 1', 'day'], ['STAGE 2', 'sunset'], ['STAGE 3', 'night']];
+const STAGE_TIME: [string, Time][] = [
+  ['STAGE 1', 'day'],
+  ['STAGE 2', 'sunset'],
+  ['STAGE 3', 'night'],
+];
 /** Which stage each city is shown at in its hero shot, so the set shows off all three times of day. */
 const HERO: Record<string, number> = { 'new-york': 2, austin: 1, barcelona: 0, sydney: 0, 'mexico-city': 1 };
-for (const city of CITIES) { const [stage, time] = STAGE_TIME[HERO[city.id]]; writePng(`docs/concept/city-${city.id}.png`, render(city, time, stage), 2); }
+for (const city of CITIES) {
+  const [stage, time] = STAGE_TIME[HERO[city.id]];
+  writePng(`docs/concept/city-${city.id}.png`, render(city, time, stage), 2);
+}
 // one city across its three stages, side by side
 const strip = new Pix(W * 3 + 8, H);
 STAGE_TIME.forEach(([stage, time], i) => strip.blit(render(CITIES[1], time, stage), i * (W + 4), 0));
 writePng('docs/concept/city-stages.png', strip, 1, INK);
 // all five on one sheet
 const sheet = new Pix(W, H * CITIES.length + (CITIES.length - 1) * 4);
-CITIES.forEach((city, i) => { const [stage, time] = STAGE_TIME[HERO[city.id]]; sheet.blit(render(city, time, stage), 0, i * (H + 4)); });
+CITIES.forEach((city, i) => {
+  const [stage, time] = STAGE_TIME[HERO[city.id]];
+  sheet.blit(render(city, time, stage), 0, i * (H + 4));
+});
 writePng('docs/concept/cities.png', sheet, 1, INK);
 console.log(`docs/concept/city-{${CITIES.map(c => c.id).join(',')}}.png, docs/concept/city-stages.png, docs/concept/cities.png`);
 
@@ -316,19 +423,40 @@ console.log(`docs/concept/city-{${CITIES.map(c => c.id).join(',')}}.png, docs/co
  * `roadGy` lets the road in front follow its own line (never above the pavement): steps belong to the sidewalk,
  * a road only ever slopes. The gap between the two is drawn as the sidewalk's concrete front.
  */
-function terrain(title: string, sub: string, gy: (x: number) => number, props: (c: Ctx, feet: (x: number) => number) => void, pit?: [number, number], roadGy: (x: number) => number = gy): Pix {
-  const p = new Pix(W, H), c: Ctx = { p, r: new Rng(title.length * 13 + 3), time: 'sunset', lights: [] };
-  gradient(p, 0, WALL_TOP + 60, [[0, 0x3a2a7a], [0.5, 0xd8556a], [1, 0xffb060]]);
+function terrain(
+  title: string,
+  sub: string,
+  gy: (x: number) => number,
+  props: (c: Ctx, feet: (x: number) => number) => void,
+  pit?: [number, number],
+  roadGy: (x: number) => number = gy,
+): Pix {
+  const p = new Pix(W, H),
+    c: Ctx = { p, r: new Rng(title.length * 13 + 3), time: 'sunset', lights: [] };
+  gradient(p, 0, WALL_TOP + 60, [
+    [0, 0x3a2a7a],
+    [0.5, 0xd8556a],
+    [1, 0xffb060],
+  ]);
   row(c, 96, 150, [0x5a4a86, 0x6a4f7c, 0x4a3f78], 0.25, 28, 58);
-  const wallC = amb(c, 0x7a4a52), pave = amb(c, 0x9a9aac), road = amb(c, 0x3a3a48);
+  const wallC = amb(c, 0x7a4a52),
+    pave = amb(c, 0x9a9aac),
+    road = amb(c, 0x3a3a48);
   for (let x = 0; x < W; x++) {
-    const inPit = pit && x >= pit[0] && x < pit[1], top = STREET_TOP - Math.round(gy(x));
-    for (let y = WALL_TOP; y < (inPit ? H : top); y++) p.set(x, y, (y % 6 === 0 || (x + (Math.floor(y / 6) % 2) * 6) % 12 === 0) ? mix(wallC, INK, 0.3) : wallC);
-    if (inPit) { for (let y = top + 2; y < H; y++) p.set(x, y, mix(INK, 0x000000, 0.3)); continue; }
+    const inPit = pit && x >= pit[0] && x < pit[1],
+      top = STREET_TOP - Math.round(gy(x));
+    for (let y = WALL_TOP; y < (inPit ? H : top); y++)
+      p.set(x, y, y % 6 === 0 || (x + (Math.floor(y / 6) % 2) * 6) % 12 === 0 ? mix(wallC, INK, 0.3) : wallC);
+    if (inPit) {
+      for (let y = top + 2; y < H; y++) p.set(x, y, mix(INK, 0x000000, 0.3));
+      continue;
+    }
     for (let y = top; y < top + 13; y++) p.set(x, y, y === top ? mix(pave, 0xffffff, 0.35) : x % 44 === 0 ? mix(pave, INK, 0.25) : pave);
-    p.set(x, top + 13, mix(pave, INK, 0.5)); p.set(x, top + 14, mix(pave, INK, 0.5));
-    const rtop = Math.max(top, STREET_TOP - Math.round(roadGy(x))), riser = Math.abs(top - (STREET_TOP - Math.round(gy(x - 1)))) > 3;
-    for (let y = top + 15; y < rtop + 15; y++) p.set(x, y, mix(pave, INK, riser ? 0.6 : y === rtop + 14 ? 0.65 : 0.42));   // the sidewalk's front face
+    p.set(x, top + 13, mix(pave, INK, 0.5));
+    p.set(x, top + 14, mix(pave, INK, 0.5));
+    const rtop = Math.max(top, STREET_TOP - Math.round(roadGy(x))),
+      riser = Math.abs(top - (STREET_TOP - Math.round(gy(x - 1)))) > 3;
+    for (let y = top + 15; y < rtop + 15; y++) p.set(x, y, mix(pave, INK, riser ? 0.6 : y === rtop + 14 ? 0.65 : 0.42)); // the sidewalk's front face
     if (riser) for (let y = top + 1; y < top + 13; y++) p.set(x, y, mix(pave, INK, 0.3));
     for (let y = rtop + 15; y < H; y++) p.set(x, y, (x * 7 + y * 13) % 37 === 0 ? mix(road, 0xffffff, 0.12) : road);
     if (x % 64 < 30) for (let y = rtop + 41; y < rtop + 44; y++) p.set(x, y, amb(c, 0xe8c840));
@@ -337,50 +465,127 @@ function terrain(title: string, sub: string, gy: (x: number) => number, props: (
   flush(c);
   props(c, x => GROUND - Math.round(gy(x)));
   p.rect(0, 0, W, 30, mix(INK, 0x000000, 0.2));
-  const x = text(p, 10, 6, title, 3, 0xffd23f); text(p, x + 10, 13, sub, 1, 0xf5f5f5); text(p, W - textW('CONCEPT ART', 1) - 10, 13, 'CONCEPT ART', 1, 0xff3d6e);
+  const x = text(p, 10, 6, title, 3, 0xffd23f);
+  text(p, x + 10, 13, sub, 1, 0xf5f5f5);
+  text(p, W - textW('CONCEPT ART', 1) - 10, 13, 'CONCEPT ART', 1, 0xff3d6e);
   return p;
 }
 /** A handrail between two points (for stairs and slopes). */
 function slopeRail(c: Ctx, x1: number, y1: number, x2: number, y2: number, footAt: (x: number) => number): void {
   const s = ramp(amb(c, 0xc8d0dc));
-  for (let x = x1 + 6; x < x2; x += 34) { const y = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1); c.p.rect(x, y + 2, 2, footAt(x) - y - 2, s[0]); }
+  for (let x = x1 + 6; x < x2; x += 34) {
+    const y = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1);
+    c.p.rect(x, y + 2, 2, footAt(x) - y - 2, s[0]);
+  }
   for (let i = -1; i <= 3; i++) c.p.line(x1, y1 + i, x2, y2 + i, i < 0 || i > 2 ? INK : s[2 - i]);
 }
-const arrow = (c: Ctx, x1: number, y1: number, x2: number, y2: number, col: number) => { for (let i = 0; i < 1; i += 0.06) c.p.rect(x1 + (x2 - x1) * i, y1 + (y2 - y1) * i, 3, 2, col); c.p.poly([[x2 + 8, y2], [x2 - 2, y2 - 6], [x2 - 2, y2 + 6]], col); };
+const arrow = (c: Ctx, x1: number, y1: number, x2: number, y2: number, col: number) => {
+  for (let i = 0; i < 1; i += 0.06) c.p.rect(x1 + (x2 - x1) * i, y1 + (y2 - y1) * i, 3, 2, col);
+  c.p.poly(
+    [
+      [x2 + 8, y2],
+      [x2 - 2, y2 - 6],
+      [x2 - 2, y2 + 6],
+    ],
+    col,
+  );
+};
 
 const clampT = (t: number) => Math.max(0, Math.min(1, t));
 const TERRAIN: [string, Pix][] = [
-  ['slopes', terrain('1 SLOPES', 'DOWNHILL BUILDS SPEED · UPHILL SPENDS IT', x => 34 - 60 * clampT((x - 110) / 250) + 44 * clampT((x - 430) / 170), (c, feet) => {
-    skater(c, 200, feet(200), 'roll1', 1);
-    for (let i = 0; i < 4; i++) c.p.rect(150 - i * 14, feet(200) - 26 - i * 3, 9, 1, 0xf5f5f5);                                  // speed lines
-    arrow(c, 250, feet(250) - 44, 330, feet(330) - 44, 0x3dff8f); text(c.p, 262, feet(250) - 62, 'FASTER', 1, 0x3dff8f);
-    arrow(c, 450, feet(450) - 40, 540, feet(540) - 40, 0xff7b00); text(c.p, 462, feet(450) - 58, 'SLOWER', 1, 0xff7b00);
-    ledge(c, 372, 50, 12, 0xb8b0c0);
-  })],
-  ['stairs', terrain('2 STAIRS', 'GRIND THE HANDRAIL OR JUMP THE SET · ROLLING DOWN THEM SLAMS', x => (x < 250 ? 36 : x < 370 ? 36 - 6 * Math.ceil((x - 249) / 15) : -12), (c, feet) => {
-    slopeRail(c, 246, feet(240) - 26, 376, feet(380) - 26, feet);
-    skater(c, 300, feet(240) - 26 + ((feet(380) - feet(240)) * (300 - 246)) / 130, 'soul', 0);
-    for (let i = 0; i < 12; i++) c.p.rect(170 + i * 20, feet(240) - 60 - Math.round(Math.sin((i / 11) * Math.PI) * 30) + i * 3, 4, 2, 0x00d9ff);   // the jump line
-    text(c.p, 196, feet(240) - 110, 'OR JUMP IT', 1, 0x00d9ff);
-    text(c.p, 388, feet(300) - 6, 'ROLL DOWN THE STEPS AND YOU SLAM', 1, 0xff3d6e);
-  }, undefined, x => 36 - 48 * clampT((x - 220) / 135))],
-  ['plaza', terrain('3 PLAZA', 'A RAISED DECK FURTHER BACK · HIGH ROAD OR LOW ROAD', () => 0, (c, feet) => {
-    const s = ramp(amb(c, 0xb0a8c0)), top = feet(0) - 40;                                                                          // the deck sits at the wall, behind the street
-    c.p.rect(199, top - 1, 322, 36, INK); c.p.rect(200, top, 320, 34, mix(s[1], 0x1e1238, 0.2)); c.p.rect(200, top, 320, 3, s[2]);
-    for (let x = 200; x < 520; x += 40) c.p.rect(x, top + 3, 1, 31, mix(s[0], INK, 0.3));
-    for (let i = 0; i < 3; i++) { c.p.rect(170 + i * 10, top + 34 - (i + 1) * 11, 30 - i * 10 + 1, 11, mix(s[1], 0x1e1238, 0.2)); c.p.rect(170 + i * 10, top + 34 - (i + 1) * 11, 30 - i * 10 + 1, 1, s[2]); }
-    c.p.rect(300, top - 12, 150, 12, INK); c.p.rect(301, top - 11, 148, 10, amb(c, 0xdcd8e8)); c.p.rect(301, top - 11, 148, 2, 0xf5f5f5);   // a ledge on the deck
-    skater(c, 380, top - 12, 'makio', 2);
-    text(c.p, 250, top - 44, 'HIGH ROAD', 1, 0xffd23f);
-    for (const x of [300, 370, 440]) { const hy = ramp(amb(c, 0xff7b00)); c.p.poly([[x, feet(x)], [x + 5, feet(x) - 12], [x + 10, feet(x)]], hy[1]); c.p.rect(x - 1, feet(x) - 2, 12, 2, hy[0]); }
-    skater(c, 250, feet(250), 'roll2', 3); text(c.p, 540, feet(0) + 26, 'LOW ROAD', 1, 0xf5f5f5);
-  })],
-  ['gap', terrain('4 GAP', 'CLEAR IT OR TAKE THE RAIL ACROSS · FALLING IN COSTS A LIFE', () => 0, (c, feet) => {
-    for (const x of [262, 380]) { c.p.rect(x - 6, feet(x) - 20, 4, 20, amb(c, 0xff7b00)); c.p.rect(x - 12, feet(x) - 20, 16, 5, amb(c, 0xf5f5f5)); c.p.rect(x - 12, feet(x) - 18, 16, 1, amb(c, 0xff7b00)); }
-    for (let i = 0; i < 13; i++) c.p.rect(200 + i * 20, feet(0) - 34 - Math.round(Math.sin((i / 12) * Math.PI) * 44), 4, 2, 0x00d9ff);
-    skater(c, 320, feet(0) - 78, 'mute', 1);
-    text(c.p, 286, 338, 'TRENCH', 1, 0xff3d6e);
-  }, [270, 372])],
+  [
+    'slopes',
+    terrain(
+      '1 SLOPES',
+      'DOWNHILL BUILDS SPEED · UPHILL SPENDS IT',
+      x => 34 - 60 * clampT((x - 110) / 250) + 44 * clampT((x - 430) / 170),
+      (c, feet) => {
+        skater(c, 200, feet(200), 'roll1', 1);
+        for (let i = 0; i < 4; i++) c.p.rect(150 - i * 14, feet(200) - 26 - i * 3, 9, 1, 0xf5f5f5); // speed lines
+        arrow(c, 250, feet(250) - 44, 330, feet(330) - 44, 0x3dff8f);
+        text(c.p, 262, feet(250) - 62, 'FASTER', 1, 0x3dff8f);
+        arrow(c, 450, feet(450) - 40, 540, feet(540) - 40, 0xff7b00);
+        text(c.p, 462, feet(450) - 58, 'SLOWER', 1, 0xff7b00);
+        ledge(c, 372, 50, 12, 0xb8b0c0);
+      },
+    ),
+  ],
+  [
+    'stairs',
+    terrain(
+      '2 STAIRS',
+      'GRIND THE HANDRAIL OR JUMP THE SET · ROLLING DOWN THEM SLAMS',
+      x => (x < 250 ? 36 : x < 370 ? 36 - 6 * Math.ceil((x - 249) / 15) : -12),
+      (c, feet) => {
+        slopeRail(c, 246, feet(240) - 26, 376, feet(380) - 26, feet);
+        skater(c, 300, feet(240) - 26 + ((feet(380) - feet(240)) * (300 - 246)) / 130, 'soul', 0);
+        for (let i = 0; i < 12; i++)
+          c.p.rect(170 + i * 20, feet(240) - 60 - Math.round(Math.sin((i / 11) * Math.PI) * 30) + i * 3, 4, 2, 0x00d9ff); // the jump line
+        text(c.p, 196, feet(240) - 110, 'OR JUMP IT', 1, 0x00d9ff);
+        text(c.p, 388, feet(300) - 6, 'ROLL DOWN THE STEPS AND YOU SLAM', 1, 0xff3d6e);
+      },
+      undefined,
+      x => 36 - 48 * clampT((x - 220) / 135),
+    ),
+  ],
+  [
+    'plaza',
+    terrain(
+      '3 PLAZA',
+      'A RAISED DECK FURTHER BACK · HIGH ROAD OR LOW ROAD',
+      () => 0,
+      (c, feet) => {
+        const s = ramp(amb(c, 0xb0a8c0)),
+          top = feet(0) - 40; // the deck sits at the wall, behind the street
+        c.p.rect(199, top - 1, 322, 36, INK);
+        c.p.rect(200, top, 320, 34, mix(s[1], 0x1e1238, 0.2));
+        c.p.rect(200, top, 320, 3, s[2]);
+        for (let x = 200; x < 520; x += 40) c.p.rect(x, top + 3, 1, 31, mix(s[0], INK, 0.3));
+        for (let i = 0; i < 3; i++) {
+          c.p.rect(170 + i * 10, top + 34 - (i + 1) * 11, 30 - i * 10 + 1, 11, mix(s[1], 0x1e1238, 0.2));
+          c.p.rect(170 + i * 10, top + 34 - (i + 1) * 11, 30 - i * 10 + 1, 1, s[2]);
+        }
+        c.p.rect(300, top - 12, 150, 12, INK);
+        c.p.rect(301, top - 11, 148, 10, amb(c, 0xdcd8e8));
+        c.p.rect(301, top - 11, 148, 2, 0xf5f5f5); // a ledge on the deck
+        skater(c, 380, top - 12, 'makio', 2);
+        text(c.p, 250, top - 44, 'HIGH ROAD', 1, 0xffd23f);
+        for (const x of [300, 370, 440]) {
+          const hy = ramp(amb(c, 0xff7b00));
+          c.p.poly(
+            [
+              [x, feet(x)],
+              [x + 5, feet(x) - 12],
+              [x + 10, feet(x)],
+            ],
+            hy[1],
+          );
+          c.p.rect(x - 1, feet(x) - 2, 12, 2, hy[0]);
+        }
+        skater(c, 250, feet(250), 'roll2', 3);
+        text(c.p, 540, feet(0) + 26, 'LOW ROAD', 1, 0xf5f5f5);
+      },
+    ),
+  ],
+  [
+    'gap',
+    terrain(
+      '4 GAP',
+      'CLEAR IT OR TAKE THE RAIL ACROSS · FALLING IN COSTS A LIFE',
+      () => 0,
+      (c, feet) => {
+        for (const x of [262, 380]) {
+          c.p.rect(x - 6, feet(x) - 20, 4, 20, amb(c, 0xff7b00));
+          c.p.rect(x - 12, feet(x) - 20, 16, 5, amb(c, 0xf5f5f5));
+          c.p.rect(x - 12, feet(x) - 18, 16, 1, amb(c, 0xff7b00));
+        }
+        for (let i = 0; i < 13; i++) c.p.rect(200 + i * 20, feet(0) - 34 - Math.round(Math.sin((i / 12) * Math.PI) * 44), 4, 2, 0x00d9ff);
+        skater(c, 320, feet(0) - 78, 'mute', 1);
+        text(c.p, 286, 338, 'TRENCH', 1, 0xff3d6e);
+      },
+      [270, 372],
+    ),
+  ],
 ];
 for (const [id, pix] of TERRAIN) writePng(`docs/concept/terrain-${id}.png`, pix, 2);
 const tsheet = new Pix(W * 2 + 4, H * 2 + 4);

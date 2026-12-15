@@ -10,13 +10,13 @@ import { GameScene } from './GameScene';
 import { bootMark, loading } from './loading';
 import { MenuScene } from './MenuScene';
 import { initPause } from './pause';
-import { initFlag, loadPlayback } from './recording';
+import { flushUnsent, initFlag, loadPlayback } from './recording';
 import { loadSave } from './storage';
 import { loadTuning } from './tuning';
 import { uiPerf } from './ui';
 import { AH, AW, FONT, PAL, Z, layout } from './view';
 
-bootMark('code');   // page load → scripts downloaded, parsed and running
+bootMark('code'); // page load → scripts downloaded, parsed and running
 // Fonts must be ready before any text or wall graffiti is rasterised.
 await Promise.all([FONT.piece, FONT.marker, FONT.spray].map(f => document.fonts.load(`32px ${f}`, 'SK8 scroller 0123')));
 
@@ -24,13 +24,14 @@ loadTuning();
 await loadPlayback();
 bootMark('fonts');
 initFlag();
+void flushUnsent(); // runs a testers' build could not send last time (ER-D1)
 initPause();
 initFullscreen();
 sfx.init(loadSave().mute);
 (window as unknown as { __sk8audio: unknown }).__sk8audio = sfx;
 loading.fontsReady();
 loading.stage('shaking the cans', 0.15);
-layout();   // T-33: the picture's shape for this screen (tuning is loaded, so its knobs count)
+layout(); // T-33: the picture's shape for this screen (tuning is loaded, so its knobs count)
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
@@ -52,6 +53,11 @@ const game = new Phaser.Game({
 (window as unknown as { __sk8: unknown }).__sk8 = game;
 // CPU time per frame (step + render submission), read by tools/perf.mjs
 let t0 = 0;
-game.events.on('prestep', () => { t0 = performance.now(); });
-game.events.on('postrender', () => { uiPerf.cpuMs += performance.now() - t0; uiPerf.frames++; });
+game.events.on('prestep', () => {
+  t0 = performance.now();
+});
+game.events.on('postrender', () => {
+  uiPerf.cpuMs += performance.now() - t0;
+  uiPerf.frames++;
+});
 (window as unknown as { __sk8perf: unknown }).__sk8perf = uiPerf;

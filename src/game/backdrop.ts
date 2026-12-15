@@ -9,13 +9,20 @@ import { AH, ART_H, ART_W, AW, MAX_W, STREET_TOP, V, Z, layout } from './view';
  */
 export function setupCamera(scene: Phaser.Scene): void {
   layout();
-  const sc = scene.scale, w = AW * Z, h = AH * Z;
+  const sc = scene.scale,
+    w = AW * Z,
+    h = AH * Z;
   if (sc.width !== w || sc.height !== h) sc.setGameSize(w, h);
-  scene.cameras.main.setViewport(0, 0, w, h).setZoom(Z).centerOn(AW / 2, AH / 2);
+  scene.cameras.main
+    .setViewport(0, 0, w, h)
+    .setZoom(Z)
+    .centerOn(AW / 2, AH / 2);
 }
 
 /** T-25: how much of the camera's climb each skyline layer follows (the street follows all of it, the sky none). */
-const FAR_Y = 0.2, MID_Y = 0.45, NEAR_Y = 0.75;
+const FAR_Y = 0.2,
+  MID_Y = 0.45,
+  NEAR_Y = 0.75;
 /** T-31: where the block behind the street sits with the camera on the ground: its lowest roofs just clear the wall's top, its highest stand NEAR_ROOFS above it. */
 const NEAR_TOP = STREET_TOP - WALL_H - NEAR_ROOFS - 6;
 /**
@@ -49,18 +56,46 @@ export class World {
   private street: Phaser.GameObjects.TileSprite;
 
   /** `city` (T-18): whose sky, skylines, wall and street these are. Its textures are painted here if they are not yet (never mid-run: a World is built in a scene's create). */
-  constructor(private scene: Phaser.Scene, readonly city: CityArt = CITY_ART.nyc) {
+  constructor(
+    private scene: Phaser.Scene,
+    readonly city: CityArt = CITY_ART.nyc,
+  ) {
     makeTextures(scene, city);
     const key = (k: string) => cityKey(k, city);
     // T-34: a view taller than the sky picture shows what is behind it: the sky's own horizon colour, so a gap between far roofs is still sky
-    this.under = this.add(scene.add.rectangle(0, 0, MAX_W, ART_H * 2, city.horizon).setOrigin(0).setDepth(-6));
+    this.under = this.add(
+      scene.add
+        .rectangle(0, 0, MAX_W, ART_H * 2, city.horizon)
+        .setOrigin(0)
+        .setDepth(-6),
+    );
     this.sky = this.add(scene.add.image(0, 0, key('sky')).setOrigin(0).setDepth(-5));
     this.fit();
-    this.far = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, key('city-far')).setOrigin(0).setDepth(-4));
-    this.mid = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H - 120, MAX_W, 190 + MID_BELOW, key('city-mid')).setOrigin(0).setDepth(-3));
+    this.far = this.add(
+      scene.add
+        .tileSprite(0, STREET_TOP - WALL_H - 110, MAX_W, 150 + FAR_BELOW, key('city-far'))
+        .setOrigin(0)
+        .setDepth(-4),
+    );
+    this.mid = this.add(
+      scene.add
+        .tileSprite(0, STREET_TOP - WALL_H - 120, MAX_W, 190 + MID_BELOW, key('city-mid'))
+        .setOrigin(0)
+        .setDepth(-3),
+    );
     this.near = this.add(scene.add.tileSprite(0, NEAR_TOP, MAX_W, NEAR_H, key('city-near')).setOrigin(0).setDepth(-2.5));
-    this.wall = this.add(scene.add.tileSprite(0, STREET_TOP - WALL_H, MAX_W, WALL_H, key('wall')).setOrigin(0).setDepth(-2));
-    this.street = this.add(scene.add.tileSprite(0, STREET_TOP, MAX_W, ART_H - STREET_TOP, key('street')).setOrigin(0).setDepth(-1));
+    this.wall = this.add(
+      scene.add
+        .tileSprite(0, STREET_TOP - WALL_H, MAX_W, WALL_H, key('wall'))
+        .setOrigin(0)
+        .setDepth(-2),
+    );
+    this.street = this.add(
+      scene.add
+        .tileSprite(0, STREET_TOP, MAX_W, ART_H - STREET_TOP, key('street'))
+        .setOrigin(0)
+        .setDepth(-1),
+    );
   }
   /**
    * T-33: size the world's texture to the part of the world on screen (V.ww × V.wh art px from row V.wt) and show it
@@ -78,10 +113,15 @@ export class World {
   /** Move an object from the scene into the world layer. Draw order follows its depth. */
   add<T extends Drawable>(o: T): T {
     this.scene.children.remove(o);
-    this.items.push(o); this.dirty = true;
+    this.items.push(o);
+    this.dirty = true;
     return o;
   }
-  remove(o: Drawable): void { const i = this.items.indexOf(o); if (i >= 0) this.items.splice(i, 1); o.destroy(); }
+  remove(o: Drawable): void {
+    const i = this.items.indexOf(o);
+    if (i >= 0) this.items.splice(i, 1);
+    o.destroy();
+  }
   /** On a course where the wall follows the ground, the scene draws it in strips itself (GameScene.drawTerrain). */
   ownWall = true;
   /**
@@ -89,17 +129,26 @@ export class World {
    * the two skylines by less the further away they are, and the sky not at all — that difference is the parallax.
    */
   scroll(artX: number, camY = 0): void {
-    this.far.tilePositionX = Math.floor(artX * 0.08); this.mid.tilePositionX = Math.floor(artX * 0.22);
-    this.near.tilePositionX = Math.floor(artX * 0.55) % NEAR_W; this.near.y = NEAR_TOP + Math.round(camY * NEAR_Y);
-    this.wall.tilePositionX = Math.floor(artX); this.street.tilePositionX = Math.floor(artX);
-    this.far.y = STREET_TOP - WALL_H - 110 + Math.round(camY * FAR_Y); this.mid.y = STREET_TOP - WALL_H - 120 + Math.round(camY * MID_Y);
-    this.wall.y = this.ownWall ? STREET_TOP - WALL_H + camY : -4000; this.street.y = STREET_TOP + camY;
+    this.far.tilePositionX = Math.floor(artX * 0.08);
+    this.mid.tilePositionX = Math.floor(artX * 0.22);
+    this.near.tilePositionX = Math.floor(artX * 0.55) % NEAR_W;
+    this.near.y = NEAR_TOP + Math.round(camY * NEAR_Y);
+    this.wall.tilePositionX = Math.floor(artX);
+    this.street.tilePositionX = Math.floor(artX);
+    this.far.y = STREET_TOP - WALL_H - 110 + Math.round(camY * FAR_Y);
+    this.mid.y = STREET_TOP - WALL_H - 120 + Math.round(camY * MID_Y);
+    this.wall.y = this.ownWall ? STREET_TOP - WALL_H + camY : -4000;
+    this.street.y = STREET_TOP + camY;
   }
   /** Redraw the world texture. Call once per frame after positioning everything. */
   flush(): void {
-    if (this.dirty) { this.items.sort((a, b) => a.depth - b.depth); this.dirty = false; }
+    if (this.dirty) {
+      this.items.sort((a, b) => a.depth - b.depth);
+      this.dirty = false;
+    }
     // T-28: a texture draw ignores `visible`, so hidden objects are left out here — otherwise hiding a world sprite does nothing
-    const show = this.shown; show.length = 0;
+    const show = this.shown;
+    show.length = 0;
     for (const o of this.items) if ((o as unknown as { visible: boolean }).visible) show.push(o);
     this.rt.clear().draw(show).render();
   }

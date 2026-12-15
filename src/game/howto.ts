@@ -1,4 +1,5 @@
 import { CFG } from '../core/config';
+import { sendsRuns } from './recording';
 import { TRICK_LETTERS, padsActive, padsLefty } from './pads';
 import { actionOf, openPanel } from './panels';
 import { loadSave } from './storage';
@@ -19,22 +20,46 @@ export function howToIsDue(seen: boolean): boolean {
   return !(q.has('bot') || q.has('seed') || q.has('replay'));
 }
 
-const pad = (cls: string, title: string, glyph: [string, string, string, string], label: [string, string, string, string], foot: string): string => `
+const pad = (
+  cls: string,
+  title: string,
+  glyph: [string, string, string, string],
+  label: [string, string, string, string],
+  foot: string,
+): string => `
   <div class="pad ${cls}"><h3>${title}</h3><div class="d">
     <b class="u">${glyph[0]}</b><b class="r">${glyph[1]}</b><b class="dn">${glyph[2]}</b><b class="l">${glyph[3]}</b>
     <span class="u">${label[0]}</span><span class="r">${label[1]}</span><span class="dn">${label[2]}</span><span class="l">${label[3]}</span>
   </div><p>${foot}</p></div>`;
 
 function body(v: View): string {
-  if (v === 'zones') return `<div class="zones">
+  if (v === 'zones')
+    return `<div class="zones">
     <div><h3>LEFT THUMB</h3><p>Press to jump, hold for more height.<br>On a rail: hold and drag sideways to balance, quick tap to hop off.</p></div>
     <div><h3>RIGHT THUMB</h3><p>Swipe up, down, left or right for a trick; keep the finger down to hold a grab.<br>On a rail: swipe to switch stance.<br>On the ground: tap to push, swipe left to turn fakie.</p></div></div>`;
   const keys = v === 'keys';
-  const move: [string, string, string, string] = ['JUMP<i>hold = higher</i>', 'PUSH<i>on a rail: lean</i>', 'DROP OFF<i>on a rail</i>', 'FAKIE<i>on a rail: lean</i>'];
+  const move: [string, string, string, string] = [
+    'JUMP<i>hold = higher</i>',
+    'PUSH<i>on a rail: lean</i>',
+    'DROP OFF<i>on a rail</i>',
+    'FAKIE<i>on a rail: lean</i>',
+  ];
   const trick: [string, string, string, string] = ['trick', 'trick', 'trick', 'trick'];
-  const swap = !keys && (padsLefty() || loadSave().lefty);          // left-handed pads: tricks on the left
-  const mv = pad('mv', keys ? 'ARROW KEYS' : swap ? 'RIGHT THUMB' : 'LEFT THUMB', ['▲', '▶', '▼', '◀'], move, keys ? 'SPACE also jumps' : 'slide between ◀ ▶ to balance');
-  const tr = pad('tr', keys ? 'W A S D' : swap ? 'LEFT THUMB' : 'RIGHT THUMB', keys ? ['W', 'D', 'S', 'A'] : [TRICK_LETTERS[0], TRICK_LETTERS[1], TRICK_LETTERS[2], TRICK_LETTERS[3]], trick, 'in the air: a trick, hold for a grab · on a rail: switch stance');
+  const swap = !keys && (padsLefty() || loadSave().lefty); // left-handed pads: tricks on the left
+  const mv = pad(
+    'mv',
+    keys ? 'ARROW KEYS' : swap ? 'RIGHT THUMB' : 'LEFT THUMB',
+    ['▲', '▶', '▼', '◀'],
+    move,
+    keys ? 'SPACE also jumps' : 'slide between ◀ ▶ to balance',
+  );
+  const tr = pad(
+    'tr',
+    keys ? 'W A S D' : swap ? 'LEFT THUMB' : 'RIGHT THUMB',
+    keys ? ['W', 'D', 'S', 'A'] : [TRICK_LETTERS[0], TRICK_LETTERS[1], TRICK_LETTERS[2], TRICK_LETTERS[3]],
+    trick,
+    'in the air: a trick, hold for a grab · on a rail: switch stance',
+  );
   return `<div class="pads">${swap ? tr + mv : mv + tr}</div>`;
 }
 
@@ -43,7 +68,9 @@ const tips = (): string[] => [
   'Jump onto a rail or ledge to <b>grind</b>. Keep the needle in the green with ◀ ▶.',
   'Press a trick button just before you touch a rail to <b>pick your grind</b>; press another on the rail to <b>switch up</b>.',
   'Tricks need air: land before one finishes and you <b>slam</b>. Jam trick buttons on a rail and you fall.',
-  ...(CFG.grabHold ? ['<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.'] : []),
+  ...(CFG.grabHold
+    ? ['<b>Hold a grab</b>: keep the trick button down and it scores more the longer you hold. Let go before you land, or you slam.']
+    : []),
   CFG.comboDistinct
     ? `String <b>different</b> tricks together: each new one raises the <b>combo</b> multiplier, up to ×${CFG.comboMultCap || 8}; repeats add points but not the multiplier. It banks ${CFG.comboGrace < 0.6 ? 'a moment' : 'about a second'} after you land.`
     : 'String tricks together. The <b>combo</b> banks about a second after you land.',
@@ -58,22 +85,37 @@ export function openHowTo(onClose: (choice?: 'tutorial') => void, opts: { first?
   let view = firstView();
   const other = (): View => (view === 'keys' ? (CFG.touchLayout === 1 ? 'pads' : 'zones') : 'keys');
   const name = (v: View) => (v === 'keys' ? 'keyboard' : 'touch');
-  const close = (choice?: 'tutorial') => { p.close(); onClose(choice); };
+  const close = (choice?: 'tutorial') => {
+    p.close();
+    onClose(choice);
+  };
   const p = openPanel('how', e => {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); close(opts.first ? 'tutorial' : undefined); }
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      close(opts.first ? 'tutorial' : undefined);
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
   });
   const draw = () => {
     const buttons = opts.first
       ? '<button data-a="close">skip — just skate</button><button data-a="tutorial" class="x">PLAY THE TUTORIAL</button>'
       : `<button data-a="swap">show ${name(other())}</button>${opts.tutorial ? '<button data-a="tutorial">play tutorial</button>' : ''}<button data-a="close" class="x">got it</button>`;
     p.root.innerHTML = `<div class="box"><header><h2>HOW TO PLAY</h2>${buttons}</header>
-      ${body(view)}<ol>${tips().map(t => `<li>${t}</li>`).join('')}</ol>
-      <p class="foot">Find this again on the menu: <b>how to play</b>${view === 'keys' ? ' (or press H) · P or ESC pauses · M mutes' : ' · the ❙❙ button at the top pauses'}.</p></div>`;
+      ${body(view)}<ol>${tips()
+        .map(t => `<li>${t}</li>`)
+        .join('')}</ol>
+      <p class="foot">Find this again on the menu: <b>how to play</b>${view === 'keys' ? ' (or press H) · P or ESC pauses · M mutes' : ' · the ❙❙ button at the top pauses'}.</p>
+      ${sendsRuns ? '<p class="foot">Testers\' build: each run you play (button presses, score, frame rate, device type) is sent to the developer to tune the game. Nothing that says who you are.</p>' : ''}</div>`;
   };
   p.root.addEventListener('click', e => {
     const a = actionOf(e);
-    if (a === 'swap') { view = other(); draw(); }
+    if (a === 'swap') {
+      view = other();
+      draw();
+    }
     if (a === 'close') close();
     if (a === 'tutorial') close('tutorial');
   });

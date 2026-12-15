@@ -9,7 +9,10 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 
 ## Commands
 
-- `npm run check` — typecheck + vitest + bot fairness sim. Must pass before you say a task is done.
+- `npm run check` — typecheck + lint + vitest + bot fairness sim + golden replays. Must pass before you say a task is done. The sim plays on every core (`SIM_JOBS=1` for one).
+- `npm run check:fast` — the same with 20 seeds per bot instead of 200: for the loop between edits, never instead of `check`.
+- `npm run format` — Prettier over the code (140 columns, `.prettierrc.json`). `npm run lint` fails on unformatted code, so run it before committing. Data tables that read as rows (stages, knobs, hill tables) carry `// prettier-ignore`: keep it on them, and put it on a new table of the same kind. `src/cine` and `tools/board.ts` are not formatted until the branch `intro-midlayer` is merged (`.prettierignore` says so: remove those lines then and format).
+- `npm run lint` — Prettier's check, and ESLint: the layer rule below as import bans (`eslint.config.js`), no `strokeText` or Phaser `Text` in `src/game`, plus the recommended TypeScript rules.
 - `npm run shots` — builds and writes screenshots to `shots/`. Look at them after any visual change. Fails on browser console errors.
 - `npm run qa` — builds and plays its scenarios (desktop, phone sideways, phone upright) in headless Chrome, asking the game scene every frame whether any sprite is drawn somewhere it does not belong (`GameScene.audit`). Run it after any change to what `GameScene.draw` places, or to anything that makes the world jump. Add a scenario when a new kind of glitch is found.
 - `npm run perf` — builds, bot-plays in headless Chrome, prints load time, CPU ms per frame and how many text textures were drawn mid-run. Fails if the budget is blown. **Run it after any change under `src/game/`.** `VIEW=phone npm run perf` and `VIEW=upright npm run perf` do the same on an iPhone-sized touch screen.
@@ -23,14 +26,14 @@ Mobile-first side-scrolling inline skating game. TypeScript + Phaser 4 + Vite. W
 - `npm run doors` — a shop and an apartment block's ground floor with a skater standing at each door, to `shots/doors.png`. Look at it after changing a building's ground floor: doors are sized against the skater (60 art px standing).
 - `npm run block` — the two three-storey blocks (the long one and the stacked one), each after a shop and an alley, skaters on the line, to `shots/block.png`. Look at it after touching `fireEscape()`.
 - `npm run fakie` — fakie roll / jump / fall / landing at 6× to `shots/fakie.png`, as drawn in game.
-- `npm run dev` — dev server. `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`, `steps`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
+- `npm run dev` — dev server. With no `?course`, the game plays what the save says, and a new player's save says the stage AUSTIN 1 (2026-12-13): a tool or a link that means the endless street says `?course=street`, and one that means a stage names it (`?course=stage&stage=stage1`). `?seed=N` fixes the level, `?course=stage` (or `stacks`, `slopes`, `steps`) picks the course, `?bot` autoplays (`?bot=climb` is the bot that goes up every line it can), `?pads` shows the touch button pads without a touch screen.
 
 ## Architecture — the one rule
 
 ```
 src/core/   Game rules. Pure TypeScript. NO Phaser, NO DOM, NO Math.random, NO Date.
 src/game/   Phaser scenes, input, textures, storage. NO game rules.
-tests/      vitest, against core only.
+tests/      vitest: core, plus the few pure modules outside it (game/quality.ts, collector/).
 tools/      sim.ts (bot fairness report), shot.mjs (screenshots).
 ```
 
@@ -39,6 +42,12 @@ tools/      sim.ts (bot fairness report), shot.mjs (screenshots).
 about scoring, physics, bails or unlocks inside `src/game/`, it belongs in `src/core/`.
 
 Why: core can be tested and bot-played in milliseconds with no browser. That is how you verify your work.
+
+**The rule is checked, not only written down (ER-A5).** `npm run typecheck` compiles `src/core`, `src/cine` (except `player.ts`)
+and `src/game/art` a second time with no DOM library (`tsconfig.pure.json`): `document` or `window` there is a type error.
+`npm run lint` refuses an import from the view or Phaser in `src/core`, `Date` and `Math.random` there, and any import but
+`src/core`, `src/cine` and `src/game/art` in the painters and cutscenes. If a check stops you, the code is in the wrong folder;
+do not silence it (the one `eslint-disable` in core is the timestamp on a saved recording).
 
 ## Where to change what
 
@@ -70,6 +79,7 @@ Why: core can be tested and bot-played in milliseconds with no browser. That is 
 | Menus over the game (how to play, pause, settings) | HTML sheets: `src/game/panels.ts` + `howto.ts` / `pause.ts`, styled by `.panel` in `index.html`. Only open on the menu or while paused |
 | HUD, layout | `src/game/` scenes — palette is `PAL` in `view.ts`, stay inside it. Positions go in `GameScene.placeHud()` |
 | How the picture fits the screen: wide phones, phone zoom, portrait | `measure()` in `src/game/view.ts` (the only place that decides it); knobs `viewFill` `viewZoom` `playerAt` (T-33) and `portrait*` (T-34) in `config.ts`. The deck under an upright game is drawn in `placeHud()`, its pads placed in `pads.ts` `geom()`; the upright menu is the `tall` branch at the top of `MenuScene.create` |
+| The game loop's beat (how much time a frame hands to the sim) | `snapDelta` in `src/game/pacing.ts` (pure, tested in `tests/pacing.test.ts`), called where `GameScene.update` feeds the accumulator; knob `frameSnapMs`. The picture is the latest step, not a blend of two: see DECISIONS 2026-12-14 before changing either |
 | Run recording / analysis | `src/core/replay.ts` (pure), `src/game/recording.ts`, collector in `vite.config.ts`, CLI in `tools/replay.ts` |
 | Story, cutscenes, storyboards | Start at `docs/story/README.md`. Scenes are data in `src/cine/scenes/`; engine, close-up art and lettering in `src/cine/` (pure TypeScript like `core/`: no Phaser, no DOM except `player.ts`). The intro plays in the game through `src/game/IntroScene.ts` (boot → intro → menu; `?nointro` skips it, `?intro` forces it, and `?bot` / `?seed` / `?replay` never show it); `cine.html` is the dev-only animatic player |
 | Sounds | `src/game/audio.ts` — add a recipe to `ONE_SHOTS`, trigger it from `event()`. Synthesised only, no audio files yet |
@@ -82,8 +92,9 @@ Every human run is recorded (inputs per step; the sim is deterministic) and, whi
 - `npm run replay` — report for the newest run: bails with their cause, **jump presses and trick swipes that did nothing** (and whether a jump buffer or coyote time would have caught them), every grind, and the moments the player flagged.
 - `npm run replay -- --all` — one line per run plus totals. Start here when handed a batch of feedback.
 - `?replay=latest` (or a file name) plays a run back in the game; add `&at=12.5` to jump to that second and hold the frame. Use with a screenshot to *see* a moment.
-- **Every recording also carries how the run performed on the device** (T-35): fps, average / p95 / worst frame, slow-frame share, our code per frame, the picture's size, zoom, Z and orientation, the boot timeline, and the first hitches with the second they happened. The report prints it and `--all` shows fps per run. Read that before asking him for a `?fps` screenshot.
+- **Every recording also carries how the run performed on the device** (T-35): fps, average / p95 / worst frame, slow-frame share, our code per frame, the picture's size, zoom, Z and orientation, the boot timeline, and the first hitches with the second they happened. The report prints it and `--all` shows fps per run. Read that before asking him for a `?fps` screenshot. Those frame times are Phaser's 10-frame average and skip a run's first second; since 0.27.3 (T-35a) the report also prints the unsmoothed frame clock and, per 10 s, the frames that took no sim step or two (stutter at a steady frame rate) — read those lines (`frame clock`, `frame beat`, `uneven frames:`) when he says it feels jittery and the fps looks fine. Since 0.27.4 (T-35b) the loop snaps a frame that is one step long to exactly one step (`game/pacing.ts`, `frameSnapMs`), so `uneven frames:` should be near 0 on a 60 Hz screen.
 - The player can flag "that felt wrong" mid-run (flag button top centre, or F). Flags appear in the report with the 3 seconds before them.
+- **Testers' runs (ER-D1).** A build made with `VITE_RUN_COLLECTOR` set (the Pages workflow sets it from the repo variable `RUN_COLLECTOR_URL`) posts every run to the collector in `collector/` (a Cloudflare Worker; `collector/README.md` is how to deploy it), keeps up to five it could not send and sends them later, and says so at the foot of the how-to card. `npm run pull` copies new ones into `runs/` (needs `SK8_COLLECTOR` and `SK8_READ_TOKEN` in `.env.local`). Each carries `who`, a random name for the browser, so one tester's runs can be read together. With no collector set, a run goes to the page's own server by the relative path `__run` (dev and preview answer it), as before.
 
 **Feel changes follow `docs/PLAYTEST.md`:** one ID and one commit per change, each behind a switch in `config.ts` (`DEFAULTS` + `LEGACY` + `KNOBS`), and `npm run replay -- --verify` must keep passing. Read that file before changing any rule in `core/sim.ts`.
 
@@ -104,6 +115,7 @@ Rules that came out of a real incident (v0.2 shipped at <10 fps and a 10 s load)
 - Boot work goes in `textureSteps()` (one step per frame, drives the loading bar). The loading screen itself is plain HTML/CSS in `index.html` and may only animate `transform`/`opacity`.
 - No full-screen flashes, ever (photosensitivity, and it reads as a glitch).
 - No MSAA (`antialiasGL: false`), no full-screen filters/shaders without measuring first.
+- The picture's sharpness (Z) steps down a level after a run spent more than 30% in slow frames, and climbs back after clean runs: 3, then 6, 12, 24 as a device keeps failing (ER-P4, `game/quality.ts`, tested). Settings shows a softened picture and a way to sharpen it.
 - `?fps` on the URL shows live fps and frame ms during a run, and on the menu a boot timeline (`code · fonts · engine · sky · … · menu · first-draw · lettering`).
 
 How to chase a performance problem (learned the hard way):
@@ -111,6 +123,16 @@ How to chase a performance problem (learned the hard way):
 2. **Your machine is not their machine.** The same menu build took 0.2 s here and 5.1 s on the user's Mac (one canvas call, `strokeText`). If your numbers look fine and theirs don't, add finer timing marks (`bootMark`) and ask again rather than guessing.
 3. **Fix the biggest number, then re-measure.** Record before/after in DECISIONS.md.
 4. If a step can't be made fast, hide it behind the loading screen (`textureSteps`) — never let it land mid-run.
+
+**The bar for smoothness (set 2026-12-14 on 0.27.4, when he called the Mac and the iPhone "good and buttery").** Read it off
+`npm run replay` for a human run; all four hold or it is a regression to explain:
+- `uneven frames:` no more than the run's frames over 25 ms, and under 1% of its frames (a 60 Hz screen with no late frame: 0);
+- slow frames under 1% of the time;
+- our code under 3 ms a frame (the budget above);
+- the unsmoothed clock's average within 0.05 ms of the screen's beat (16.67 at 60 Hz, 8.33 at 120).
+The runs that set it: Mac Chrome, external 60 Hz screen, Z2: 0 uneven, 0 late, worst 18 ms. Mac Safari, laptop screen, Z4:
+3 uneven and 3 late in 21 s (before T-35b: 637 uneven in 73 s). iPhone Safari upright, Z3: 32 uneven of 5931 frames (0.5%),
+88 late, worst 41 ms, 0.1% slow, our code 1.5 ms. A fps figure alone never clears this bar: 59 fps was what the stutter read as.
 
 Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms per frame; boot 551 ms. iPhone (Safari, zoom Z3, testers' build 0.10.1, 2026-12-04): 60 fps / 16.7 ms per frame during STREET and STACKS runs; boot 810 ms (code 479 · fonts 114 · first-draw 66 · wall 36). Same phone on the dev server over Wi-Fi boots in 2695 ms (code 1516, first-draw 441) — dev-server boot numbers are not representative. A repeat load booted in 569 ms.
 
@@ -135,6 +157,11 @@ shell on his Mac (`device_bash`), and both have a fix:
      (same commit hashes, so nothing diverges);
    - back here: `git fetch origin`, delete `.git/push.bundle`, and check `git status -sb` shows no "ahead".
 
+**What a push to main sets off (ER-D2).** `.github/workflows/pages.yml` runs `npm run check`, `qa` (four jobs side by side),
+`perf` on three screens and `review -- --all`; only when all pass is the build published, and the first publish of a version is
+tagged `v<version>`. A red run means testers still have the previous build: read it (`gh run list`, `gh run view --log-failed`)
+and fix it, do not leave it. An older build is `git checkout v0.27.0`.
+
 A session that already runs in the cloud clone just commits and pushes there. Either way, say the push
 landed only after `git ls-remote origin main` shows the new commit. If a permission request is declined or
 blocked, stop and tell him — do not look for another way round.
@@ -143,7 +170,7 @@ Never commit `package-lock.json` churn that the task did not cause.
 
 ## Definition of done
 
-1. `npm run check` passes. New rules have a test. If the bot's median distance drops, you made the game unfair — fix it or justify it in the PR.
+1. `npm run check` passes (`check:fast` between edits is fine; the full one before you say done). New rules have a test. If the bot's median distance drops, you made the game unfair — fix it or justify it in the PR.
 2. Anything under `src/game/` → `npm run perf` and `npm run qa` pass. Visual change → ran `npm run shots` and looked at the images.
 3. Touch and keyboard both still work (every action needs both).
 4. Docs updated: tick the card in `docs/BACKLOG.md`; if you made a non-obvious choice, add 2–3 lines to `docs/DECISIONS.md`.

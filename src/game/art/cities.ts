@@ -29,15 +29,35 @@ export interface CityArt {
 }
 
 const NYC: CityArt = {
-  id: 'nyc', name: 'NEW YORK', sfx: '', horizon: 0xffd98a, card: { sky: [0x26134c, 0x54206e, 0xa82c6c], title: [0xffd23f, 0xff3d6e], block: 0x00d9ff },
-  sky, far: (w, h, below) => skyline(w, h, 11, false, below), mid: (w, h, below) => skyline(w, h, 29, true, below), near: (w, h, roofs) => backstreet(w, h, roofs, 47), wall,
-  tags: { words: ['SOUL', 'GRIND', 'ROLL', 'FLOW', 'BLADE', 'MAKIO', 'SK8', 'ROYALE', 'STEEZ', 'LOCK IN'], every: 1, knock: [0x1e1238, 0.3, 0.12] },
+  id: 'nyc',
+  name: 'NEW YORK',
+  sfx: '',
+  horizon: 0xffd98a,
+  card: { sky: [0x26134c, 0x54206e, 0xa82c6c], title: [0xffd23f, 0xff3d6e], block: 0x00d9ff },
+  sky,
+  far: (w, h, below) => skyline(w, h, 11, false, below),
+  mid: (w, h, below) => skyline(w, h, 29, true, below),
+  near: (w, h, roofs) => backstreet(w, h, roofs, 47),
+  wall,
+  tags: {
+    words: ['SOUL', 'GRIND', 'ROLL', 'FLOW', 'BLADE', 'MAKIO', 'SK8', 'ROYALE', 'STEEZ', 'LOCK IN'],
+    every: 1,
+    knock: [0x1e1238, 0.3, 0.12],
+  },
   look: NYC_LOOK,
 };
 const ATX: CityArt = {
-  id: 'atx', name: 'AUSTIN', sfx: '-atx', horizon: 0xffe08a, card: { sky: [0x6a3486, 0xf0705a, 0xffc260], title: [0xf5f5f5, 0xffd23f], block: 0xc2255c },
-  sky: atxSky, far: atxFar, mid: atxMid, near: (w, h, roofs) => atxNear(w, h, roofs, 53), wall: atxWall,
-  tags: { words: ['HOWDY', 'FLOW', 'ROLL ON', 'SOUL', 'Y\'ALL', 'BLADE'], every: 2, knock: [0x6a3458, 0.13, 0.1] },
+  id: 'atx',
+  name: 'AUSTIN',
+  sfx: '-atx',
+  horizon: 0xffe08a,
+  card: { sky: [0x6a3486, 0xf0705a, 0xffc260], title: [0xf5f5f5, 0xffd23f], block: 0xc2255c },
+  sky: atxSky,
+  far: atxFar,
+  mid: atxMid,
+  near: (w, h, roofs) => atxNear(w, h, roofs, 53),
+  wall: atxWall,
+  tags: { words: ['HOWDY', 'FLOW', 'ROLL ON', 'SOUL', "Y'ALL", 'BLADE'], every: 2, knock: [0x6a3458, 0.13, 0.1] },
   look: ATX_LOOK,
 };
 

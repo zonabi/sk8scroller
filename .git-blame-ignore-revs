@@ -1,0 +1,5 @@
+# Commits that only reformat code. git blame skips them:  git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub's blame view reads this file by itself.)
+
+# ER-H2: Prettier over the code at 140 columns
+0ed0add412ec7d021d560f7b56ac24c5c2cefb45
