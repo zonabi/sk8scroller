@@ -322,22 +322,58 @@ export function artTexture(
   return { key, ox: a.ox, oy: a.oy };
 }
 
-const featCache = new Map<number, { ox: number; oy: number }>();
-/** Lazily builds the sprite for one level feature. Returns its texture key and anchor. */
-export function featureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): { key: string; ox: number; oy: number } {
-  const key = `feat${city.sfx}-${f.kind}-${f.kind === 'cone' || f.kind === 'barrier' ? 0 : f.id}`;
-  if (!scene.textures.exists(key) || !featCache.has(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)) {
+const featCache = new Map<string, { ox: number; oy: number }>();
+/**
+ * A feature's texture key. Cones and barriers are one sprite each. On a stage (`shared`, ER-P1) a plain rail or a fence is
+ * keyed by its shape, not its id, so rails of one shape share a texture: their painters read nothing else. Everything else
+ * (ledges, kickers, shops, blocks) varies with its id or its place and keeps a texture of its own.
+ */
+function featureKey(f: Feature, city: CityArt, shared: boolean): string {
+  if (f.kind === 'cone' || f.kind === 'barrier') return `feat${city.sfx}-${f.kind}-0`;
+  if (shared && f.kind === 'rail' && (!f.skin || (f.skin === 'fence' && f.h2 === undefined)))
+    return `feat${city.sfx}-rail-s-${f.skin ?? ''}-${Math.round(f.w * K)}-${Math.round(f.h * K)}-${f.h2 === undefined ? '' : Math.round(f.h2 * K)}`;
+  return `feat${city.sfx}-${f.kind}-${f.id}`;
+}
+/**
+ * Builds the sprite for one level feature the first time it is asked for. Returns its texture key and anchor.
+ * `shared`: the level is a stage, whose textures are painted before the run and kept until the scene ends (see `featureKey`).
+ */
+export function featureTexture(
+  scene: Phaser.Scene,
+  f: Feature,
+  city: CityArt = NYC,
+  shared = false,
+): { key: string; ox: number; oy: number } {
+  const key = featureKey(f, city, shared);
+  let a = featCache.get(key);
+  if (!scene.textures.exists(key) || !a) {
     const s = featureSpriteIn(f, city.look);
     pixTex(scene, key, s.pix);
-    featCache.set(f.id, s);
-    if (f.kind === 'cone' || f.kind === 'barrier') featCache.set(f.kind === 'cone' ? -1 : -2, s);
+    if (shared) stageKeys.add(key);
+    featCache.set(key, (a = { ox: s.ox, oy: s.oy }));
   }
-  const a = featCache.get(f.kind === 'cone' ? -1 : f.kind === 'barrier' ? -2 : f.id)!;
   return { key, ox: a.ox, oy: a.oy };
 }
+const stageKeys = new Set<string>();
+let stageTag = '';
+/**
+ * ER-P1: a stage's feature textures are painted before the run and kept — through the run (you can be sent back to a
+ * checkpoint) and through a retry of the same stage. Call this before painting any: `tag` names the stage and its layout
+ * ('' for a course that is not a stage), and when it is not the one the kept textures belong to, they are let go first.
+ */
+export function stageTextures(scene: Phaser.Scene, tag: string): void {
+  if (tag === stageTag) return;
+  for (const key of stageKeys) {
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    featCache.delete(key);
+  }
+  stageKeys.clear();
+  stageTag = tag;
+}
+/** Lets a feature's texture go once it is behind us. Endless courses only: a stage's textures are shared and stay. */
 export function dropFeatureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): void {
   if (f.kind === 'cone' || f.kind === 'barrier') return;
-  const key = `feat${city.sfx}-${f.kind}-${f.id}`;
+  const key = featureKey(f, city, false);
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  featCache.delete(f.id);
+  featCache.delete(key);
 }

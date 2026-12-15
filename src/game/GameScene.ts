@@ -28,6 +28,7 @@ import {
   cityReady,
   dropFeatureTexture,
   featureTexture,
+  stageTextures,
   hasFakieVersion,
   pickupTextures,
   skaterTex,
@@ -116,6 +117,8 @@ export class GameScene extends Phaser.Scene {
   private deck!: Phaser.GameObjects.Graphics;
   private player!: Phaser.GameObjects.Image;
   private shadow!: Phaser.GameObjects.Image;
+  /** ER-P1: this run is a stage, whose feature textures were painted before it began and are kept (`featureSteps`). */
+  private stageArt = false;
   private feats = new Map<number, FeatSprite>();
   /** The same sprites as a list, so a frame can walk them without making an iterator. */
   private featList: FeatSprite[] = [];
@@ -260,8 +263,9 @@ export class GameScene extends Phaser.Scene {
         () => {
           if (this.sim.level.terrain.length) terrainTextures(this, this.sim.level.terrain, this.city, false);
         },
-        () => this.build(),
       );
+      // ER-P1: every rail, ledge, shop and block the stage has — a building a step, the small things ten at a time
+      this.prep.push(...this.featureSteps(), () => this.build());
       this.prepN = this.prep.length;
       this.cardMs = 0;
       this.cardT = performance.now();
@@ -285,6 +289,40 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.build();
+  }
+
+  /**
+   * ER-P1: the steps that paint a stage's feature textures before the run (a stage is whole from the start, so nothing is
+   * left to paint as it scrolls in). Empty on every other course, which paints as it goes and lets go behind it, as before.
+   * Painting is idempotent: a retry of the same stage finds them all there.
+   */
+  private featureSteps(): (() => void)[] {
+    const lv = this.sim.level,
+      steps: (() => void)[] = [];
+    this.stageArt = !!this.sim.stage;
+    if (!this.stageArt) {
+      steps.push(() => stageTextures(this, ''));
+      return steps;
+    }
+    let sum = 0;
+    for (const f of lv.features) sum += f.x + 3 * f.w + f.h;
+    const tag = `${this.city.sfx}:${this.sim.stage!.id}:${lv.features.length}:${Math.round(sum)}`;
+    steps.push(() => stageTextures(this, tag));
+    let few: Feature[] = [];
+    const flush = (): void => {
+      if (!few.length) return;
+      const batch = few;
+      few = [];
+      steps.push(() => {
+        for (const f of batch) featureTexture(this, f, this.city, true);
+      });
+    };
+    for (const f of lv.features) {
+      if (f.skin === 'awning' || f.skin === 'fireescape') steps.push(() => void featureTexture(this, f, this.city, true));
+      else if (few.push(f) >= 10) flush();
+    }
+    flush();
+    return steps;
   }
 
   /** The run's rules, before anything is drawn: which skater, course and stage, the recorder or the replay. */
@@ -373,6 +411,8 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave(),
       q = new URLSearchParams(location.search),
       wantTutorial = this.wantTutorial;
+    // ER-P1: with no title card to paint behind (a tool, a replay), a stage's features are still painted before the run, not during it
+    for (const step of this.featureSteps()) step();
     this.bg = new World(this, this.city);
     this.shadow = this.bg.add(this.add.image(PLAYER_X, GROUND, 'shadow').setAlpha(0.45).setDepth(15));
     warmSkater(this, this.skater.id);
@@ -507,7 +547,7 @@ export class GameScene extends Phaser.Scene {
       sfx.hush();
       bindFlag(null);
       if (!this.finished && this.rec && this.rec.length > 180) void saveRun(this.snapshot());
-      for (const { f } of this.feats.values()) dropFeatureTexture(this, f, this.city);
+      if (!this.stageArt) for (const { f } of this.feats.values()) dropFeatureTexture(this, f, this.city);
     });
     this.input.keyboard?.on('keydown-M', () => {
       const sv = loadSave();
@@ -1282,7 +1322,7 @@ export class GameScene extends Phaser.Scene {
       let e = this.feats.get(f.id);
       if (!e) {
         // the higher of two overlapping decks stands further back: drawn behind the lower one and a shade darker
-        const t = featureTexture(this, f, this.city),
+        const t = featureTexture(this, f, this.city, this.stageArt),
           back = this.decksInFront(f);
         // a shop is part of the back wall: behind every other deck, and shaded in its own art
         // …and so is an apartment block with its fire escape (T-29), which stands behind the shops
@@ -1313,7 +1353,7 @@ export class GameScene extends Phaser.Scene {
       for (const [id, e] of this.feats)
         if (e.seen < this.frame) {
           this.bg.remove(e.img);
-          dropFeatureTexture(this, e.f, this.city);
+          if (!this.stageArt) dropFeatureTexture(this, e.f, this.city);
           this.feats.delete(id);
           this.featList.splice(this.featList.indexOf(e), 1);
         }
