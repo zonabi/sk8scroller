@@ -124,6 +124,16 @@ How to chase a performance problem (learned the hard way):
 3. **Fix the biggest number, then re-measure.** Record before/after in DECISIONS.md.
 4. If a step can't be made fast, hide it behind the loading screen (`textureSteps`) — never let it land mid-run.
 
+**The bar for smoothness (set 2026-12-14 on 0.27.4, when he called the Mac and the iPhone "good and buttery").** Read it off
+`npm run replay` for a human run; all four hold or it is a regression to explain:
+- `uneven frames:` no more than the run's frames over 25 ms, and under 1% of its frames (a 60 Hz screen with no late frame: 0);
+- slow frames under 1% of the time;
+- our code under 3 ms a frame (the budget above);
+- the unsmoothed clock's average within 0.05 ms of the screen's beat (16.67 at 60 Hz, 8.33 at 120).
+The runs that set it: Mac Chrome, external 60 Hz screen, Z2: 0 uneven, 0 late, worst 18 ms. Mac Safari, laptop screen, Z4:
+3 uneven and 3 late in 21 s (before T-35b: 637 uneven in 73 s). iPhone Safari upright, Z3: 32 uneven of 5931 frames (0.5%),
+88 late, worst 41 ms, 0.1% slow, our code 1.5 ms. A fps figure alone never clears this bar: 59 fps was what the stutter read as.
+
 Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms per frame; boot 551 ms. iPhone (Safari, zoom Z3, testers' build 0.10.1, 2026-12-04): 60 fps / 16.7 ms per frame during STREET and STACKS runs; boot 810 ms (code 479 · fonts 114 · first-draw 66 · wall 36). Same phone on the dev server over Wi-Fi boots in 2695 ms (code 1516, first-draw 441) — dev-server boot numbers are not representative. A repeat load booted in 569 ms.
 
 ## Committing and pushing — the route that works

@@ -17,6 +17,13 @@ Screens at 75, 90 or 144 Hz are passed through as before, uneven by nature witho
 gives 0 to about 8 uneven frames a second without the snap depending on where in a millisecond a run starts (which fits
 "sometimes choppy") and none with it. Not explained: why it felt worse this week than last; the loop is old.
 Would change our mind: his next Safari run still counting uneven frames, or the feel not changing with the count at zero.
+**Outcome, same night on 0.27.4:** "it feels good again … even on laptop screen it feels good and buttery", and the phone
+"felt good as well". Mac Chrome 0 uneven of 4450 frames; Mac Safari on the laptop screen at Z4 3 in 21 s (it was 9 a second);
+iPhone upright 32 of 5931. These runs are the bar now (CLAUDE.md, Performance). Two things seen and left alone: (1) the uneven
+frames that remain follow frames that came a little late — Phaser's 10-frame average lifts the delta past the 1 ms tolerance
+for some frames and drops it under for others, which reads as a two-step frame and then a frame with none; feeding the snap
+the unsmoothed delta might avoid most of them. Untested, and only worth it if a device feels less than smooth. (2) The first
+Safari run after a page load had a rough first 10 s (27 late frames, one of 171 ms); the second run did not. One run: watch it.
 
 ## 2026-12-14 — Measure the frame beat before touching it (T-35a, 0.27.3)
 He felt the Mac (Safari) jitter more than before, worst at the start of a stage, while his recordings were the cleanest yet
