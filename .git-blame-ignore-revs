@@ -3,3 +3,6 @@
 
 # ER-H2: Prettier over the code at 140 columns
 0ed0add412ec7d021d560f7b56ac24c5c2cefb45
+
+# Prettier over src/cine and the cutscene tools (0.28.0)
+922bc8aa0ee0ee105cbf26ace558e9666e399d1a
