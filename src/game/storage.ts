@@ -55,8 +55,21 @@ const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) && v >
  */
 export function migrateSave(raw: Record<string, unknown>): Save {
   const sameSet = raw.stageSet === STAGE_SET;
-  const stagesOf = (v: unknown): Record<string, StageBest> =>
-    sameSet && v && typeof v === 'object' ? (v as Record<string, StageBest>) : {};
+  // ER-D3: every stage result is read field by field — whatever else was stored under it (a string, a negative, four stars) never reaches the menu
+  const stagesOf = (v: unknown): Record<string, StageBest> => {
+    const out: Record<string, StageBest> = {};
+    if (!sameSet || !v || typeof v !== 'object' || Array.isArray(v)) return out;
+    for (const [id, b] of Object.entries(v as Record<string, Partial<StageBest> | null>)) {
+      if (!b || typeof b !== 'object') continue;
+      const best: StageBest = { stars: Math.min(3, Math.floor(num(b.stars))), best: num(b.best) };
+      if (Array.isArray(b.got) && b.got.length === 3) {
+        best.got = b.got.map(g => !!g);
+        best.stars = best.got.filter(Boolean).length; // which stars says how many, never the other way round
+      }
+      out[id] = best;
+    }
+    return out;
+  };
   const skaterId = skaterIdNow(typeof raw.skaterId === 'string' ? raw.skaterId : DEFAULT.skaterId);
   const skaters: Record<string, SkaterProgress> = {};
   if (raw.v === 3 && raw.skaters && typeof raw.skaters === 'object') {
@@ -102,16 +115,59 @@ export function crewBest(save: Save): { best: number; id: string } {
 /** Stars a skater holds over a list of stage ids. */
 export const starCount = (p: SkaterProgress, ids: readonly string[]): number => ids.reduce((n, id) => n + (p.stages[id]?.stars ?? 0), 0);
 
+/**
+ * ER-D3: where the save is kept. The browser's localStorage today; the iOS build can hand in native preferences
+ * (`useSaveStore`), which iOS does not evict the way it can a web view's storage. Both calls may throw: the callers cope.
+ */
+export interface SaveStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+const browserStore: SaveStore = {
+  get: key => localStorage.getItem(key),
+  set: (key, value) => localStorage.setItem(key, value),
+};
+let store: SaveStore = browserStore;
+export function useSaveStore(s: SaveStore | null): void {
+  store = s ?? browserStore;
+}
+/**
+ * What `loadSave` does with what it found, pure so it is tested: the save to use, and what to put aside first.
+ * A blob that cannot be read, or one in an older shape that is about to be rewritten, is kept beside the save
+ * (`<key>.bad`, `<key>.v<n>`) — so a fault here, or in a migration, costs nobody their progress for good.
+ */
+export function readSave(text: string | null): { save: Save; keep?: { suffix: string; text: string } } {
+  if (text === null) return { save: migrateSave({}) };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { save: migrateSave({}), keep: { suffix: '.bad', text } };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { save: migrateSave({}), keep: { suffix: '.bad', text } };
+  const r = raw as Record<string, unknown>,
+    save = migrateSave(r);
+  const older = r.v !== save.v || r.stageSet !== save.stageSet;
+  return older ? { save, keep: { suffix: `.v${typeof r.v === 'number' ? r.v : 1}`, text } } : { save };
+}
 export function loadSave(): Save {
   try {
-    return migrateSave(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>);
+    const { save, keep } = readSave(store.get(KEY));
+    if (keep) {
+      try {
+        if (store.get(KEY + keep.suffix) === null) store.set(KEY + keep.suffix, keep.text); // the first one put aside is the one worth having
+      } catch {
+        /* no room, private mode */
+      }
+    }
+    return save;
   } catch {
     return migrateSave({});
   }
 }
 export function writeSave(s: Save): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    store.set(KEY, JSON.stringify(s));
   } catch {
     /* private mode etc. */
   }
