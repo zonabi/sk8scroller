@@ -172,6 +172,8 @@ const DEF = {
   starPickupsNeed: 5, // the third star is this many pick-ups by the finish (all of them on a stage with fewer). 0 = every pick-up, as before
   // T-32d tub planters come back: one or two, set back against the wall, nothing to hit
   planterTubs: 1, // 1 = on the second set some shops have one or two tub planters you roll past (and can grind); 'shop-tubs' lays one or two set-back tubs instead of a row of 3–4 blocking ones. 0 = the layouts as before
+  // ER-A2 baked stages
+  stageBaked: 1, // 1 = an approved stage is loaded from stored data (core/stages), so pattern changes cannot move it. 0 = every stage is laid out from its patterns each time, as before
 };
 export type CfgKey = keyof typeof DEF;
 export const DEFAULTS: Readonly<Record<CfgKey, number>> = Object.freeze({ ...DEF });
@@ -182,7 +184,7 @@ export const CFG: Record<CfgKey, number> = { ...DEF };
 // prettier-ignore
 export const LEGACY: Partial<Record<CfgKey, number>> = {
   balanceControlScale: 0, balanceSettleMs: 0, switchUpKick: 0.4, stanceHardness: 1,
-  grabHold: 0, comboDistinct: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
+  stageBaked: 0, grabHold: 0, comboDistinct: 0, starFlawless: 0, starCombo: 0, starPickupsNeed: 0, planterTubs: 0,
   pickups: 0, groundLines: 0, stageHills: 0, planters: 0, stageSet: 1, starPickups: 0,
   apartments: 0, comboMultCap: 0, distancePoints: 1, slopeUpDelay: 0, slopeUpScale: 1, pushJump: 0, pushJumpSecs: 1.5, kickerJump: 0, pushJumpLip: 1,
   frameSnapMs: 0, viewFill: 0, viewZoom: 1, playerAt: 0.234, portrait: 0, dropClear: 0, stageBlocks: 0, padSpreadTabletUp: 0.76, padInTabletUp: 0, padColors: 0, soundSet: 0,
@@ -212,6 +214,7 @@ export const KNOBS: Knob[] = [
   { key: 'starCombo', group: 'T-27d Stars', label: 'First star: bank a ×N combo', kind: 'toggle', hint: 'On = ×4 on a city\'s first stage, ×5 on its second, ×6 on its third. Off = the first star is for finishing (before)' },
   { key: 'starPickupsNeed', group: 'T-27d Stars', label: 'Third star: how many pick-ups', kind: 'slider', min: 0, max: 8, step: 1, hint: '0 = every pick-up on the stage (before). A stage with fewer asks for all of its own' },
   { key: 'planterTubs', group: 'T-32 Ledges', label: 'Tub planters you roll past', kind: 'toggle', hint: 'On = one or two tubs set back against the wall at some shops on the second set: nothing to hit, still grindable. Off = rows of 3–4 tubs in the way on Austin 1 and 2 (before). Applies to the next run' },
+  { key: 'stageBaked', group: 'T-27 Stages, second set', label: 'Stages from stored layouts', kind: 'toggle', hint: 'On = a finished stage is loaded as it was approved. Off = laid out again from the patterns each time (the two differ once a pattern has changed since the bake). Applies to the next run.' },
   { key: 'stageSet', group: 'T-27 Stages, second set', label: 'Which set of stages', kind: 'slider', min: 1, max: 2, step: 1, hint: '2 = the longer, harder stages built after his first play of all six. 1 = the stages as first laid out. Applies to the next run' },
   { key: 'starPickups', group: 'T-27 Stages, second set', label: 'Third star: every pick-up', kind: 'toggle', hint: 'On = the third star is for collecting every pick-up on the stage. Off = it is for finishing with no restarts (before)' },
   { key: 'pickups', group: 'T-26 Pick-ups', label: 'Pick-ups on stages', kind: 'toggle', hint: 'Balance, air and an extra life, on the harder lines. They last until the stage ends. Off = none. Applies to the next run' },

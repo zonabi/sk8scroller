@@ -11,3 +11,4 @@ package-lock.json
 *.html
 *.yml
 *.toml
+src/core/stages/set*.ts

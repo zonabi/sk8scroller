@@ -1,6 +1,8 @@
 import { CFG } from './config';
 import { Rng } from './rng';
 import type { StageDef } from './stage';
+import { bakedFits, unbake } from './baked';
+import { BAKED } from './stages';
 
 export type FeatureKind = 'rail' | 'ledge' | 'kicker' | 'cone' | 'barrier';
 export interface Feature {
@@ -822,12 +824,22 @@ export class Level {
   readonly course: Course;
   /** The stage being skated, when the course is 'stage'. */
   readonly stage: StageDef | null;
-  constructor(seed: number, opts: { longRailAt?: number; course?: Course; stage?: StageDef } = {}) {
+  /** ER-A2: this stage came from stored data (`core/stages`), not from the generator. */
+  baked = false;
+  /** `generate`: lay a stage out from its patterns even when a baked layout exists (the bake tool, and the tests of the generator). */
+  constructor(seed: number, opts: { longRailAt?: number; course?: Course; stage?: StageDef; generate?: boolean } = {}) {
     this.rng = new Rng(seed);
     this.longRailAt = opts.longRailAt ?? 0;
     this.course = opts.course ?? 'street';
     this.stage = this.course === 'stage' ? (opts.stage ?? null) : null;
     if (this.stage) {
+      // ER-A2: an approved stage is stored, not laid out again — unless nothing baked fits what is being asked for
+      const baked = opts.generate ? undefined : BAKED[CFG.stageSet]?.[this.stage.id];
+      if (baked && bakedFits(baked, seed)) {
+        Object.assign(this, unbake(baked));
+        this.baked = true;
+        return;
+      }
       if (this.stage.acts) this.layOutActs(this.stage, seed);
       else if (this.stage.pool) this.layOutPool(this.stage);
       else this.layOutStage(this.stage);

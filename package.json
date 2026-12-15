@@ -20,6 +20,8 @@
     "mockups": "tsx tools/mockups.ts",
     "film": "tsx tools/film.ts",
     "review": "tsx tools/review.ts",
+    "bake": "tsx tools/bake.ts",
+    "retarget": "tsx tools/retarget.ts",
     "stageshots": "npm run build && node tools/stageshots.mjs",
     "board": "tsx tools/board.ts",
     "replay": "tsx tools/replay.ts",
