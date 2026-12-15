@@ -5,7 +5,7 @@
  */
 import type { SkaterDef } from '../core/skaters';
 import { INK, Pix, bayer, dim, mix, ramp, type Ramp } from '../game/art/pixel';
-import { featureSprite, sky, skyline, street, wall } from '../game/art/world';
+import { NYC_LOOK, backstreet, featureSprite, featureSpriteIn, sky, skyline, street, wall, type Shop } from '../game/art/world';
 import { text, textC } from './font';
 import { once, SH, SW, type Layer } from './engine';
 
@@ -348,6 +348,21 @@ export function flyer(lines: { title: [string, string]; sub: string[] }): Pix {
   return p;
 }
 
+/**
+ * The game's middle background layer (T-31, `city-near` in the game): the opaque row of low buildings between the wall
+ * and the two skylines. Same painter, size and seed as the game's New York (`backstreet`, `NEAR_W`×`NEAR_H`, `NEAR_ROOFS`,
+ * seed 47 in `game/textures.ts` and `game/art/cities.ts` — copied as numbers because those files pull in Phaser), so it
+ * is the same block and it tiles the same way.
+ */
+const BLOCK_W = 960, BLOCK_H = 260, BLOCK_ROOFS = 56;
+export const cityBlock = (): Pix => once('city-block', () => backstreet(BLOCK_W, BLOCK_H, BLOCK_ROOFS, 47));
+/**
+ * Where it stands and how much of the camera it follows. Top edge as in `backdrop.ts` (`NEAR_TOP`): its lowest roofs
+ * just clear the wall's top. Its share is the game's 0.75 of the camera's climb (`NEAR_Y`), which here sits between the
+ * near skyline (0.55) and the wall (1) for pans and zooms too.
+ */
+export const BLOCK_PAR = 0.75, BLOCK_TOP = WALL_TOP - BLOCK_ROOFS - 6;
+
 export interface City { layers: Layer[]; width: number; /** world y added to every street constant */ dy: number; flyerAt?: [number, number] }
 /**
  * The game's night street as cutscene layers. `width` is how far the camera can travel; `lift` adds sky above
@@ -366,6 +381,7 @@ export function city(width: number, lift = 0, dress?: (p: Pix, dy: number) => vo
       { pix: once('city-sky', () => sky(SW, 240)), par: 0 },
       { pix: far, par: 0.3, loop: true, y: 75 + lift * 0.3 },
       { pix: near, par: 0.55, loop: true, y: 62 + lift * 0.55 },
+      { pix: cityBlock(), par: BLOCK_PAR, loop: true, y: BLOCK_TOP + lift * BLOCK_PAR },
       { pix: main, par: 1 },
     ],
   };
@@ -375,6 +391,30 @@ export function rail(p: Pix, x: number, w: number, h: number, dy = 0): void {
   const f = featureSprite({ id: 0, kind: 'rail', x: 0, w: w * 0.75, h: h * 0.75 });
   p.blit(f.pix, x - f.ox, GROUND + dy - f.oy);
 }
+
+/**
+ * Street furniture from the game, for dressing a street shot (S09's roll-out): the same painters and the same sizes the levels
+ * use, so the cutscene shows the street the player skates. Sizes are art pixels; the game's features are in world units (×0.75).
+ * `prop()` is the sprite itself, with `ox`/`oy` from its left edge and top down to the line it stands on.
+ */
+export type Prop = { pix: Pix; ox: number; oy: number };
+type PropLook = 'planter-box' | 'planter-brick' | 'planter-tub' | 'planter-bench';
+export function prop(kind: 'rail' | 'ledge' | 'kicker' | 'cone', w: number, h: number, opts: { id?: number; skin?: 'awning'; look?: PropLook; /** a shop of the story's own (name on the sign, colours) in place of one of the game's */ shop?: Shop } = {}): Prop {
+  return onceProp(`${kind}|${w}|${h}|${opts.id}|${opts.skin}|${opts.look}|${opts.shop?.name}`, () => {
+    const f = { id: opts.id ?? 0, kind, x: 0, w: w * 0.75, h: h * 0.75, skin: opts.skin };
+    // a planter look the game does not (or no longer) paint falls back to the plain ledge rather than stopping the film
+    if (opts.look) try { return featureSprite({ ...f, look: opts.look }); } catch { /* plain ledge below */ }
+    return opts.shop ? featureSpriteIn(f, { ...NYC_LOOK, shops: [opts.shop] }) : featureSprite(f);
+  });
+}
+const props = new Map<string, Prop>();
+const onceProp = (key: string, make: () => Prop): Prop => { let p = props.get(key); if (!p) props.set(key, (p = make())); return p; };
+/** Stand a prop on a street layer with its left edge at x. `lane` moves its foot up (−) or down (+) the pavement from the skating line. */
+export function stand(p: Pix, f: Prop, x: number, lane = 0, dy = 0): void { p.blit(f.pix, x - f.ox, GROUND + dy + lane - f.oy); }
+/** How high an awning's bar is above the skating line (the game's `AWNING_H`, 64 world units), and a planter's edge (16). */
+export const AWNING_UP = 85, PLANTER_UP = 21;
+/** Where a planter stands in a cutscene: back against the shop, two rows out from the wall's foot — the pavement in front stays open. */
+export const BACK_LANE = -5;
 
 /** Pointer line + caption plate for anatomy callouts, as one sprite anchored on the pointed-at spot. */
 export function callout(s: string, dx: number, dy: number, c: number): { pix: Pix; ax: number; ay: number } {

@@ -2,6 +2,10 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-14 — Intro revision 8 came to main as one commit, not a merge
+The review branch `intro-midlayer` carries four mp4s (80 MB) in its history; merging it would put them in main's for good. So main got the branch's files (`src/cine`, the tools, the boards) in a single commit, and review videos are now filmed to `shots/` or sent to him, never committed. The branch is spent.
+The shop in S01 is a cutscene-only shop handed to the game's painter (`prop(…, { shop })`), so the game's shop list did not change; the one line added to in-game art is the letter G in the sign font, which no game shop uses.
+
 ## 2026-12-14 — A frame that is one step long is one step: snap, don't blend (T-35b, 0.27.4)
 T-35a's first run settled it. His Mac in Safari, AUSTIN 1 on 0.27.3: 637 of 4397 frames uneven (319 with no step, 318 with
 two), about nine a second for the whole run, on a frame clock that was clean (avg 16.67 ms, 3 frames over 25 ms) and with the

@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-Updated 2026-12-14 (jitter on his Mac measured, T-35a, fixed, T-35b, and confirmed by his play the same night; a bar for smoothness is set), version 0.27.4. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
+Updated 2026-12-14, late (intro revision 8 approved by him on video and shipped; earlier the same day: jitter on his Mac measured, T-35a, fixed, T-35b, confirmed by his play, and a bar for smoothness set), version 0.28.0. Read after `CLAUDE.md`. Keep this file current: rewrite it at the end of any session that changes the state below.
 
 ## State in one paragraph
 
@@ -12,7 +12,7 @@ A playable browser game with real content: run, jump, grind with balance, switch
 0. **The engineering review and its first batch (2026-12-12, 0.27.1).** `docs/ENGINEERING_REVIEW.md` scores 28 findings and gives an order; the first batch is done (ER-D1, ER-D2, ER-H1, ER-A5, ER-P4, ER-H2: see "Tooling done" in BACKLOG and five entries in DECISIONS). **The run collector is live since 2026-12-13** (`https://sk8scroller-runs.zonabi.workers.dev`, repo variable `RUN_COLLECTOR_URL` set): testers' runs come down with `npm run pull`, which needs his `.env.local` — a session on his Mac can run it, a cloud session cannot. Since 0.27.2 a new player's SKATE plays AUSTIN 1 (his call); tool links name their course. Next in the review's order, before a third city: bake approved stages (ER-A2), then a ruleset epoch (ER-A1), tuning passed into the sim (ER-A3), stage textures painted behind the title card (ER-P1), save migrations (ER-D3). A push to main is now checked on GitHub before it is published: read a red run, do not leave it.
 1. **Read what is new in `runs/` on his Mac.** One run is unread: `2026-12-11-14-45-16_rio_1950m_22305pts.json` (a stage 2, on 0.27.0 — the first under the new scoring), and he says more play is coming. `npm run replay -- --all`, then per stage: score against the second star, best multiplier, grabs held and for how long, "landed still holding" slams, bails by cause and x, pick-ups, restarts. S15 and S16 in `PLAYTEST.md` show the shape of the write-up; the scratch scripts used for them were not kept — a small `tools/stagestats.ts` would be worth building.
 2. **Re-base the second-star targets on his recordings** once there are a few runs per stage under 0.27.0's scoring (he said: "we'll get new baselines and adapt later"). Today they are the climbing bot × 1.25, and that bot presses one trick button (×2–×3), so they will be low for a player who varies tricks. A recording can be rescored under other scoring switches: the path does not change.
-3. **The intro, when he has reviewed it** (branch `intro-midlayer`, not on main — his rule). Two versions filmed: the middle background layer only, and revision 5 with his street-scene notes (S09 five seconds longer). If he approves: merge the `src/cine` and `tools` changes **without the four mp4s** in `docs/story/video/` (80 MB — keep them out of main's history; delete them on the branch first or cherry-pick the code), update `docs/story/README.md` (status, 34.9 s), `docs/story/LOG.md` and the scene notes, and measure the in-game cost (S09's wider street layer builds in 50–85 ms mid-S08; never run inside the game).
+3. **The intro on a phone.** Revision 8 (35.9 s) is on main since 0.28.0, approved by him as video only: a shop corner with the crew in S01, a leg in each buckle shot, S09 on the dressed street with uneven gaps and RIO fakie into the rail, a varied S11. Nobody has seen it inside the game on a device. In Node, played as the game plays it, warming S09 mid-S08 takes 83 ms (was 60) and nothing else moved; ask him how the wipe into S09 looks on his iPhone, and read the boot step `film` (S01 builds a shop and three planters now). Open with him: sound, a hand on the buckle, how often the intro plays. Review videos are made with `npm run film` and stay out of git.
 4. **Known faults and thin spots from the reviews** (BACKLOG's first section): the how-to card needs a scroll cue on phones; the HUD combo pop still follows trick count; a set-back tub reads as a low trough; Austin 3 has a 7,400 px stretch with no pick-up; hills sit only in the first two thirds of Austin's stages.
 5. **Bigger things he has pointed at:** hand-authored signature lines per stage (T-27 proper; the `sk8-rail-lines` skill), a seed-search tool for stages (the search is a scratch script that was not kept; any pattern change means a new search and new targets), more cities, per-stage unlocks.
 
@@ -37,8 +37,8 @@ S16 read (set 2: harder, as asked — first restart, 1.2 bails a minute). Built 
 
 - **Scoring changed:** held grabs, fakie 15%, 0.4 s grace, multiplier from different tricks. Bot scores roughly halved; second-star targets were recomputed and will need re-basing on his next recordings (a recording can be rescored under new scoring switches: the path does not change — see S16).
 - **Stars:** no bails · score · 5 pick-ups.
-- **Intro revision 5** is on `intro-midlayer` with videos, waiting for his word. `tools/film.ts` (on that branch) films any scene to mp4.
-- **Settled 2026-12-11:** fakie counts as a different trick; the first star is a flawless run, no bails (T-27e, `starFlawless`). **Open with him:** intro approval (he is reviewing the videos).
+- **Intro revision 8** is on main (0.28.0), approved by him 2026-12-14 on video. `tools/film.ts` films any scene to mp4 (`npm run film`).
+- **Settled 2026-12-11:** fakie counts as a different trick; the first star is a flawless run, no bails (T-27e, `starFlawless`). **Open with him:** nothing on the intro's shots; see "What to do next" for what is unseen.
 
 ## 2026-12-10 (night): his first play of the stages, set 2 — 0.26.0
 
@@ -47,7 +47,7 @@ S15 read (one run per stage, all three stars everywhere: too easy). His notes bu
 - **Stage set 2** (`stageSet`): longer (14,500 / 19,500 / 25,500), harder by acts with a finale, more patterns, buildings weighted to the end, Austin with tall lines. `npm run review -- --all` is 0 errors, 0 warnings on it; `--set 1` reviews the old set.
 - **Stars:** second = climbing bot × 1.25, third = all pick-ups (`starPickups`). Saves drop stars from set 1.
 - **Title card** before a stage (`src/game/card.ts`), which is also where a city's art is painted.
-- **Intro middle layer** is on the branch `intro-midlayer`, waiting for his OK (his rule for intro changes).
+- **Intro middle layer** (the block behind the street in S01, S09, S11) is on main with revision 8 (0.28.0).
 - **Open with him:** how combos should score (rundown and four options sent in chat); whether tubs come back.
 - **Tooling gap:** the stage seed search is a scratch script that was not kept; build it as a tool before the next retune.
 
@@ -190,7 +190,7 @@ See **Start here next session** at the top. Still standing from before this sess
 - **Working from a cloud session:** develop and run everything (`check`, `perf`, `qa`, `shots`) in the cloud clone, push from there, then `git pull --ff-only` on his Mac through the desktop shell. That shell is Linux looking at a macOS `node_modules`, so `npm run …` fails there (esbuild); to read his recordings on the Mac, install `tsx` once in `/tmp` and run `tools/replay.ts` with it. The pull needs his delete permission each session, and the desktop connection can drop — check `git status -sb` on the Mac before saying it is up to date.
 - The dev server picks up changes on reload; no restart needed unless `vite.config.ts` changes.
 - **Pulling onto his Mac, what goes wrong:** the desktop shell's delete permission lapses when the session's connection restarts, and a pull without it dies half-way leaving `.git/index.lock`, `.git/ORIG_HEAD.lock` and sometimes a new file as an untracked leftover that then blocks the next pull. Ask for delete permission again, remove the locks (no git running), remove a leftover only after `cmp` shows it identical to `origin/main`'s copy, pull, and check `git status -sb`.
-- **Branches on origin:** `main`; `intro-midlayer` (intro revision 5 and its videos, waiting for him); `feedback-2026-12-10`, `mobile-layout`, `intro-review`, `claude-push-test` are merged or spent — cloud sessions cannot delete branches, so they are his to remove.
+- **Branches on origin:** `main`; `feedback-2026-12-10`, `mobile-layout`, `intro-review`, `claude-push-test` and `intro-midlayer` (revision 8 came to main as one commit; the branch still holds 80 MB of review videos) are merged or spent — cloud sessions cannot delete branches, so they are his to remove.
 
 ## Known gaps
 

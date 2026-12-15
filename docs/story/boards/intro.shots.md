@@ -2,18 +2,18 @@
 
 | Shot | In | Dur | Framing | Camera | What it says | Sound |
 |---|---|---|---|---|---|---|
-| **S01** | 0:00.0 | 3.6s | ELS → INSERT | tilt down, push-in | Night city. We drop from the rooftops to a flyer taped to a wall: there is a comp. That is the goal. | City hum, distant train. Kick drum starts on the push-in. |
-| **S02** | 0:03.6 | 1.4s | ECU | slow push-in, punch on the click | A buckle snaps shut. Somebody is getting ready. | CLICK (ratchet) on the beat. |
-| **S03a** | 0:05.0 | 0.5s | ECU | static, punch on the click | Another. | CLICK (ratchet) on the beat. |
-| **S03b** | 0:05.5 | 0.5s | ECU | static, punch on the click | Another. | CLICK (ratchet) on the beat. |
-| **S03c** | 0:06.0 | 0.5s | ECU | static, punch on the click | Four skaters. Different skates, same click. | CLICK (ratchet) on the beat. |
-| **S04** | 0:06.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | RIO — all-rounder. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
-| **S05** | 0:08.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | NOVA — big air. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
-| **S06** | 0:10.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | DEX — fast, sketchy on rails. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
-| **S07** | 0:12.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | TANK — locked-in grinds. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
-| **S08** | 0:14.5 | 2.4s | ECU → MCU | wipe in; three-quarter view down the rail; tight on the lock, eases back to both boots while tracking the slide; cut | The hero prop. Two feet drop onto a rail and LOCK on their H-blocks, knees out, then grind down it toward us. | Metal CLANK on the lock, grind hiss rising as it comes toward us. |
-| **S09** | 0:16.9 | 8.0s | CU → WS → MS → WS | wipe in; tracking; pull-out to reveal the crew; dutch push-in on the grind; pull-out; punch on the jump | Tight on one skater. Pull out: four of them, rolling as one. They take the same rail one after another, then launch together. | Full beat drops on the pull-out. Wheel rumble, four grind hisses stacking up, silence in the air. |
-| **S10** | 0:24.9 | 1.8s | WS (freeze-frame) | static, punch-in settle | Freeze at the top of the jump: all four mid-trick, each a different grab. Their name slams in: this is the crew. | Music cuts to one held chord. Record-scratch stab. |
-| **S11** | 0:26.7 | 3.2s | TITLE over WS | wipe in; slow track right | Title slams in over the street. The crew rolls through underneath. Hand-off to the menu. | Beat back in for one bar, ends on a hit. Menu loop takes over. |
+| **S01** | 0:00.0 | 4.6s | ELS → WS → INSERT | tilt down, hold on the corner, push-in | Night city. We drop from the rooftops to a street corner: a shop, planters, and the crew gathered at a flyer taped to the wall. One rolls up, one points. Push in: there is a comp. That is the goal. | City hum, distant train. Wheels rolling up and a stop. Kick drum starts on the push-in. |
+| **S02** | 0:04.6 | 1.4s | ECU | slow push-in, punch on the click | A buckle snaps shut. Somebody is getting ready. | CLICK (ratchet) on the beat. |
+| **S03a** | 0:06.0 | 0.5s | ECU | static, punch on the click | Another. | CLICK (ratchet) on the beat. |
+| **S03b** | 0:06.5 | 0.5s | ECU | static, punch on the click | Another. | CLICK (ratchet) on the beat. |
+| **S03c** | 0:07.0 | 0.5s | ECU | static, punch on the click | Four skaters. Different skates, same click. | CLICK (ratchet) on the beat. |
+| **S04** | 0:07.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | RIO — all-rounder. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
+| **S05** | 0:09.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | NOVA — big air. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
+| **S06** | 0:11.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | DEX — fast, sketchy on rails. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
+| **S07** | 0:13.5 | 2.0s | CARD (MCU) | wipe in; slide-in, slow push, slight dutch | TANK — locked-in grinds. Face, name, what they ride. One trick so you know their style. | Name hit: scratch + crowd "hey!" on beat 1. |
+| **S08** | 0:15.5 | 2.4s | ECU → MCU | wipe in; three-quarter view down the rail; tight on the lock, eases back to both boots while tracking the slide; cut | The hero prop. Two feet drop onto a rail and LOCK on their H-blocks, knees out, then grind down it toward us. | Metal CLANK on the lock, grind hiss rising as it comes toward us. |
+| **S09** | 0:17.9 | 13.0s | CU → WS → MS → WS | wipe in; tracking; pull-out to reveal the crew; follows them down the street; dutch push-in on the grind; pull-out; punch on the jump | Tight on one skater. Pull out: four of them, strung out, each at their own pace and never the same distance apart. DEX speeds past NOVA, TANK drops back and catches up, and they play down the street — a low rail, a brick planter, a kicker up to a shop awning, a long planter — then RIO turns fakie and they take the same rail one after another, RIO backwards, and launch together. | Full beat drops on the pull-out. Wheel rumble, short grind hisses as each takes a line, four stacking up on the rail, silence in the air. |
+| **S10** | 0:30.9 | 1.8s | WS (freeze-frame) | static, punch-in settle | Freeze at the top of the jump: all four mid-trick, each a different grab, RIO fakie. Their name slams in: this is the crew. | Music cuts to one held chord. Record-scratch stab. |
+| **S11** | 0:32.7 | 3.2s | TITLE over WS | wipe in; slow track right | Title slams in over the street. The crew rolls through underneath, each at their own speed — one on a planter, one on a rail, one in the air, one passing. Hand-off to the menu. | Beat back in for one bar, ends on a hit. Menu loop takes over. |
 
-Total: 0:29.9
+Total: 0:35.9

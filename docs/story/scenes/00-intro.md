@@ -1,25 +1,25 @@
 # Scene 00 — Intro / title sequence
 
 Source of truth: `src/cine/scenes/intro.ts`. Sheet: `../boards/intro.png`. Shot table: `../boards/intro.shots.md`.
-Status: **revision 4 approved by him 2026-12-03 and in the game since 0.10.1.**
+Status: **revision 8 approved by him 2026-12-14 ("Perfect") and in the game since 0.28.0.** Revision 4 was in the game from 0.10.1.
 
 ![Intro storyboard](../boards/intro.png)
 
 ## What it has to do
 
-In 30 seconds, with no words: there is a comp → these four are a crew → their skates are special → they roll as one → play.
+In 36 seconds, with no words: there is a comp → these four are a crew → their skates are special → they roll as one → play.
 
 ## Beats
 
 | Beat | Shots | Time | Job |
 |---|---|---|---|
-| The goal | S01 | 0:00–0:03.6 | Tilt down from the skyline to a flyer on a wall. Push in until it fills the frame |
-| Gear up | S02, S03a–c | 0:03.6–0:06.5 | Four buckles snap shut, one long and three quick. Rhythm: 1 … 2-3-4 |
-| Roll call | S04–S07 | 0:06.5–0:14.5 | One card each: face, name, what they ride, their grind. Sides alternate |
-| The skate | S08 | 0:14.5–0:16.9 | Three-quarter view down a rail: two feet land, lock on their H-blocks and grind toward us, knees out |
-| Roll-out | S09 | 0:16.9–0:24.9 | Tight on one skater → pull out to all four → dutch push-in on the grind → out → they launch |
-| Freeze | S10 | 0:24.9–0:26.7 | Top of the jump, four different grabs; SK8ATX slams in |
-| Title | S11 | 0:26.7–0:29.9 | Title slams in; the crew rolls through under it |
+| The goal | S01 | 0:00–0:04.6 | Tilt down from the skyline to a street corner: ZEMOG COMICS, planters, the crew at a flyer on the wall. RIO rolls up, DEX stands from his buckle, NOVA points. Push in until the flyer fills the frame |
+| Gear up | S02, S03a–c | 0:04.6–0:07.5 | Four buckles snap shut, a leg in each boot, one long and three quick. Rhythm: 1 … 2-3-4 |
+| Roll call | S04–S07 | 0:07.5–0:15.5 | One card each: face, name, what they ride, their grind. Sides alternate |
+| The skate | S08 | 0:15.5–0:17.9 | Three-quarter view down a rail: two feet land, lock on their H-blocks and grind toward us, knees out |
+| Roll-out | S09 | 0:17.9–0:30.9 | Tight on one skater → pull out to all four, strung out and never the same distance apart → they play down the street (low rail, brick planter, kicker to an awning, long planter) → RIO turns fakie → dutch push-in on the rail they all take, RIO backwards → out → they launch, staggered |
+| Freeze | S10 | 0:30.9–0:32.7 | Top of the jump, four different grabs, RIO fakie; SK8ATX slams in |
+| Title | S11 | 0:32.7–0:35.9 | Title slams in; the crew crosses under it at four different speeds on a dressed street |
 
 ## Choices worth knowing about
 
@@ -79,3 +79,58 @@ Judgement call to check: to show the legs at all, the camera now eases back duri
 "It's beautiful, you nailed it! Last edit and we can push it to the game build."
 
 13. "On S08… want the skates a touch higher, you can see the h block is clipping into the rail, think we just scoot the legs up a touch." → both skates and legs lifted 7 skate pixels (`LIFT` in S08), so the H-block sits on top of the rail.
+
+
+### 2026-12-14 — his notes on the revision 5 video (`intro-v2.mp4`) → revision 6
+
+His words, unchanged:
+
+1. "good first pass"
+2. "the skaters all still skate at the same exact speed and same exact distance, it feels unnatural, have they vary"
+   → S09: the gaps are uneven from the first frame (0 / 52 / 150 / 205 behind the front) and keep changing through the shot, between about 40 and 250 px (revision 5 moved them between 58 and 70). DEX starts well back and sprints past NOVA; TANK drops a long way back and catches up; RIO pumps ahead then coasts. Each has two slow beats of their own on top. On the rail they are 50 / 78 / 52 apart, still drifting. Each rides at their own depth on the pavement. The wide part of the shot is held closer (zoom 1.2, was 1) so this can be seen. `PARTS9`, `slot9`, `CAM9`.
+3. "remove those cones in the beggining, i dont want them weaving around like that"
+   → Cones and RIO's slalom removed.
+4. "have them keep fakie and jump into a grind fakie—so maybe he waits longer to start fakie closer to his grind - whatever u think is best."
+   → RIO rides forward until past the taco shop, turns fakie about 1.5 s before the rail (`FAKIE9.from`), and stays fakie: hops on backwards, grinds the rail fakie, pops off fakie, and is fakie in the last jump. Poses are the game's fakie versions (`drawSkater(…, true)`, mirrored), never a plain mirror. S10's freeze still shows him forward.
+5. "i thought we also discussed adding in some of the new city furniture/objects like planters etc … bring in some of the new art and objects from the test levels"
+   → They were in revision 5 but set back against the shops and read as scenery. Now they start as soon as the camera is wide and are ridden: a bench planter, a low rail (RIO, soul), a brick planter (DEX, fishbrain), two tubs, the kicker onto the TACOS awning (NOVA), the long concrete planter under it (TANK), NOODLES with two tubs. Not yet in: apartment blocks and fire escapes (a three-storey block would need the camera to climb), hills, barriers.
+6. "make that first scene where it pans down, more interesting. make it a shop or store front, w the crew standing there too, planters, etc"
+   → S01 is 4.6 s (was 3.6): the tilt lands on a street corner — the TACOS shop under its awning, a planter box and a tub at its foot, a bench planter — with TANK (arms folded) and NOVA at the flyer, DEX down on one knee at the planter doing up a buckle (the next shot), and RIO rolling up from the right. NOVA points at the flyer, and the push-in goes past her arm. New standing poses are cutscene-only (`STAND`, `POINT`, `FOLDED` in `intro.ts`).
+
+The intro is 35.9 s. Checked as stills and strips; not watched in motion and not run inside the game. Videos: `intro-v3*.mp4` (sent to him, not committed).
+
+
+### 2026-12-14 (later) — his notes on the revision 6 video (`intro-v3.mp4`) → revision 7
+
+"much better, still some tweaks"
+
+1. Spread: "their distance and speed should vary more, throughout the whole scene (includin the end)"
+   → Slot keys widened again and carried through the rail and the jump: RIO no longer sits at the front mark (−30 to +40), DEX closes to within about 45 of him on the rail and falls back, NOVA and TANK swing 104–146 and 176–214. The small per-skater beats stay on (at 40%) on the rail. The jump is staggered more: DEX 0.10 s early and lower, NOVA 0.12 s late and highest, TANK 0.22 s late.
+2. RIO's fakie hop and fakie grind: "good".
+3. Standing poses, DEX's crouch: "seems ok. didnt register a crouch will watch it again" — open.
+4. Freeze-frame: "yes fakie" → RIO is fakie in S10 (the game's fakie version of his grab, mirrored).
+5. "Their shadows look a bit weird sometimes, i think theyre supposed to fade when they are high on a rail etc. and Nova on the awning shold have no shadow"
+   → S09: the street shadow shrinks with height (to 35%) and is not drawn above 76 px; none while on the awning, a planter or the kicker (`Line9.solid`). It had been drawn full size under everyone at all times, including across the face of the planter TANK grinds.
+
+Checked as stills and strips, not in motion. Videos: `intro-v4*.mp4` (sent to him, not committed).
+
+
+### 2026-12-14 (late) — his notes on the revision 7 video (`intro-v4.mp4`) → revision 8
+
+"Excellent. Very good overall."
+
+1. "The last last scene, they're still equidistant-make them vary (\"tap to roll\")." and "the background should be more interesting in that final final scene where they're just skatng across"
+   → S11: each crosses at their own speed (RIO 175, NOVA 165, DEX 235, TANK 205 px/s), so DEX comes from the back and passes NOVA and then RIO. TANK grinds a bench planter, NOVA pops her grab, DEX grinds a low rail. The street is dressed: NOODLES and TACOS either side (kept clear of the title's two lines), tubs, a bench planter, a long planter, the flyer on the wall. Shadows follow the S09 rule. `PARTS11`.
+2. "rename the Tacos store in first scene to ZEMOG COMICS"
+   → S01's shop is ZEMOG COMICS (indigo, yellow awning, green sign). A cutscene-only shop passed to the game's painter (`prop(…, { shop })` in `src/cine/art.ts`); the game's own shop list is unchanged. One addition outside `src/cine`: the letter G in the sign font (`SIGN_FONT`, `src/game/art/world.ts`) — no game shop uses it.
+3. "make him stand up after buckling up"
+   → DEX rises (one in-between pose) and is standing with the others before the push-in starts. The hold on the corner is a little longer (push-in starts at 0.64 of the shot, was 0.60).
+4. "when it shows the scenes of each of their skates snapping shut, add legs in the scene so it looks realistic"
+   → S02–S03: the trouser leg from the rail shot (`leg()`) comes down into the cuff, behind the boot so the buckle stays clear, bowed alternately left and right. Framed a little higher and wider so the leg is in the picture (zoom 1.6–2.05, was 1.9–2.5). No hand on the buckle yet.
+
+Checked as stills and strips, not in motion. Videos: `intro-v5*.mp4` (sent to him, not committed).
+
+
+### 2026-12-14 — revision 8: approved, on `main` (0.28.0)
+
+"Perfect. Lets tidy up and wrap this session, merge it in and ship it." Brought to main as one commit of `src/cine`, the tools and the boards — not a merge of the branch, whose history holds 80 MB of review videos. Cost measured in Node, playing it as the game does: warming S09 mid-S08 is 83 ms (was 60), every other frame as before (average 11.1 ms a picture against 10.1; the first S08 frame was already the worst, 341 against 354). Not yet seen on a phone.

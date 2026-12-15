@@ -55,11 +55,11 @@ on a board whose shot order isn't approved. Cheap things first.
 - No full-screen flashes (photosensitivity). Use stripes, wipes, punches and shake instead.
 - A scene is a pure function of time: no `Math.random`, no `Date`. Any frame can be drawn on its own.
 - He skates. On skates, tricks and how a crew behaves, ask him rather than guess.
-- Cutscenes are skippable and short. In the game the skip control is always on screen (bottom right) and ESC / Enter / Space do the same. The intro is a ~30 s title sequence; story scenes aim for under 20 s.
+- Cutscenes are skippable and short. In the game the skip control is always on screen (bottom right) and ESC / Enter / Space do the same. The intro is a ~36 s title sequence; story scenes aim for under 20 s.
 - The story is about **whoever the player picked**. Never write a scene that only works for one skater.
 
 ## Status
 
-- **Intro (scene 00):** in the game. Revision 4, approved by him 2026-12-03, shipped as 0.10.1 (29.9 s, 13 shots).
+- **Intro (scene 00):** in the game. Revision 8, approved by him 2026-12-14 after four rounds on video that night, shipped as 0.28.0 (35.9 s, 13 shots). Before it: revision 4, 2026-12-03, 0.10.1 (29.9 s). `npm run film -- --scene intro` films it to an mp4 for review (keep the videos out of git).
 - **Engine:** renders in Node, in the animatic player, and in the game through `src/game/IntroScene.ts` (software-painted, 30 pictures a second, skippable). See "From animatic to game" in `CRAFT.md` for what a faster renderer would take.
 - **Story:** premise only. See the open questions at the bottom of `BIBLE.md`.
