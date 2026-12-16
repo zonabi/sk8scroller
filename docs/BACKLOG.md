@@ -129,6 +129,8 @@ Every card's last step is `npm run check` (and `npm run shots` if anything visua
 
 ## M2 — Look
 
+- [ ] **UI-09 Retro SK8: the new name, his logo, crew-colour name tags.** Designed with him 2026-12-16 and approved on mockups; nothing built. The whole brief is `docs/concept/retro-sk8/README.md` (decisions, the logo as files and as data in `final/`, positions per screen, tag colours, where the name lives, what not to rename, open questions, build order). Files: `src/game/art/` (a painter for the logo) + `textures.ts`, `src/game/MenuScene.ts`, `src/cine/scenes/intro.ts`, `index.html`, `src/core/skaters.ts` or the view for the tag colours.
+  Accept: the menu (three layouts), the intro title and the loading screen match `final/retro-sk8-final-mockups.png`; RETRO's caps redrawn by hand on the grid; `npm run menu`, `phone`, `shots`, `perf`, `qa`, `check` pass; the skater's screen only after he approves a mockup of it; the save key, the repo and the testers' address untouched unless he says otherwise.
 - [ ] **T-07 [H] Art bible + one hero sprite.** Decide final skater size and animation list (roll, push, crouch, jump, fall, land, 4 grind stances, 3 grabs, spin, flip, bail). Produce one skater sheet in Aseprite as the reference.
 - [ ] **T-08 Sprite pipeline.** Load atlases from `public/assets/`, keep texture keys, fall back to generated placeholders when a file is missing. Animation state chosen from sim state in one function.
 - [x] **T-09 Graffiti lettering + HUD pass.** Done 2026-11-18 (`ui.ts`).
