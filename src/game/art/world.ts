@@ -400,6 +400,8 @@ export interface CityLook {
   ledge: number;
   bricks: number[];
   street: StreetPal;
+  /** T-32f: the design cut into the face of a stepped-up pavement (absent: New York's diamond). */
+  etch?: 'deco' | 'star';
 }
 
 /** 5×7 capitals for shop signs (only the letters the shop names use). */
@@ -1132,6 +1134,70 @@ export function pickupIcon(kind: PickupKind, frame: number): Pix {
   return p;
 }
 
+/** The designs cut into the face of a stepped-up pavement (T-32f): one per city, eleven columns wide. */
+const ETCH: Record<'deco' | 'star', string[]> = {
+  // New York: a diamond inside a diamond, as on a deco spandrel
+  deco: [
+    '.....#.....',
+    '....#.#....',
+    '...#...#...',
+    '..#..#..#..',
+    '.#..#.#..#.',
+    '#..#...#..#',
+    '.#..#.#..#.',
+    '..#..#..#..',
+    '...#...#...',
+    '....#.#....',
+    '.....#.....',
+  ],
+  // Austin: the lone star
+  star: [
+    '.....#.....',
+    '....###....',
+    '....###....',
+    '###########',
+    '.#########.',
+    '..#######..',
+    '...#####...',
+    '..#######..',
+    '..###.###..',
+    '.##.....##.',
+  ],
+};
+/**
+ * T-32f (his note, 2026-12-15: the blocking ledge was "just a concrete slab"): a design etched into the face of a stepped-up
+ * pavement — a cut line under the kerb and one above the road, and the city's motif in the middle of every slab's width, with
+ * a short rule either side. Cut, not painted: each mark is the face a shade darker with a lit edge under it (light from the
+ * upper left), so it reads as stone and stays quiet. `top` is the face's first row, `rows` how many it has; `x0` keeps the
+ * motifs in step with the pavement's joints along the street.
+ */
+function etchFace(p: Pix, x0: number, top: number, rows: number, face: number, kind: 'deco' | 'star'): void {
+  const cut = mix(face, INK, 0.34),
+    lit = mix(face, 0xffffff, 0.16),
+    m = ETCH[kind],
+    mw = m[0].length;
+  if (rows < m.length + 6) return;
+  const mark = (x: number, y: number): void => {
+    if (x < 1 || x >= p.w - 1) return; // the ends keep a plain pixel, so the block's own corner still reads
+    p.set(x, y, cut);
+    if (p.get(x, y + 1) === face) p.set(x, y + 1, lit);
+  };
+  const y1 = top + 2,
+    y2 = top + rows - 4,
+    my = top + Math.round((rows - m.length) / 2) - 1;
+  for (let x = 0; x < p.w; x++) {
+    mark(x, y1);
+    mark(x, y2);
+    const u = (((x0 + x - 20) % 40) + 40) % 40, // 0 at the middle of a slab
+      d = u > 20 ? u - 40 : u;
+    if (x - d < 16 || x - d > p.w - 17) continue; // a motif that would run off an end is left out whole
+    if (Math.abs(d) <= (mw - 1) / 2) {
+      const col = d + (mw - 1) / 2;
+      for (let r = 0; r < m.length; r++) if (m[r][col] === '#') mark(x, my + r);
+    } else if (Math.abs(d) >= 8 && Math.abs(d) <= 14) mark(x, my + Math.floor(m.length / 2));
+  }
+}
+
 /** Sprite for a level feature as New York draws it (the tools' entry point; the game asks `featureSpriteIn` for its city's). */
 export const featureSprite = (f: Feature): { pix: Pix; ox: number; oy: number } => featureSpriteIn(f, NYC_LOOK);
 /** Sprite for a level feature in a city's paints. `oy` = pixels from the sprite top to the ground line. */
@@ -1206,6 +1272,7 @@ export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: num
       if (y < h + 20) return st.face;
       return INK;
     });
+    etchFace(p, x0, 16, h + 4, st.face, look.etch ?? 'deco');
     return { pix: p, ox: 0, oy: h + CURB + 1 };
   }
   if (f.kind === 'ledge' && f.step === 'setback') {

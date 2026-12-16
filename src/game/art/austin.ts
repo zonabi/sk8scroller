@@ -703,6 +703,7 @@ export const ATX_STREET: StreetPal = {
 };
 
 export const ATX_LOOK: CityLook = {
+  etch: 'star',
   haze: HAZE,
   hazeK: 0.55,
   shops: [
