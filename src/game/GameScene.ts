@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { botInput, climberInput } from '../core/bot';
 import { CFG, recordedTuning } from '../core/config';
 import { isGrindable, type Feature, type Pickup, type PickupKind, type Slope } from '../core/level';
-import { levelForXp, unlocksAt, xpFromRun } from '../core/progression';
+import { MAX_LEVEL, levelForXp, unlocksAt, xpForLevel, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, replayable, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
@@ -14,6 +14,7 @@ import { cityArt, type CityArt } from './art/cities';
 import { CARD_MIN_MS, CARD_TURN_MS, StageCard, goalLabels, stageOf, star, wrap2 } from './card';
 import { PICKUP_COLOR, checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
+import { tape } from './map';
 import { CAM_MAX, World, setupCamera } from './backdrop';
 import { InputController } from './input';
 import { bindPause, openPause, openTutorialDone } from './pause';
@@ -1642,29 +1643,76 @@ export class GameScene extends Phaser.Scene {
         return g;
       };
     this.add.rectangle(0, 0, AW, AH, PAL.ink, 0.72).setOrigin(0).setDepth(90);
-    const levelUp = (y: number): void => {
-      if (after <= before) return;
-      const names: string[] = [];
-      for (let l = before + 1; l <= after; l++) names.push(...unlocksAt(l).map(t => t.name));
-      fit(
-        graf(this, AW / 2, y + oy, `${this.skater.name} · LEVEL ${after}!` + (names.length ? `  new: ${names.join(', ')}` : ''), {
-          font: 'piece',
-          size: 20,
-          fill: [PAL.green, PAL.cyan],
-          angle: 2,
-          ephemeral: true,
-        }).setOrigin(0.5),
-      );
+    // UI-06: the results are a paper sticker like the menu's sheets — ink on paper, tape on top
+    const ink = { fill: PAL.ink, outlineWidth: 0, ephemeral: true } as const,
+      soft = { fill: 0x54406a, outlineWidth: 0, ephemeral: true } as const,
+      commas = (n: number): string => Math.round(n).toLocaleString('en-US'),
+      pw = Math.min(AW - V.safeL - V.safeR - 16, 372),
+      px = AW / 2 - pw / 2;
+    const paper = (y: number, h: number, tilt: number): Phaser.GameObjects.Graphics => {
+      const g = this.add.graphics().setDepth(95);
+      g.fillStyle(PAL.ink, 0.45).fillRoundedRect(px + 3, y + 4, pw, h, 6);
+      g.fillStyle(PAL.paper, 1).fillRoundedRect(px, y, pw, h, 6);
+      g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(px, y, pw, h, 6);
+      tape(g, px + pw * 0.16, y, 40, tilt);
+      tape(g, px + pw * 0.84, y, 40, -tilt);
+      return g;
     };
-    const score = (y: number, scale: number) =>
-      num(
-        this,
-        AW / 2,
-        y,
-        { font: 'spray', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.magenta, outlineWidth: 6 },
-        0.5,
-        '0123456789',
-      )
+    /**
+     * Whose run it was and what it did for them: the skater's level, the bar filling from where it stood to where the run left
+     * it, the xp earned, and either what the next level unlocks or — on a level-up — what this one just did.
+     */
+    const xpRow = (g: Phaser.GameObjects.Graphics, y: number): void => {
+      const up = after > before,
+        full = after >= MAX_LEVEL,
+        from = xpForLevel(after),
+        to = full ? from : xpForLevel(after + 1),
+        part = full ? 1 : (mine.xp - from) / (to - from),
+        start = up || full ? 0 : Math.max(0, (mine.xp - gained - from) / (to - from));
+      const who = graf(this, px + 10, y, `${this.skater.name}  LVL ${after}`, {
+        font: 'spray',
+        size: 14,
+        fill: up ? 0x18a860 : PAL.magenta,
+        outlineWidth: 0,
+        ephemeral: true,
+      });
+      const plus = graf(this, px + pw - 10, y + 2, `+${gained} xp`, { size: 11, ...ink }).setOrigin(1, 0);
+      const bx = px + 16 + who.textWidth,
+        bw = px + pw - 16 - plus.textWidth - bx,
+        by = y + 5;
+      g.fillStyle(0xcfc6b0, 1).fillRoundedRect(bx, by, bw, 8, 3);
+      const fill = this.add.graphics().setDepth(96),
+        bar = { k: start };
+      const drawBar = (): void => {
+        fill.clear();
+        fill.fillStyle(0x18a860, 1).fillRoundedRect(bx, by, Math.max(8, bw * bar.k), 8, 3);
+        fill.lineStyle(1, PAL.ink, 1).strokeRoundedRect(bx, by, bw, 8, 3);
+      };
+      drawBar();
+      this.tweens.add({ targets: bar, k: part, duration: 900, delay: 700, ease: 'Cubic.easeOut', onUpdate: drawBar });
+      let next = '';
+      if (up) {
+        const names: string[] = [];
+        for (let l = before + 1; l <= after; l++) names.push(...unlocksAt(l).map(t => t.name));
+        next = `LEVEL UP!${names.length ? `  new trick${names.length > 1 ? 's' : ''}: ${names.join(' + ')}` : ''}`;
+      } else if (full) next = 'top level · every trick unlocked';
+      else {
+        let what = '';
+        for (let l = after + 1; l <= MAX_LEVEL && !what; l++) {
+          const names = unlocksAt(l).map(t => t.name);
+          if (names.length) what = ` · level ${l} unlocks ${names.join(' + ')}`;
+        }
+        next = `${commas(to - mine.xp)} xp to level ${after + 1}${what}`;
+      }
+      const n = graf(this, px + 10, y + 19, next, { size: up ? 11 : 9, ...(up ? { ...ink, fill: 0x18a860 } : soft) });
+      n.setScale(Math.min(1, (pw - 20) / n.textWidth));
+      if (up) {
+        n.alpha = 0;
+        this.tweens.add({ targets: n, alpha: 1, duration: 200, delay: 1500 });
+      }
+    };
+    const score = (x: number, y: number, scale: number, fill: number | [number, number], block?: number) =>
+      num(this, x, y, { font: 'spray', size: 26, fill, block, outlineWidth: block === undefined ? 0 : 6 }, 0.5, '0123456789')
         .setText(`${total}`)
         .setScale(scale)
         .setY(y + oy);
@@ -1685,18 +1733,19 @@ export class GameScene extends Phaser.Scene {
       };
       const stars = stageStars(st, r),
         labels = goalLabels(st);
+      const old = mine.stages[st.id],
+        had = starsGot(old),
+        oldBest = old?.best ?? 0;
       if (real) {
         // each star stays earned once it has been: the title card and the skater's screen show which ones you have
-        const old = mine.stages[st.id],
-          had = starsGot(old),
-          got = stars.map((on, i) => on || had[i]);
-        mine.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(old?.best ?? 0, total), got };
+        const got = stars.map((on, i) => on || had[i]);
+        mine.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(oldBest, total), got };
         writeSave(save);
       }
       // which stage this was, on its own strip of tape clear of the piece under it
       const [n, of] = stageOf(st),
         name = fit(
-          graf(this, AW / 2, 14 + oy, `${st.name}  ·  stage ${n} of ${of}`, {
+          graf(this, AW / 2, 13 + oy, `${st.name}  ·  stage ${n} of ${of}`, {
             font: 'marker',
             size: 14,
             fill: PAL.ink,
@@ -1704,54 +1753,84 @@ export class GameScene extends Phaser.Scene {
             angle: -1.5,
           }).setOrigin(0.5),
         );
-      const g = this.add.graphics().setDepth(95),
-        tw = name.textWidth * name.scale;
-      const tape = this.add
+      const tw = name.textWidth * name.scale;
+      const strip = this.add
         .graphics()
         .setDepth(99)
-        .setPosition(AW / 2, 14 + oy)
+        .setPosition(AW / 2, 13 + oy)
         .setAngle(-1.5);
-      tape
+      strip
         .fillStyle(PAL.ink, 0.35)
         .fillRect(-tw / 2 - 8, -10, tw + 20, 25)
         .fillStyle(0xf6e7a1, 0.96)
         .fillRect(-tw / 2 - 10, -12, tw + 20, 25);
       fit(
-        graf(this, AW / 2, 67 + oy, 'STAGE CLEAR', {
+        graf(this, AW / 2, 54 + oy, 'STAGE CLEAR', {
           font: 'piece',
-          size: 44,
+          size: 36,
           fill: [PAL.green, PAL.cyan],
           block: PAL.magenta,
           angle: -3,
-          outlineWidth: 9,
+          outlineWidth: 8,
         }).setOrigin(0.5),
       );
-      // the three stars, each over what it is for: the label is as long as the stage makes it, so it wraps and shrinks to its third of the screen
-      const gap = Math.min(150, (AW - V.safeL - V.safeR - 12) / 3);
+      const top = 80 + oy,
+        g = paper(top, 170, -8);
+      // the three stars land one after another, each over what it is for. One already earned on an earlier run and missed on
+      // this one stays on the save, and is drawn here as a faint outline of itself so it is not taken for lost
+      const gap = (pw - 16) / 3;
       stars.forEach((on, i) => {
         const cx = AW / 2 + (i - 1) * gap,
-          cy = 116 + oy;
-        g.fillStyle(PAL.ink, 1).fillCircle(cx + 2, cy + 3, 21);
-        star(g, cx, cy, 18, on);
-        const lab = graf(this, cx, cy + 21, wrap2(String(labels[i] ?? ''), 16), {
-          size: 11,
-          fill: on ? PAL.white : PAL.steel,
+          cy = top + 25;
+        star(g, cx, cy, 17, false, 0xcfc6b0);
+        if (!on && had[i]) g.lineStyle(1.5, PAL.orange, 0.9).strokeCircle(cx, cy, 20);
+        if (on) {
+          const lit = this.add.graphics().setDepth(97).setPosition(cx, cy).setScale(0).setAngle(-40);
+          star(lit, 0, 0, 19, true);
+          this.tweens.add({
+            targets: lit,
+            scale: 1,
+            angle: 0,
+            duration: 260,
+            delay: 350 + i * 280,
+            ease: 'Back.easeOut',
+            onStart: () => sfx.play('pickup', 1 + i * 0.5),
+          });
+        }
+        const lab = graf(this, cx, cy + 19, wrap2(String(labels[i] ?? '') + (!on && had[i] ? ' (got before)' : ''), 16), {
+          size: 10,
+          ...(on ? ink : soft),
           align: 'center',
-          ephemeral: true,
         }).setOrigin(0.5, 0);
         lab.setScale(Math.min(1, (gap - 8) / lab.textWidth));
       });
-      score(184, 1.1);
-      fit(
-        graf(
-          this,
-          AW / 2,
-          216 + oy,
-          `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}   ·   ${r.bails} slam${r.bails === 1 ? '' : 's'}   ·   ${r.continues} restart${r.continues === 1 ? '' : 's'}${pk.length ? `   ·   ${taken}/${pk.length} pick-ups` : ''}   ·   +${gained} xp`,
-          { size: 11, ephemeral: true },
-        ).setOrigin(0.5),
-      );
-      levelUp(236);
+      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + 10, top + 72, px + pw - 10, top + 72);
+      // the score, and how it stands against this skater's best here
+      const sx = px + pw * 0.3;
+      score(sx, top + 92 - oy, 1.05, PAL.ink);
+      const record = real && total > oldBest && oldBest > 0;
+      const under = graf(
+        this,
+        sx,
+        top + 108,
+        record ? `new best!  was ${commas(oldBest)}` : oldBest > total ? `your best here: ${commas(oldBest)}` : 'points',
+        { size: 10, ...(record ? { ...ink, fill: PAL.magenta } : soft) },
+      ).setOrigin(0.5, 0);
+      under.setScale(Math.min(1, (pw * 0.56) / under.textWidth));
+      // the run in three figures
+      const figures: [string, string][] = [
+        ['time', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
+        ['slams', `${r.bails}${r.continues ? `  (${r.continues} restart${r.continues === 1 ? '' : 's'})` : ''}`],
+        ...(pk.length ? [['pick-ups', `${taken}/${pk.length}`] as [string, string]] : []),
+      ];
+      const fx = px + pw * 0.62;
+      figures.forEach(([lab, val], i) => {
+        const y = top + 78 + i * 14;
+        graf(this, fx, y, lab, { size: 10, ...soft });
+        graf(this, px + pw - 10, y, val, { size: 11, ...ink }).setOrigin(1, 0);
+      });
+      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + 10, top + 125, px + pw - 10, top + 125);
+      xpRow(g, top + 129);
     } else {
       fit(
         graf(this, AW / 2, 62 + oy, 'SLAMMED', {
@@ -1763,17 +1842,17 @@ export class GameScene extends Phaser.Scene {
           outlineWidth: 10,
         }).setOrigin(0.5),
       );
-      score(128, 1.45);
+      score(AW / 2, 124, 1.4, [PAL.yellow, PAL.orange], PAL.magenta);
       fit(
-        graf(this, AW / 2, 176 + oy, `best combo ${this.sim.s.bestCombo}   ·   ${this.sim.distance} m   ·   +${gained} xp`, {
+        graf(this, AW / 2, 160 + oy, `best combo ${commas(this.sim.s.bestCombo)}   ·   ${this.sim.distance} m`, {
           size: 12,
           ephemeral: true,
         }).setOrigin(0.5),
       );
-      levelUp(208);
+      xpRow(paper(188 + oy, 46, -6), 193 + oy);
     }
     this.time.delayedCall(500, () => {
-      const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 266;
+      const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 276;
       // after a stage is cleared, the stage after it is one tap away (the last one has none); a stage named on the URL (tools) stays put
       const next = cleared && real && !new URLSearchParams(location.search).has('stage') ? STAGES[STAGES.indexOf(st) + 1] : undefined;
       if (next) {
@@ -1789,6 +1868,8 @@ export class GameScene extends Phaser.Scene {
             writeSave(sv);
             this.scene.restart({ tutorial: false, card: true });
           });
+        // where NEXT! goes: the stage's name on a scrap under it
+        graf(this, AW / 2 + 4, by + 24, next.name, { size: 10, fill: PAL.yellow, ephemeral: true }).setOrigin(0.5);
         graf(this, AW / 2 + 128, by + 2, 'menu', { font: 'piece', size: 24, fill: PAL.white, angle: 3 })
           .setOrigin(0.5)
           .button(() => this.scene.start('menu'));
