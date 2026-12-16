@@ -198,6 +198,17 @@ class Sfx {
   /** Call once at startup. Audio starts on the first gesture after this. */
   init(muted: boolean): void {
     this.muted = muted;
+    // An iPhone's ring/silent switch mutes a web page's sound unless the page says it is playing media, as a game or a video
+    // does (his note, 2026-12-15: no sound until he turned silent mode off). Safari 16.4 and later take that through the Audio
+    // Session API; older ones, and every other browser, have no such switch to answer to or ignore this line.
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) {
+      try {
+        session.type = 'playback';
+      } catch {
+        // a browser that knows the API but not the value: leave it as it was
+      }
+    }
     const unlock = () => {
       this.ensure();
       void this.ctx?.resume();

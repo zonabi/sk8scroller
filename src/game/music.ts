@@ -370,7 +370,7 @@ export class ScorePlayer {
     private c: Ctx,
     out: AudioNode,
     private events: readonly ScoreEvent[],
-    level = 0.74,
+    level = 0.52, // his note on 0.34.0: "a bit too high" — 3 dB down
   ) {
     this.bus = c.createGain();
     this.bus.gain.value = level;

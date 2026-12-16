@@ -2,6 +2,14 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — The game's sound ignores the iPhone's silent switch (0.34.1)
+His note: "sound didn't work on phone until I turned off silent mode — I don't think I should have to do that". A web page's
+WebAudio is "ambient" to iOS and obeys the switch; `navigator.audioSession.type = 'playback'` (Safari 16.4 and later, set in
+`Sfx.init`) makes it play like a game or a video. It covers every sound in the game, not only the intro.
+**The cost:** a playback session does not mix — music playing from another app stops when the game makes its first sound.
+The mute in settings is now the only way to play silently. Would change our mind: testers who play with their own music on.
+The score's level came down 3 dB the same day (0.74 → 0.52 on its bus): "a bit too high".
+
 ## 2026-12-15 — The end of a stage is a paper sheet, and a star earned before is not shown as lost (UI-06, 0.33.0)
 - **Ink on paper, like the skater's sheet**, not white lettering over the dimmed game: it is the same information the menu
   shows (stars, best, level, next unlock), so it wears the same look, and the two read as one place.
