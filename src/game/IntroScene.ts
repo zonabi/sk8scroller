@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SH, SW, duration, renderFrame, shotAt, warmShot } from '../cine/engine';
 import { cuesOf, introScore } from '../cine/score';
-import { intro } from '../cine/scenes/intro';
+import { intro, streetMoves } from '../cine/scenes/intro';
 import { Pix } from './art/pixel';
 import { sfx } from './audio';
 import { setupCamera } from './backdrop';
@@ -14,10 +14,11 @@ const KEY = 'intro-frame';
 const STEP = 1 / 30;
 const TOTAL = duration(intro);
 /** The intro's sound, in the film's time (src/cine/score.ts): scheduled a little ahead of the picture as it plays. */
-const SCORE = introScore(cuesOf(intro.shots));
+const SCORE = introScore(cuesOf(intro.shots), streetMoves());
 
-/** The intro's score rendered offline, for the film tool (`npm run score`). */
-export const introWav = (): ReturnType<typeof sfx.scoreWav> => sfx.scoreWav(SCORE, TOTAL + 1.2);
+/** The intro's score rendered offline, for the film tool (`npm run score`). `only`: just these voices, to measure a layer by itself. */
+export const introWav = (only?: readonly string[]): ReturnType<typeof sfx.scoreWav> =>
+  sfx.scoreWav(only ? SCORE.filter(e => only.includes(e.v)) : SCORE, TOTAL + 1.2);
 
 /**
  * Does the opening play on this launch? Every normal launch, yes. Not when the URL is driving the game

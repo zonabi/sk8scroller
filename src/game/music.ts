@@ -292,6 +292,70 @@ export const VOICES: Record<Voice, Play> = {
     n.stop(t + d + 0.1);
     keep(n);
   },
+  // ---- what the skaters do on the street: the game's own sounds, re-made here so a film can place them to the frame ----
+  // leaving the ground: a short rush of air going up, and the wheels letting go. `f`: how high-pitched (1 = a hop)
+  hop: (c, o, t, e) => {
+    const g = e.g ?? 1,
+      k = e.f ?? 1;
+    burst(c, env(c, o, t, 0.6 * g, 0.11, 0.004), t, 'highpass', 1500 * k, 4200 * k, 0.7, 0.11);
+    osc(c, env(c, o, t, 0.5 * g, 0.1, 0.003), t, 'triangle', 200 * k, 460 * k, 0.1);
+  },
+  // wheels meeting the pavement again: a thud and the clack of two frames
+  land: (c, o, t, e) => {
+    const g = e.g ?? 1;
+    osc(c, env(c, o, t, 0.9 * g, 0.12, 0.002), t, 'sine', 170, 70, 0.1);
+    burst(c, env(c, o, t, 0.8 * g, 0.05, 0.001), t, 'bandpass', 900, 500, 0.8, 0.05);
+    burst(c, env(c, o, t + 0.035, 0.5 * g, 0.04, 0.001), t + 0.035, 'bandpass', 1300, 800, 1, 0.04);
+  },
+  // a grind held for `d`: a scrape (`cut` is where it sits: steel high, a planter's edge low), and on steel a ring. `f` shifts its pitch
+  grind: (c, o, t, e, keep) => {
+    const d = Math.max(0.08, e.d ?? 0.5),
+      k = e.f ?? 1,
+      at = (e.cut ?? 3000) * k,
+      steel = (e.cut ?? 3000) > 2000,
+      n = noise(c, t, true),
+      f = c.createBiquadFilter(),
+      a = c.createGain();
+    f.type = 'bandpass';
+    f.Q.value = steel ? 5 : 1.6;
+    f.frequency.setValueAtTime(at * 0.9, t);
+    f.frequency.linearRampToValueAtTime(at * 1.1, t + d);
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(0.45 * (e.g ?? 1), t + 0.02);
+    a.gain.setValueAtTime(0.45 * (e.g ?? 1), t + d - 0.03);
+    a.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.03);
+    n.connect(f);
+    f.connect(a);
+    a.connect(o);
+    n.stop(t + d + 0.1);
+    keep(n);
+    if (steel) {
+      const ring = c.createGain();
+      ring.gain.value = 0.035;
+      ring.connect(a);
+      osc(c, ring, t, 'square', 2140 * k, 2140 * k, d + 0.05);
+      osc(c, ring, t, 'square', 3210 * k, 3210 * k, d + 0.05);
+    }
+  },
+  // four pairs of skates rolling: the game's roll loop, steady, for as long as they are on the ground
+  wheels: (c, o, t, e, keep) => {
+    const d = e.d ?? 4,
+      n = noise(c, t, true),
+      f = c.createBiquadFilter(),
+      a = c.createGain();
+    f.type = 'bandpass';
+    f.Q.value = 0.8;
+    f.frequency.value = 760;
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(0.17 * (e.g ?? 1), t + 0.4);
+    a.gain.setValueAtTime(0.17 * (e.g ?? 1), t + Math.max(0.5, d - 0.15));
+    a.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.6, d));
+    n.connect(f);
+    f.connect(a);
+    a.connect(o);
+    n.stop(t + d + 0.2);
+    keep(n);
+  },
   // the dust on the record, the whole way through
   crackle: (c, o, t, e, keep) => {
     const d = e.d ?? 30,
@@ -399,7 +463,7 @@ export class ScorePlayer {
         late = filmTime - e.t;
       if (late <= 0.03) VOICES[e.v](this.c, this.to(e.v), now + Math.max(0.005, -late), e, this.keep);
       // joined part way through (the sound came on after the film started): a bed carries on from here, a hit that has gone is gone
-      else if (e.d !== undefined && e.d - late > 0.3 && (e.v === 'crackle' || e.v === 'hum'))
+      else if (e.d !== undefined && e.d - late > 0.3 && (e.v === 'crackle' || e.v === 'hum' || e.v === 'wheels'))
         VOICES[e.v](this.c, this.bus, now + 0.005, { ...e, d: e.d - late }, this.keep);
     }
   }

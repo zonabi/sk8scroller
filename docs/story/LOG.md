@@ -1,5 +1,20 @@
 # Session log (newest first)
 
+## 2026-12-15 (23:30) — His notes on 0.34.0 in the game; the street gets its effects (branch `intro-street-sfx`, for review)
+
+**His notes after hearing it on his phone:** the level "a bit too high"; no sound until he turned the phone's silent mode
+off ("I don't think I should have to do that"); and "when we show them cruising the city together — add in sound effects
+there, their jumps, landing, railing, etc."
+- **On main at once (0.34.1), not picture or music:** the score 3 dB down, and the page asks iOS for a playback audio
+  session so the silent switch no longer mutes the game (DECISIONS: it also stops other apps' music).
+- **For his review first (branch `intro-street-sfx`):** what the four do in S09, heard. `streetMoves()` in the scene reads
+  every hop, lock, pop, landing, the kicker, CRUZ's turn and the four launches off the same tracks the picture is drawn
+  from (38 moves), so sound and picture cannot drift; the score puts a voice on each: wheels under the whole street until
+  the last of them is in the air, a rush of air on a hop, a thud and clack on a landing, a scrape for each grind as long as
+  it lasts — steel high with a ring, a planter's edge low, each skater's pitched a little apart so four on the rail are four.
+  After the beat cuts for the jump, the last pops, landings and the four launches are all there is. Measured: the effects
+  sit 9–12 dB under the music through the street (they were 16–18 under before being raised): present, not on top. His ear.
+
 ## 2026-12-15 (night) — Score revision 2 approved and merged (0.34.0)
 
 **His word on the video:** "Nice, approved, lets merge it in." On main and the testers' build as 0.34.0. Heard by him on the video only: in the game, on a phone's speaker, the level against the game's own effects and the silent start before the first tap are still his to judge. Not asked yet: a loop for the menu, and whether 90 a minute stays.

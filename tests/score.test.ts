@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BAR, BEAT, cuesOf, hz, introScore } from '../src/cine/score';
+import { intro, streetMoves } from '../src/cine/scenes/intro';
 
 // the intro's shots as they stood at revision 8 (35.9 s): the score reads only ids and lengths
 const SHOTS = [
@@ -60,9 +61,44 @@ describe("the intro's score (src/cine/score.ts)", () => {
     expect(at('kick', 30.9)).toBe(true);
     expect(ev.filter(e => e.v === 'chop' && Math.abs(e.t - 30.9) < 0.002).length).toBe(4);
   });
+  it('puts a sound on what the skaters do on the street, where the picture has it', () => {
+    const moves = [
+      { s: 2.76, who: 0, kind: 'hop' as const },
+      { s: 2.95, who: 0, kind: 'lock' as const, len: 0.58, rail: true },
+      { s: 3.8, who: 0, kind: 'land' as const },
+      { s: 4.2, who: 2, kind: 'lock' as const, len: 0.52 },
+      { s: 12.3, who: 0, kind: 'jump' as const },
+    ];
+    const sfx = introScore(cues, moves),
+      has = (v: string, t: number): boolean => sfx.some(e => e.v === v && Math.abs(e.t - t) < 0.002);
+    expect(has('hop', 17.9 + 2.76)).toBe(true);
+    expect(has('land', 17.9 + 3.8)).toBe(true);
+    const steel = sfx.find(e => e.v === 'grind' && Math.abs(e.t - (17.9 + 2.95)) < 0.002),
+      stone = sfx.find(e => e.v === 'grind' && Math.abs(e.t - (17.9 + 4.2)) < 0.002);
+    expect(steel?.d).toBeCloseTo(0.58);
+    expect(steel!.cut!).toBeGreaterThan(stone!.cut!); // steel rings high, a planter's edge scrapes low
+    expect(steel!.f).not.toBe(stone!.f); // each skater's grind sits apart
+    const wheels = sfx.find(e => e.v === 'wheels');
+    expect(wheels?.t).toBeCloseTo(17.9);
+    expect(wheels?.d).toBeCloseTo(12.3); // rolling until the last of them leaves the ground
+    expect(ev.some(e => ['hop', 'land', 'grind', 'wheels'].includes(e.v))).toBe(false); // none without the scene's moves
+  });
   it('follows a retime: a longer first shot moves everything after it', () => {
     const later = introScore(cuesOf(SHOTS.map(s => (s.id === 'S01' ? { ...s, dur: s.dur + 1 } : s))));
     expect(later.some(e => e.v === 'clank' && Math.abs(e.t - (16.5 + 0.6)) < 0.002)).toBe(true);
+  });
+  it('reads the street off the scene: every skater rides something of their own, then the rail, then jumps', () => {
+    const m = streetMoves();
+    for (let i = 1; i < m.length; i++) expect(m[i].s).toBeGreaterThanOrEqual(m[i - 1].s);
+    for (let who = 0; who < 4; who++) {
+      const locks = m.filter(x => x.who === who && x.kind === 'lock');
+      expect(locks.length).toBe(2);
+      expect(locks[1].rail).toBe(true);
+      expect(locks[1].len!).toBeGreaterThan(2);
+      expect(m.filter(x => x.who === who && x.kind === 'jump').length).toBe(1);
+    }
+    // and the real scene's shots are the ones the cue tests above assume
+    expect(cuesOf(intro.shots).total).toBeCloseTo(cues.total);
   });
   it('knows its notes', () => {
     expect(hz('A4')).toBeCloseTo(440);

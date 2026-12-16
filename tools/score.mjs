@@ -1,6 +1,7 @@
 // The intro's score as sound, for his ears: renders it offline in headless Chrome exactly as the game would play it (same
 // voices, same compressor), writes a WAV, says what it measures, and — given a film — lays it under the picture.
 //   npm run score                                   → docs/story/video/intro-score.wav and its levels
+//   npm run score -- --only hop,land,grind,wheels --out /tmp/fx.wav   → one layer by itself, to measure it against the rest
 //   npm run score -- --video docs/story/video/intro.mp4   → also docs/story/video/intro-sound.mp4 (film it first: npm run film)
 // The measurements are what can be checked without hearing it: nothing clips, nothing is silent, how much of the energy a
 // phone's speaker can play (above 200 Hz), and how loud each stretch of the film is. How it SOUNDS is his to judge.
@@ -26,7 +27,8 @@ const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 await page.goto('http://localhost:4178/?nointro');
 await page.waitForFunction(() => typeof window.__sk8score === 'function', { timeout: 60000 });
-const { b64, peak, rms, rate } = await page.evaluate(() => window.__sk8score());
+const only = opt('only')?.split(','); // e.g. --only hop,land,grind,wheels: one layer by itself, to measure it
+const { b64, peak, rms, rate } = await page.evaluate(o => window.__sk8score(o), only);
 await browser.close();
 await server.close();
 if (errors.length) {

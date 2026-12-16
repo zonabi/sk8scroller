@@ -36,7 +36,11 @@ export type Voice =
   | 'crash'
   | 'crackle'
   | 'hum'
-  | 'roll';
+  | 'roll'
+  | 'hop'
+  | 'land'
+  | 'grind'
+  | 'wheels';
 export interface ScoreEvent {
   /** Seconds into the scene. */
   t: number;
@@ -82,6 +86,18 @@ export function cuesOf(shots: readonly { id: string; dur: number }[]): Cues {
   return { at, total: t };
 }
 
+/**
+ * Something a skater does on the street (S09) that can be heard, `s` seconds into that shot. The scene works these out from
+ * the tracks its picture is drawn from (`streetMoves` in scenes/intro.ts); the score only places a sound on each.
+ */
+export interface StreetMove {
+  s: number;
+  who: number;
+  kind: 'hop' | 'lock' | 'land' | 'kick' | 'turn' | 'jump';
+  len?: number;
+  rail?: boolean;
+}
+
 export const BPM = 90,
   BEAT = 60 / BPM,
   BAR = BEAT * 4;
@@ -90,7 +106,7 @@ const SWING = 0.64;
 /** The snare sits behind the beat by this much, seconds: played, not programmed. */
 const LATE = 0.014;
 
-export function introScore(c: Cues): ScoreEvent[] {
+export function introScore(c: Cues, street: readonly StreetMove[] = []): ScoreEvent[] {
   const ev: ScoreEvent[] = [],
     add = (t: number, v: Voice, o: Omit<ScoreEvent, 't' | 'v'> = {}): void => {
       if (t >= 0 && t < c.total) ev.push({ t, v, ...o });
@@ -233,6 +249,27 @@ export function introScore(c: Cues): ScoreEvent[] {
   add(stop + LATE, 'snare', { g: 0.9 });
   chop(stop, 'G7', BEAT * 0.5, 1);
   add(stop, 'bass', { f: hz('G1'), d: BEAT * 0.5 });
+
+  // ---- S09, what the four are doing (his note, 2026-12-15: "add in sound effects there, their jumps, landing, railing") ----
+  // wheels under the whole street until the last of them is off the ground; then each hop, lock, grind, pop and landing where
+  // the picture has it. Each skater's grind is pitched a little apart so four on one rail are four, not one loud one.
+  if (street.length) {
+    const air = street.filter(m => m.kind === 'jump').map(m => m.s),
+      gone = air.length ? Math.max(...air) : S.S10 - S.S09;
+    add(S.S09, 'wheels', { d: gone, g: 1 });
+    for (const m of street) {
+      const t = S.S09 + m.s;
+      if (m.kind === 'hop') add(t, 'hop', { g: 0.8 });
+      else if (m.kind === 'jump') add(t, 'hop', { g: 1.15, f: 1.25 });
+      else if (m.kind === 'land') add(t, 'land', { g: 1 });
+      else if (m.kind === 'kick') add(t, 'land', { g: 0.5 });
+      else if (m.kind === 'turn') add(t, 'hop', { g: 0.45, f: 0.8 });
+      else if (m.kind === 'lock') {
+        add(t, m.rail ? 'clank' : 'rim', { g: m.rail ? 0.4 : 1 });
+        add(t, 'grind', { d: m.len ?? 0.5, f: 1 + (m.who - 1.5) * 0.09, cut: m.rail ? 3000 : 1500, g: 1 });
+      }
+    }
+  }
 
   // ---- S10: the freeze. Everything at once, held; a hit again when the crew's name lands (0.3 of the shot) ----
   const d10 = S.S11 - S.S10;

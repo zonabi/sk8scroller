@@ -454,6 +454,50 @@ const slot9 = (i: number, s: number): number => {
     P.sway[0] * (Math.sin(w) + 0.5 * Math.sin(w * 2.3 + i)) * ramp01(s, 1.6, 3.2, 'io') * (1 - 0.6 * ramp01(s, 7.8, 8.8, 'io'))
   );
 };
+/**
+ * What the four do on the street that can be heard, with the second of the shot it happens: read off the same tracks the
+ * picture is drawn from (`leadX`, `slot9`, each one's LINES and the jump), so the sound cannot drift from what is seen.
+ * `who` is the place in CAST. `hop`: leaves the ground for something; `lock`: lands on it and grinds for `len` seconds
+ * (`rail`: steel, otherwise a planter's edge or an awning's bar); `land`: back on the street; `kick`: up the kicker;
+ * `turn`: CRUZ to fakie; `jump`: the launch off the rail at the end (nobody lands in the shot).
+ */
+export interface StreetMove {
+  s: number;
+  who: number;
+  kind: 'hop' | 'lock' | 'land' | 'kick' | 'turn' | 'jump';
+  len?: number;
+  rail?: boolean;
+}
+export function streetMoves(): StreetMove[] {
+  const out: StreetMove[] = [],
+    STEP = 1 / 240,
+    xOf = (i: number, s: number): number => leadX(s) - slot9(i, s);
+  PARTS9.forEach((P, i) => {
+    const leave = JUMP_AT + P.jump[0]; // from here on they are in the air off the rail
+    /** The second skater i passes x, or -1 if not before the jump. */
+    const when = (x: number): number => {
+      for (let s = STEP; s < leave; s += STEP) if (xOf(i, s - STEP) <= x && xOf(i, s) > x) return s;
+      return -1;
+    };
+    for (const L of P.lines) {
+      const [t0, t1, t2, t3] = [L.x0, L.x1, L.x2, L.x3].map(when);
+      if (t0 >= 0) out.push({ s: t0, who: i, kind: 'hop' });
+      if (t1 >= 0) out.push({ s: t1, who: i, kind: 'lock', len: (t2 >= 0 ? t2 : leave) - t1, rail: L === RAIL9 || L.h === LOW9.h });
+      if (t2 >= 0) out.push({ s: t2, who: i, kind: 'hop' });
+      if (t3 >= 0) out.push({ s: t3, who: i, kind: 'land' });
+    }
+    if (i === 1) {
+      const k = when(KICK9.x);
+      if (k >= 0) out.push({ s: k, who: i, kind: 'kick' });
+    }
+    if (i === 0) {
+      const t = when(FAKIE9.from);
+      if (t >= 0) out.push({ s: t, who: i, kind: 'turn' });
+    }
+    if (leave < DUR9) out.push({ s: leave, who: i, kind: 'jump' });
+  });
+  return out.sort((a, b) => a.s - b.s);
+}
 const fk = (sk: SkaterDef, n: number): Pix => once(`fk|${sk.id}|${n}`, () => drawFakie(sk, n));
 /** A pose done fakie: the game's own fakie version (head turned toward travel), to be drawn mirrored. */
 const ffr = (sk: SkaterDef, pose: PoseName): Pix => once(`fg|${sk.id}|${pose}`, () => drawSkater(sk, POSES[pose], true));
