@@ -19,6 +19,7 @@
     "cities": "tsx tools/cities.ts",
     "mockups": "tsx tools/mockups.ts",
     "film": "tsx tools/film.ts",
+    "score": "npm run build && node tools/score.mjs",
     "review": "tsx tools/review.ts",
     "bake": "tsx tools/bake.ts",
     "golden": "tsx tools/golden.ts",

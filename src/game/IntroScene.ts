@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { SH, SW, duration, renderFrame, shotAt, warmShot } from '../cine/engine';
+import { cuesOf, introScore } from '../cine/score';
 import { intro } from '../cine/scenes/intro';
 import { Pix } from './art/pixel';
+import { sfx } from './audio';
 import { setupCamera } from './backdrop';
 import { firstDraw } from './loading';
 import { graf, uiPerf } from './ui';
@@ -11,6 +13,11 @@ const KEY = 'intro-frame';
 /** The cutscene is painted in software (src/cine), so it runs at a film-like 30 pictures a second, not 60. */
 const STEP = 1 / 30;
 const TOTAL = duration(intro);
+/** The intro's sound, in the film's time (src/cine/score.ts): scheduled a little ahead of the picture as it plays. */
+const SCORE = introScore(cuesOf(intro.shots));
+
+/** The intro's score rendered offline, for the film tool (`npm run score`). */
+export const introWav = (): ReturnType<typeof sfx.scoreWav> => sfx.scoreWav(SCORE, TOTAL + 1.2);
 
 /**
  * Does the opening play on this launch? Every normal launch, yes. Not when the URL is driving the game
@@ -38,6 +45,7 @@ export class IntroScene extends Phaser.Scene {
   private warmed = 0;
   private frames = 0;
   private leaving = false;
+  private soundHint: { alpha: number } | null = null;
   constructor() {
     super('intro');
   }
@@ -63,6 +71,16 @@ export class IntroScene extends Phaser.Scene {
     // skip: small and out of the way, but a thumb-sized target
     const skip = graf(this, AW - 10 - V.safeR, AH - 7 - V.safeB, 'skip >>', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(1, 1);
     skip.alpha = 0.75;
+    // a browser plays no sound before the first tap or key of a visit, so the first launch starts silent: say how to get it
+    this.soundHint = null;
+    if (!sfx.audible && !sfx.isMuted) {
+      const hint = graf(this, 10 + V.safeL, AH - 7 - V.safeB, 'tap for sound', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(
+        0,
+        1,
+      );
+      hint.alpha = 0.75;
+      this.soundHint = hint;
+    }
     const leave = (): void => this.leave();
     this.add
       .zone(AW - 120 - V.safeR, AH - 48 - V.safeB, 120 + V.safeR, 48 + V.safeB)
@@ -73,13 +91,15 @@ export class IntroScene extends Phaser.Scene {
     // the title card says TAP TO ROLL: from there on, a tap anywhere goes to the menu
     const last = TOTAL - intro.shots[intro.shots.length - 1].dur;
     this.input.on('pointerdown', () => {
-      if (this.time_ >= last) this.leave();
+      if (this.time_ >= last) this.leave(true);
     });
   }
 
-  private leave(): void {
+  /** `ended`: the film ran out, as against being skipped — then its last hit is left to ring into the menu. */
+  private leave(ended = false): void {
     if (this.leaving) return;
     this.leaving = true;
+    sfx.scoreStop(ended);
     this.scene.start('menu');
   }
 
@@ -102,8 +122,13 @@ export class IntroScene extends Phaser.Scene {
     // the first frames after boot can be long: don't let them eat the opening shot
     this.time_ += this.frames < 3 ? 0 : Math.min(0.1, dt / 1000);
     if (this.time_ >= TOTAL) {
-      this.leave();
+      this.leave(true);
       return;
+    }
+    sfx.scorePump(SCORE, this.time_);
+    if (this.soundHint && sfx.audible) {
+      this.soundHint.alpha = 0;
+      this.soundHint = null;
     }
     if (this.time_ - this.drawn >= STEP - 0.002) {
       this.paint(this.time_);

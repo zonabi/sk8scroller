@@ -9,3 +9,4 @@ ios/App/App/public
 .env.*.local
 collector/.wrangler
 Claude outputs
+docs/story/video
