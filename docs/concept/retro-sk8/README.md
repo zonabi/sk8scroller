@@ -107,17 +107,21 @@ Per the project's conventions the logo should be **painted in code at boot** lik
 hand-drawn sheets, shipped under `public/assets/` with a relative path. UI is drawn at canvas resolution: give the texture
 nearest-neighbour filtering and place it at whole device pixels.
 
-## Open, for him
+## Answered by him (2026-12-16, 00:48)
 
-1. **The skater's screen** was not designed. The picked name tag sits top-left there, where the logo now goes, and its title slot
-   was a thin strip. Options to mock first: the mark alone, small, in the bar; or the logo top-left and the tag moved down.
-2. **The tagline "grind the city"** is absent from every mockup; he did not say to drop it.
-3. **Hand-drawn RETRO caps** (above).
-4. **Title card, pause, how-to card, results sheet**: none carries the name today as far as was checked; say if the logo should
+- **The skater's screen needs no mockup first**: "implementation can probably deduce how it should look". Work it out from the
+  crew screen's top bar (logo top left, best score beside it, settings / intro top right) and move the picked tag and what hangs
+  off it down to make room; show him the result in `npm run menu` stills after building, as with any visual change.
+- **The tagline "grind the city" goes**: "remove 'grind the city'".
+
+## Still open, for him
+
+1. **Hand-drawn RETRO caps** (above): do it as part of the build; he has not seen them yet.
+2. **Title card, pause, how-to card, results sheet**: none carries the name today as far as was checked; say if the logo should
    appear on any.
-5. **App icon**: `mark-*.png` on a colour was shown once (round 1) and not discussed since. Sunset behind the mark is the obvious try.
-6. **The loading screen's drips and slap**: the mockup has neither. Keep the slap on the logo?
-7. **How far the rename goes**: title and docs only, or also the repo, the address and the package name (see the warning above).
+3. **App icon**: `mark-*.png` on a colour was shown once (round 1) and not discussed since. Sunset behind the mark is the obvious try.
+4. **The loading screen's drips and slap**: the mockup has neither. Keep the slap on the logo?
+5. **How far the rename goes**: title and docs only, or also the repo, the address and the package name (see the warning above).
 
 ## Suggested order for the build
 
@@ -125,7 +129,7 @@ nearest-neighbour filtering and place it at whole device pixels.
 2. Menu: top bar and logo on all three layouts, tags in crew colours, cards moved down. `npm run menu`, `npm run phone`.
 3. Intro S11 and the loading screen. `npm run board -- intro --at 35.2`, `npm run shots`.
 4. The name in text: page title, how-to card, docs, `package.json` if he says so.
-5. The skater's screen, after a mockup he approves.
+5. The skater's screen, worked out from the crew screen's bar (he waived a mockup first); stills to him afterwards.
 
 All of it is view only (`src/game`, `src/cine`, `index.html`): no rule changes, so recordings must still replay
 (`npm run check`), and `npm run perf` and `npm run qa` apply as for any change under `src/game/`.
