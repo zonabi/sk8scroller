@@ -104,6 +104,9 @@ const X_N = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'];
 const HYPE = [PAL.white, PAL.white, PAL.cyan, PAL.green, PAL.yellow, PAL.orange, PAL.pink];
 
 /** Thin presentation layer: feeds input to the Sim, draws its state, reacts to its events. No rules here. */
+/** A ledge set back against the wall (`step: 'setback'`): you roll past in front of it, so it is drawn behind what stands on the street's line. */
+const recessed = (f: Feature): boolean => f.kind === 'ledge' && f.step === 'setback';
+
 export class GameScene extends Phaser.Scene {
   private sim!: Sim;
   private skater!: SkaterDef;
@@ -1327,6 +1330,8 @@ export class GameScene extends Phaser.Scene {
         // the higher of two overlapping decks stands further back: drawn behind the lower one and a shade darker
         const t = featureTexture(this, f, this.city, this.stageArt),
           back = this.decksInFront(f);
+        // a recessed ledge stands back against the wall (his note, 2026-12-16: one was drawn over the posts of the rail in
+        // front of it): behind every deck on the street's line, in front of the shops, and it puts no deck behind itself
         // a shop is part of the back wall: behind every other deck, and shaded in its own art
         // …and so is an apartment block with its fire escape (T-29), which stands behind the shops
         const shop = f.skin === 'awning' || f.skin === 'fireescape';
@@ -1336,7 +1341,9 @@ export class GameScene extends Phaser.Scene {
             this.add
               .image(0, 0, t.key)
               .setOrigin(0)
-              .setDepth(f.skin === 'fireescape' ? (f.block?.stack && f.block.stack[0] !== f ? 5.5 : 5) : shop ? 6 : 10 - back)
+              .setDepth(
+                f.skin === 'fireescape' ? (f.block?.stack && f.block.stack[0] !== f ? 5.5 : 5) : shop ? 6 : recessed(f) ? 6.5 : 10 - back,
+              )
               .setTint(shop ? 0xffffff : BACK_TINT[back]),
           ),
           ox: t.ox,
@@ -1481,7 +1488,7 @@ export class GameScene extends Phaser.Scene {
     const top = Math.max(f.h, f.h2 ?? f.h);
     let n = 0;
     for (const o of this.sim.level.features)
-      if (o !== f && isGrindable(o) && Math.max(o.h, o.h2 ?? o.h) < top - 8 && o.x < f.x + f.w && o.x + o.w > f.x) n++;
+      if (o !== f && isGrindable(o) && !recessed(o) && Math.max(o.h, o.h2 ?? o.h) < top - 8 && o.x < f.x + f.w && o.x + o.w > f.x) n++;
     return Math.min(2, n);
   }
 

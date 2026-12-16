@@ -37,6 +37,8 @@ let lastMode: Mode = 'crew';
 const LAB = 'lab';
 const commas = (n: number): string => Math.round(n).toLocaleString('en-US');
 const TILT = [-4, 3, -2, 4];
+/** A name tag's width, art units at scale 1. */
+const CW_ = 122;
 
 /** Lettering and shapes that are thrown away and made again together (the skater's sheet, the stage tickets). */
 class Bundle {
@@ -105,9 +107,17 @@ export class MenuScene extends Phaser.Scene {
     // UI-08 (his note, 2026-12-15): the small lettering — links, labels, figures' captions — was too small on a phone either way up
     const fl = (n: number): number => (big ? Math.round(n * 1.6) : n);
     const sp = tall && !big ? room - 660 : 0;
-    const cardK = !big ? (tall ? 0.9 : 1) : tall ? Math.max(0.9, Math.min(1.45, (room - 330) / 264)) : 1.28;
-    const onK = big ? 1.06 : 1.12;
-    const CW = 122,
+    // the size of a tag on the crew screen. All four are the same size (his note, 2026-12-16: "no need for one card to be bigger
+    // anymore"), with room between them and to the screen's edges: upright the pair is fitted to the width as well as the height
+    const cardK = !big
+      ? tall
+        ? 0.9
+        : 0.94
+      : tall
+        ? Math.max(0.9, Math.min(1.36, (room - 350) / 264, (AW - 2 * 24 - 18) / (2 * CW_)))
+        : 1.18;
+    const EDGE = tall ? 16 : 20; // the skater's screen: clear of the screen's edge by this much (plus the notch)
+    const CW = CW_,
       CH = 132;
     // UI-09: the logo, top left on both screens. One logo pixel is one art unit (Z canvas pixels: a whole number), and each
     // layout has the size drawn for it: 72 upright, 56 on a phone held sideways, 64 on a desktop or a tablet sideways.
@@ -119,25 +129,25 @@ export class MenuScene extends Phaser.Scene {
 
     // the crew screen
     const rowsTop = top + 186,
-      rowH = CH * cardK + 10,
+      rowH = CH * cardK + 18,
       under = rowsTop + 2 * rowH,
       slack = tall && big ? Math.max(0, room - (under - top) - 110) : 0;
     const crew = {
       card: (i: number): [number, number] =>
         tall
           ? big
-            ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 6), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH]
+            ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 9), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH]
             : [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (CH + sp * 0.1)]
           : wide
-            ? [cx + (i - 1.5) * (CW * cardK + 14), 182]
-            : [cx - 222 + i * 148, 190],
+            ? [cx + (i - 1.5) * (CW * cardK + 30), 182]
+            : [cx + (i - 1.5) * 150, 190],
       // sideways, HOW TO PLAY is to the left of SKATE! (his note) and the pair is centred; upright it is under it
       skate: (tall ? [cx, big ? under + 34 + slack * 0.4 : top + 486 + sp * 0.5, 1] : [cx + (wide ? 84 : 70), wide ? 308 : 300, 1]) as [
         number,
         number,
         number,
       ],
-      how: (tall ? [cx, big ? under + 92 + slack * 0.75 : top + 552 + sp * 0.68] : [cx - (wide ? 118 : 96), wide ? 310 : 302]) as [
+      how: (tall ? [cx, big ? under + 92 + slack * 0.75 : top + 552 + sp * 0.68] : [cx - (wide ? 146 : 120), wide ? 310 : 302]) as [
         number,
         number,
       ],
@@ -151,14 +161,19 @@ export class MenuScene extends Phaser.Scene {
       fanA = [6, 12, 18];
     // the picked tag sits under the logo
     const pTop = logoY + logoH + (tall ? 8 : 7),
-      pX = 12 + L + 61 * pk,
+      pX = EDGE - 2 + L + 61 * pk,
       pY = pTop + 66 * pk,
       fanRight = pX + fanX[2] + 82 * fk; // right edge of the last tag in the fan, turned
     const sheet = tall
-      ? { x: fanRight + 8, y: pTop, w: AW - 10 - R - (fanRight + 8), h: AW - 10 - R - (fanRight + 8) < 190 ? CH * pk + 14 : 98 }
-      : { x: 12 + L, y: pY + 66 * pk + 12, w: fanRight - 12 - L, h: Math.min(big ? 112 : 94, AH - 8 - V.safeB - (pY + 66 * pk + 12)) };
-    const mapX = tall ? 10 + L : fanRight + 14,
-      mapW = AW - (tall ? 10 : 12) - R - mapX,
+      ? { x: fanRight + 10, y: pTop, w: AW - EDGE - R - (fanRight + 10), h: AW - EDGE - R - (fanRight + 10) < 190 ? CH * pk + 14 : 98 }
+      : {
+          x: EDGE - 2 + L,
+          y: pY + 66 * pk + 12,
+          w: fanRight - (EDGE - 2) - L,
+          h: Math.min(big ? 112 : 94, AH - (wide ? 10 : 12) - V.safeB - (pY + 66 * pk + 12)),
+        };
+    const mapX = tall ? EDGE + L : fanRight + 22,
+      mapW = AW - EDGE - R - mapX,
       chipH = big ? 58 : 46,
       labelH = (big ? 20 : 14) + 4;
     let mapY: number, mapH: number, skateY: number, howY: number;
@@ -180,8 +195,8 @@ export class MenuScene extends Phaser.Scene {
     }
     const chipY = mapY + mapH + labelH + 6;
     const skaterScreen = {
-      skate: (tall ? [cx, skateY, 0.9] : [mapX + mapW / 2 + 74, skateY, 0.82]) as [number, number, number],
-      how: (tall ? [cx, howY] : [mapX + mapW / 2 - 84, howY]) as [number, number],
+      skate: (tall ? [cx, skateY, 0.9] : [mapX + mapW / 2 + 80, skateY, 0.82]) as [number, number, number],
+      how: (tall ? [cx, howY] : [mapX + mapW / 2 - 104, howY]) as [number, number],
     };
 
     // ---------- the pieces ----------
@@ -656,7 +671,7 @@ export class MenuScene extends Phaser.Scene {
         if (mode === 'crew') {
           const [x, y] = crew.card(i);
           this.spots[`card:${SKATERS[i].id}`] = [x, y];
-          place2(c, x, y - (on ? 8 : 0), anim, { scale: (on ? onK : 0.94) * cardK, angle: on ? 0 : TILT[i] }, anim ? 30 * i : 0);
+          place2(c, x, y - (on ? 8 : 0), anim, { scale: cardK, angle: on ? 0 : TILT[i] }, anim ? 30 * i : 0);
           c.setDepth(on ? 60 : 50);
         } else if (on) {
           place2(c, pX, pY, anim, { scale: pk, angle: -2 });

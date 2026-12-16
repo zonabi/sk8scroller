@@ -758,7 +758,8 @@ const s11: Shot = {
       .forEach(e => e.it.draw());
     const slam = ramp01(c.t, 0.04, 0.16, 'back');
     // UI-09: the title is the logo, centred, slammed on like the name it replaced; the line under it is gone (his note)
-    out.push({ pix: logo(96), x: SW / 2, y: 62, scale: lerp(2.6, 1, slam), space: 'screen' });
+    // (2026-12-16, his note: "shrink logo a bit more on title screen": the 72 in place of the 96)
+    out.push({ pix: logo(72), x: SW / 2, y: 52, scale: lerp(2.6, 1, slam), space: 'screen' });
     if (c.t > 0.45 && Math.floor(c.s * 3) % 2 === 0)
       out.push({ pix: label('TAP TO ROLL', 2, INK, 0x3dff8f), x: SW / 2, y: 184, space: 'screen' });
     return out;

@@ -2,6 +2,22 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-16 — A recessed ledge is drawn behind the rail in front of it; room on the menu; the app icon (0.35.1)
+- **Depth.** His note: a recessed ledge "renders in front of the rail, when clearly the rail is in front". The stacked-deck
+  rule (the higher of two overlapping decks is further back and a shade darker) was written before ledges could be set back
+  against the wall (T-32b/e): it put a 48-high rail behind the 16-high recessed ledge under it, posts and all. Now a recessed
+  ledge is drawn at depth 6.5 — behind every deck on the street's line, in front of the shops — and no longer counts as a deck
+  in front of anything, so the rail keeps its own brightness too (`recessed()` in `GameScene.ts`). Looks only. Five pairs on
+  the six stages (nyc3 ×2, atx2, atx3 and one on a hill). A *blocking* ledge under a rail is unchanged: it is on the street's line.
+- **Menu spacing.** His note: things ride too close to edges and to each other, and no tag need be bigger. The crew's tags are
+  one size (desktop 0.94, phone sideways 1.18, upright fitted to width and height), pitch 150 on a desktop; the picked one is
+  still lifted 8 px and straightened, because the arrow keys need something to show where they are. The skater's screen keeps
+  `EDGE` (20 sideways, 16 upright) from the screen's edge. The top bar's own margins are the approved mockup's and were left.
+- **App icon.** The mark alone (cut from the logo's own pixels, `src/game/art/mark.ts`, not bundled into the game) on the
+  banner's fade over the whole square, with a block shadow; `npm run icon` writes three committed files, each on its own grid
+  at a whole multiple (128×4, 96×2, 90×2). Full-bleed and square because iOS cuts the corners itself.
+- **Intro title:** the 72 logo, centre at y 52 (was the 96 at 62).
+
 ## 2026-12-16 — RETRO SK8: how the logo is kept and shown (UI-09, 0.35.0)
 - **The logo is pixel rows in code, one picture per size** (`src/game/art/logo.ts`: 96, 72, 64, 56), not a PNG and not one
   picture scaled: a pixel logo scaled by anything but a whole number smears, and the art convention is "painted in code at
