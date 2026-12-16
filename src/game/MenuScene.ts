@@ -173,7 +173,7 @@ export class MenuScene extends Phaser.Scene {
       skateY = mapY + mapH + labelH + chipH + 10 + 34 + spare * 0.4;
       howY = skateY + 50 + spare * 0.2;
     } else {
-      mapY = top + (wide ? 46 : 34);
+      mapY = top + (wide ? 54 : 34);
       skateY = AH - 38 - V.safeB * 0.5;
       howY = skateY + 2;
       mapH = skateY - 36 - chipH - labelH - 8 - mapY;
