@@ -2,6 +2,33 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-15 — The end of a stage is a paper sheet, and a star earned before is not shown as lost (UI-06, 0.33.0)
+- **Ink on paper, like the skater's sheet**, not white lettering over the dimmed game: it is the same information the menu
+  shows (stars, best, level, next unlock), so it wears the same look, and the two read as one place.
+- **A star this run missed but an earlier run earned** is drawn grey with a ring and "(got before)". The save keeps it; the
+  old screen showed it dark, which read as taken away.
+- **The level bar is the pay-off, not a line of text**: "+132 xp" was the last item of a row of five. The bar fills from where
+  the skater stood; on a level-up it fills from empty in the new level and the line under it names the new trick.
+- Stars land with the pick-up sound a step higher each. No flash, no shake. Would change: his ear, or if 0.3 s apart is slow.
+- The buttons moved 10 px down sideways (266 → 276) to clear the sheet; upright they are on the deck as before.
+
+## 2026-12-15 — The menu's small lettering on a phone, and the tag without HELLO (UI-08, 0.33.0)
+His note after the first play of 0.29.0 on a phone. Two scales now: `fs` (×1.25, as before) for the lettering that was
+already big enough and `fl` (×1.6) for links, captions and labels. Everything that grew is still fitted to its box with
+`setScale`, so a long stage name shrinks rather than spills. The tag's header is 44 tall (was 30) for name and style; the
+style is yellow because paper-on-red read pink. Desktop and tablet sizes are unchanged but for the tag.
+
+## 2026-12-15 — The blocking ledge's face is etched, a motif per city (T-32f, 0.33.0)
+He asked for "a subtle design etched on the side". Cut marks (the face 34% toward ink, a lit pixel under each) rather than
+paint, so it stays stone and does not compete with the graffiti; in step with the pavement's 40 px joints so a long ledge
+reads as slabs. A motif that would run off an end is left out whole. Looks only: no rule, no layout, no recording moves.
+Would change: if it reads as busy at speed on a phone, drop the side rules first, then the lines.
+
+## 2026-12-15 — Second stars are not re-based on his runs (S17)
+`npm run stagestats` says his Mac scores are 2.4× the targets and a new skater's about 1×. He is the strongest player in the
+data and most of the gap is the trick list a level-10 skater has. His call: wait for testers. What to look at when there is
+data: the score ÷ target by player level, not by player.
+
 ## 2026-12-15 — The stages' ledges are the two STEPS designs, recessed early and blocking late (T-32e, 0.32.0)
 His note: "replace all the current ledges with a mix of the new designs - some recessed and some blocking". Read as the two
 trial ledges of the STEPS course (T-32a stepped pavement = blocking, T-32b set back = recessed), on the six stages only.
