@@ -7,7 +7,7 @@ off ("I don't think I should have to do that"); and "when we show them cruising 
 there, their jumps, landing, railing, etc."
 - **On main at once (0.34.1), not picture or music:** the score 3 dB down, and the page asks iOS for a playback audio
   session so the silent switch no longer mutes the game (DECISIONS: it also stops other apps' music).
-- **For his review first (branch `intro-street-sfx`):** what the four do in S09, heard. `streetMoves()` in the scene reads
+- **Approved on the video ("great, merge in") and on main as 0.34.2.** Built for his review first (branch `intro-street-sfx`): what the four do in S09, heard. `streetMoves()` in the scene reads
   every hop, lock, pop, landing, the kicker, CRUZ's turn and the four launches off the same tracks the picture is drawn
   from (38 moves), so sound and picture cannot drift; the score puts a voice on each: wheels under the whole street until
   the last of them is in the air, a rush of air on a hop, a thud and clack on a landing, a scrape for each grind as long as
