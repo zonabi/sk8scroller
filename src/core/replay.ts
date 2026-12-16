@@ -220,6 +220,51 @@ export function unevenFrames(rec: Recording): number {
 }
 /** A screen that shows more than one frame per sim step (90 Hz and up), going by the unsmoothed frame clock. */
 const fastScreen = (rec: Recording): boolean => (rec.perf?.raw?.avgMs ?? 16.7) < 12;
+/**
+ * The bar for smoothness (CLAUDE.md, set 2026-12-14 on 0.27.4), applied to one recording. Four checks, each true, false, or
+ * null when the recording does not carry what it needs (the unsmoothed clock and the beat came with 0.27.3):
+ *  - `uneven`: frames that took no sim step or two are no more than the run's frames over 25 ms, and under 1% of its frames;
+ *  - `slow`: under 1% of the time in slow frames;
+ *  - `code`: our own code under 3 ms a frame;
+ *  - `clock`: the unsmoothed clock's average within 0.05 ms of the screen's beat (16.67 at 60 Hz, 8.33 at 120).
+ * `held` is the device's state, not the game's: the whole run at or under about 30 frames a second with our code inside its
+ * budget (an iPhone in Low Power Mode, a hot or throttled device). Such a run fails the bar and is not a regression — rule
+ * the device out first. `verdict`: 'pass', 'fail', 'held', 'partial' (what could be checked passed, something could not be),
+ * or 'no data'.
+ */
+export interface PerfBar {
+  verdict: 'pass' | 'fail' | 'held' | 'partial' | 'no data';
+  uneven: boolean | null;
+  slow: boolean | null;
+  code: boolean | null;
+  clock: boolean | null;
+  held: boolean;
+  /** What failed, in words, for a report line. */
+  why: string[];
+}
+export function perfBar(rec: Recording): PerfBar {
+  const p = rec.perf,
+    b: PerfBar = { verdict: 'no data', uneven: null, slow: null, code: null, clock: null, held: false, why: [] };
+  if (!p) return b;
+  b.slow = p.slowPct < 1;
+  b.code = p.cpuMs < 3;
+  if (!b.slow) b.why.push(`${p.slowPct}% of the time in slow frames`);
+  if (!b.code) b.why.push(`our code ${p.cpuMs} ms a frame`);
+  const u = unevenFrames(rec);
+  if (p.raw && u >= 0) {
+    b.uneven = u <= p.raw.late && u < p.raw.frames * 0.01;
+    if (!b.uneven) b.why.push(`${u} uneven frames of ${p.raw.frames} (${p.raw.late} late)`);
+  }
+  if (p.raw) {
+    const beat = fastScreen(rec) ? 1000 / 120 : 1000 / 60;
+    b.clock = Math.round(Math.abs(p.raw.avgMs - beat) * 100) <= 5;
+    if (!b.clock) b.why.push(`frame clock averages ${p.raw.avgMs} ms against a ${beat.toFixed(2)} ms beat`);
+  }
+  b.held = p.fps <= 31 && p.cpuMs < 3 && p.slowPct > 50;
+  const checks = [b.uneven, b.slow, b.code, b.clock];
+  b.verdict = b.held ? 'held' : checks.includes(false) ? 'fail' : checks.includes(null) ? 'partial' : 'pass';
+  return b;
+}
 export function analyse(rec: Recording): Analysis {
   return withTuning(rec.cfg, () => analyseNow(rec));
 }
