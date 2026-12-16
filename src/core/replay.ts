@@ -1,6 +1,6 @@
 import type { Course } from './level';
 import { CFG, DEFAULTS as DEFAULTS_NOW, RETIRED, RULESET, recordedTuning, withTuning } from './config';
-import { isObstacle } from './level';
+import { isObstacle, topY } from './level';
 import { HOLD_BIT, Sim, type Dir, type Input, type Mode, type SimEvent } from './sim';
 import { skaterById } from './skaters';
 import { TRICKS, trickForSlot } from './tricks';
@@ -303,7 +303,7 @@ function analyseNow(rec: Recording): Analysis {
     }
 
     const speed = s.speed,
-      y = s.y,
+      vyBefore = s.vy,
       trickLeft = s.airTrick?.timeLeft ?? 0,
       trickId = s.airTrick?.id,
       gTime = s.grindTime;
@@ -383,7 +383,11 @@ function analyseNow(rec: Recording): Analysis {
           detail = `fell off after ${gTime.toFixed(1)} s in ${TRICKS[grindTrick!]?.name}; balance input on ${balInSteps ? Math.round((lastBalIn / balInSteps) * 100) : 0}% of grind frames`;
         else {
           const f = sim.level.near(s.x, 30).find(o => isObstacle(o) || o.kind === 'ledge');
-          detail = `hit ${f?.kind ?? 'obstacle'} while ${before === 'air' ? `in the air (height ${Math.round(y)} of ${f?.h ?? '?'} needed)` : before === 'ground' ? 'rolling — no jump' : before} at speed ${Math.round(speed)}`;
+          // the rule tests the skater's height against the thing's top over the street (its own height plus the ground it stands on),
+          // at the step of the hit: print those, not the height a step earlier against the thing's bare height
+          const top = f ? topY(f) : 0,
+            far = !!f && s.x > f.x && vyBefore < 0;
+          detail = `hit ${f?.kind ?? 'obstacle'} while ${before === 'air' ? `in the air${far ? ', coming down on its far end' : ''} (${Math.max(0, top - s.y).toFixed(1)} too low: at ${s.y.toFixed(1)}, its top is ${f ? Math.round(top) : '?'})` : before === 'ground' ? 'rolling — no jump' : before} at speed ${Math.round(speed)}`;
         }
         a.bails.push({ t: s.t, kind: e.reason, detail });
         if (grind) {
