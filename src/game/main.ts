@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { sfx } from './audio';
 import { BootScene } from './BootScene';
 import { initFullscreen } from './fullscreen';
-import { IntroScene } from './IntroScene';
+import { IntroScene, introWav } from './IntroScene';
 import { GameScene } from './GameScene';
 import { bootMark, loading } from './loading';
 import { MenuScene } from './MenuScene';
@@ -29,6 +29,7 @@ initPause();
 initFullscreen();
 sfx.init(loadSave().mute);
 (window as unknown as { __sk8audio: unknown }).__sk8audio = sfx;
+(window as unknown as { __sk8score: unknown }).__sk8score = introWav; // the intro's score rendered offline (`npm run score`)
 loading.fontsReady();
 loading.stage('shaking the cans', 0.15);
 layout(); // T-33: the picture's shape for this screen (tuning is loaded, so its knobs count)

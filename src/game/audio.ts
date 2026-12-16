@@ -1,5 +1,7 @@
 import { CFG } from '../core/config';
+import type { ScoreEvent } from '../cine/score';
 import type { Mode, SimEvent } from '../core/sim';
+import { ScorePlayer, renderScore } from './music';
 
 /**
  * Sound effects, synthesised with WebAudio — no audio files. Driven only by SimEvents and
@@ -357,6 +359,35 @@ class Sfx {
   /** Silence the loops (scene change, run over). */
   hush(): void {
     this.frame('over', 0, null, 0);
+  }
+
+  // ---- a film's score (the intro): see music.ts ----
+  private score: ScorePlayer | null = null;
+  /** Can anything be heard right now? False until the first tap or key of a visit (browsers hold audio back until then), and when muted. */
+  get audible(): boolean {
+    return !!this.ctx && !!this.master && !this.muted && this.ctx.state === 'running';
+  }
+  /**
+   * Keep a film's score in step with the film: call every frame with the film's second. It starts by itself the first frame
+   * sound is possible, part way through if that is where the film is by then.
+   */
+  scorePump(events: readonly ScoreEvent[], filmTime: number): void {
+    if (!this.audible) return;
+    this.score ??= new ScorePlayer(this.ctx!, this.master!, events);
+    this.score.pump(filmTime);
+  }
+  /** `ring`: let what is already sounding die away by itself (the film ended on a hit); otherwise quiet at once (a skip). */
+  scoreStop(ring = false): void {
+    this.score?.stop(ring);
+    this.score = null;
+  }
+  /** A score rendered offline as a base64 WAV's samples and its loudness, for `npm run film -- --sound`. */
+  async scoreWav(events: readonly ScoreEvent[], seconds: number): Promise<{ b64: string; peak: number; rms: number; rate: number }> {
+    const { pcm, peak, rms, rate } = await renderScore(events, seconds),
+      u8 = new Uint8Array(pcm.buffer);
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return { b64: btoa(bin), peak: +peak.toFixed(3), rms: +rms.toFixed(4), rate };
   }
 
   /**

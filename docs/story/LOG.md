@@ -1,5 +1,35 @@
 # Session log (newest first)
 
+## 2026-12-15 (late) — The intro gets sound: a boom-bap score, first pass for his ears (branch `intro-sound`)
+
+**Decided by the user:** "Let's add some sound here. Are you able to make a generic music track too?" — and the feel:
+"boom-bap hip hop!". The intro itself "looks great in-game" (his first word on revision 8 on a device).
+
+**Built for review first (branch `intro-sound`, NOT on main — his rule):** the storyboard's Sound column, as data.
+- `src/cine/score.ts`: every hit, note and noise with its second, read off the scene's own shot lengths (a retimed shot
+  moves its sound). S01–S08 is scored to the picture — city hum, wheels rolling up, a kick from the push-in, a ratchet on
+  each buckle, a scratch, a horn stab and a slow head-nod under each name card, then the beat out for the rail: clank and
+  a grind that climbs. S09 is the beat at 92.3 a minute (a bar is 2.6 s; the shot is five): a two-beat pick-up, the full
+  beat on the pull-out, four bars in A minor (Am9 · Am9 · Fmaj7 · Dm9, a turnaround on E7), drums out before the jump.
+  S10 one held chord and a scratch; S11 the beat back for a bar, ending on a hit that rings into the menu.
+- `src/game/music.ts`: the voices, synthesised like the game's effects (no files, nothing sampled, nothing borrowed):
+  kick, snare, rim, hats, crash, bass, electric piano, horn stab, scratch, ratchet, clank, grind, wheels, hum, vinyl dust.
+  The film owns the clock: the player schedules half a second ahead of the picture each frame, so a slow frame or a skip
+  stays in step.
+- **A browser plays nothing before the first tap or key of a visit**, so the intro on a fresh launch starts silent: a small
+  "tap for sound" sits bottom left until there is sound, and the score joins from wherever the film is. Replayed from the
+  menu's `intro` link it has sound from the first frame. The mute in settings mutes it.
+- `npm run score` renders it offline as the game would play it, writes a WAV, prints what can be measured, and with
+  `--video` lays it under a film from `npm run film`.
+
+**What is known without ears:** peak −2.9 dB (nothing clips), 33% of the energy above 200 Hz (a phone's speaker plays
+that part; the kick has a knock and the bass a sawtooth for it), the rail shot is the quietest stretch by design, every cue
+lands on its cut (tested). **What is not known: how it sounds.** Nobody here has heard it. Expect rounds, as with the picture.
+
+**To ask him after the video:** is it boom-bap enough (tempo 92, swing 58%, the drum sounds)? Too busy or too thin under
+the name cards? The scratch and the horn stab — keep, change, lose? Is the silence before the freeze right? Loudness
+against the game's own effects. Should the menu get a loop of its own after it (the board says "menu loop takes over")?
+
 ## 2026-12-15 — The crew renamed
 
 **Decided by the user:** RIO is CRUZ, DEX is ROB, NOVA is MARIA, TANK is SHEA, everywhere — intro, game, docs. He waived the review branch for this one ("no need to hold the intro review on a separate branch for this simple update"). The intro reads names from `core/skaters.ts`, so its cards changed with the rules; only comments, shot notes and the storyboard sheet needed the new names. Entries below this one keep the names they were written with.
