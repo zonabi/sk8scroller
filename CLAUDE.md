@@ -140,6 +140,10 @@ How to chase a performance problem (learned the hard way):
 The runs that set it: Mac Chrome, external 60 Hz screen, Z2: 0 uneven, 0 late, worst 18 ms. Mac Safari, laptop screen, Z4:
 3 uneven and 3 late in 21 s (before T-35b: 637 uneven in 73 s). iPhone Safari upright, Z3: 32 uneven of 5931 frames (0.5%),
 88 late, worst 41 ms, 0.1% slow, our code 1.5 ms. A fps figure alone never clears this bar: 59 fps was what the stutter read as.
+**Before calling a slow run a regression, rule the device out.** An iPhone in Low Power Mode is held to 30 frames a second in
+Safari with a slowed processor: his run of 2026-12-15 read 23 fps, 100% slow, our code 2.4 ms and a 28 s boot, on a build that
+ran at 59 fps on the same phone that day. The signs: at or under 30 fps for the whole run, our code still inside budget, a boot
+many times its usual length. Ask about Low Power Mode, heat and charging, and compare the same build's other runs, first.
 
 Reference numbers (user's Mac, Chrome, zoom Z4, 2026-11-18): 60 fps / 16.7 ms per frame; boot 551 ms. iPhone (Safari, zoom Z3, testers' build 0.10.1, 2026-12-04): 60 fps / 16.7 ms per frame during STREET and STACKS runs; boot 810 ms (code 479 · fonts 114 · first-draw 66 · wall 36). Same phone on the dev server over Wi-Fi boots in 2695 ms (code 1516, first-draw 441) — dev-server boot numbers are not representative. A repeat load booted in 569 ms.
 
