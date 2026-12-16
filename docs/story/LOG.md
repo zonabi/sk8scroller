@@ -1,5 +1,9 @@
 # Session log (newest first)
 
+## 2026-12-15 (night) — Score revision 2 approved and merged (0.34.0)
+
+**His word on the video:** "Nice, approved, lets merge it in." On main and the testers' build as 0.34.0. Heard by him on the video only: in the game, on a phone's speaker, the level against the game's own effects and the silent start before the first tap are still his to judge. Not asked yet: a loop for the menu, and whether 90 a minute stays.
+
 ## 2026-12-15 (night) — Score revision 2: harder, chopped, MPC (branch `intro-sound`)
 
 **His word on the first pass:** "nice first attempt, but it sounds too funky, too slow, and not enough boom-bap hip hop
