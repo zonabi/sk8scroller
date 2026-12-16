@@ -99,6 +99,8 @@ export class MenuScene extends Phaser.Scene {
       R = V.safeR,
       room = AH - V.safeT - V.safeB;
     const fs = (n: number): number => (big ? Math.round(n * 1.25) : n);
+    // UI-08 (his note, 2026-12-15): the small lettering — links, labels, figures' captions — was too small on a phone either way up
+    const fl = (n: number): number => (big ? Math.round(n * 1.6) : n);
     const sp = tall && !big ? room - 660 : 0;
     const cardK = !big ? (tall ? 0.9 : 1) : tall ? Math.max(0.9, Math.min(1.45, (room - 330) / 264)) : 1.28;
     const onK = big ? 1.06 : 1.12;
@@ -147,8 +149,8 @@ export class MenuScene extends Phaser.Scene {
       : { x: 12 + L, y: pY + 66 * pk + 12, w: fanRight - 12 - L, h: Math.min(big ? 112 : 94, AH - 8 - V.safeB - (pY + 66 * pk + 12)) };
     const mapX = tall ? 10 + L : fanRight + 14,
       mapW = AW - (tall ? 10 : 12) - R - mapX,
-      chipH = big ? 54 : 46,
-      labelH = fs(14) + 4;
+      chipH = big ? 58 : 46,
+      labelH = (big ? 20 : 14) + 4;
     let mapY: number, mapH: number, skateY: number, howY: number;
     if (tall) {
       // whatever height is left over is shared out between the pieces, so a tall phone is not top-heavy
@@ -168,7 +170,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const chipY = mapY + mapH + labelH + 6;
     const skaterScreen = {
-      title: [cx, tall ? top + 62 : 30, tall ? 0.5 : wide ? 0.5 : 0.56] as const,
+      title: [cx, tall ? top + (big ? 74 : 62) : 30, tall ? (big ? 0.46 : 0.5) : wide ? 0.5 : 0.56] as const,
       skate: (tall ? [cx, skateY, 0.9] : [mapX + mapW / 2 + 74, skateY, 0.82]) as [number, number, number],
       how: (tall ? [cx, howY] : [mapX + mapW / 2 - 84, howY]) as [number, number],
     };
@@ -199,7 +201,7 @@ export class MenuScene extends Phaser.Scene {
         if (this.input.keyboard) this.input.keyboard.enabled = true;
       });
     };
-    const settings = graf(this, 10 + L, 7 + top, 'settings', { size: fs(11), fill: PAL.cyan }).button(() =>
+    const settings = graf(this, 10 + L, 7 + top, 'settings', { size: fl(11), fill: PAL.cyan }).button(() =>
       sheetOpen(done =>
         openSettings(reset => {
           done();
@@ -210,15 +212,19 @@ export class MenuScene extends Phaser.Scene {
       ),
     );
     // watch the opening again
-    graf(this, 10 + L + settings.textWidth + 6, 7 + top, 'intro', { size: fs(11), fill: PAL.pink }).button(() => {
+    graf(this, 10 + L + settings.textWidth + (big ? 12 : 6), 7 + top, 'intro', { size: fl(11), fill: PAL.pink }).button(() => {
       sfx.play('tap');
       this.scene.start('intro');
     });
     const top1 = crewBest(this.save);
-    graf(this, AW - 10 - R, 6 + top, `BEST ${top1.best}`, { font: 'spray', size: 15, fill: [PAL.yellow, PAL.orange] }).setOrigin(1, 0);
+    graf(this, AW - 10 - R, 6 + top, `BEST ${commas(top1.best)}`, {
+      font: 'spray',
+      size: big ? 20 : 15,
+      fill: [PAL.yellow, PAL.orange],
+    }).setOrigin(1, 0);
     if (top1.id)
-      graf(this, AW - 11 - R, 27 + top, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, {
-        size: fs(9),
+      graf(this, AW - 11 - R, (big ? 33 : 27) + top, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, {
+        size: fl(9),
         fill: PAL.white,
       }).setOrigin(1, 0);
 
@@ -233,29 +239,29 @@ export class MenuScene extends Phaser.Scene {
       const g = this.add.graphics();
       g.fillStyle(PAL.ink, 0.5).fillRoundedRect(-w / 2 + 3, -h / 2 + 4, w, h, 7);
       g.fillStyle(PAL.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
-      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, -h / 2, w, 30, { tl: 7, tr: 7, bl: 0, br: 0 });
-      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, h / 2 - 15, w, 15, { tl: 0, tr: 0, bl: 7, br: 7 });
+      // UI-08 (his note): no HELLO / my name is — the red bar carries the skater's name and style
+      const HEAD = 44,
+        FOOT = big ? 19 : 16;
+      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, -h / 2, w, HEAD, { tl: 7, tr: 7, bl: 0, br: 0 });
+      g.fillStyle(0xa81c2c, 1).fillRect(-w / 2 + 1, -h / 2 + HEAD - 2, w - 2, 2);
+      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, h / 2 - FOOT, w, FOOT, { tl: 0, tr: 0, bl: 7, br: 7 });
       g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 7);
-      const hello = graf(this, 0, -h / 2 + 1, 'HELLO', { font: 'plain', size: 13, outlineWidth: 0 }).setOrigin(0.5, 0);
-      const my = graf(this, 0, -h / 2 + 15, 'my name is', { font: 'plain', size: 6, outlineWidth: 0 }).setOrigin(0.5, 0);
-      const name = graf(this, -w / 2 + 8, -h / 2 + 30, sk.name, { font: 'marker', size: 21, fill: PAL.ink, outlineWidth: 0, angle: -4 });
-      name.setScale(Math.min(1, 72 / name.textWidth));
+      const name = graf(this, -w / 2 + 8, -h / 2 + 1, sk.name, { font: 'marker', size: 22, fill: PAL.white, outlineWidth: 0, angle: -3 });
+      name.setScale(Math.min(1, 84 / name.textWidth));
+      const blurb = graf(this, -w / 2 + 8, -h / 2 + 28, sk.blurb, { size: big ? 10 : 9, fill: PAL.yellow, outlineWidth: 0 });
+      blurb.setScale(Math.min(1, (w - 16) / blurb.textWidth));
       const spr = this.add
-        .image(34, 44, skaterTex(this, sk.id, 'roll0'))
+        .image(33, h / 2 - FOOT - 4, skaterTex(this, sk.id, 'roll0'))
         .setOrigin(SPRITE.ox / SPRITE.frame, (SPRITE.gy + 1) / SPRITE.frame);
       sprites.push(spr);
-      const blurb = graf(this, -w / 2 + 8, -h / 2 + (big ? 58 : 61), sk.blurb.replace(', ', ',\n'), {
-        size: big ? 9 : 8,
-        fill: 0x3a3a52,
-        outlineWidth: 0,
-      });
-      const best = graf(this, 0, h / 2 - 7.5, mine.best ? `best ${commas(mine.best)}` : 'no score yet', {
-        size: big ? 10 : 9,
+      const best = graf(this, 0, h / 2 - FOOT / 2, mine.best ? `best ${commas(mine.best)}` : 'no score yet', {
+        size: big ? 13 : 10,
         fill: PAL.white,
         outlineWidth: 0,
         ephemeral: true,
       }).setOrigin(0.5);
-      c.add([g, ...hello.parts, ...my.parts, ...name.parts, ...blurb.parts, spr, ...best.parts]);
+      best.setScale(Math.min(1, (w - 12) / best.textWidth));
+      c.add([g, ...name.parts, ...blurb.parts, spr, ...best.parts]);
       (
         [
           ['spd', sk.speed, PAL.pink],
@@ -263,11 +269,13 @@ export class MenuScene extends Phaser.Scene {
           ['bal', sk.balance, 0x18a860],
         ] as const
       ).forEach(([lab, v, col], j) => {
-        const y = (big ? 23 : 20) + j * 11;
-        c.add(graf(this, -w / 2 + 8, y - (big ? 7 : 6), lab, { size: big ? 9 : 7, fill: PAL.ink, outlineWidth: 0 }).parts);
+        const y = -h / 2 + HEAD + (big ? 15 : 16) + j * (big ? 17 : 16),
+          bx = -w / 2 + (big ? 36 : 30),
+          bh = big ? 6 : 5;
+        c.add(graf(this, -w / 2 + 8, y - (big ? 9 : 7), lab, { size: big ? 12 : 9, fill: PAL.ink, outlineWidth: 0 }).parts);
         const bar = this.add.graphics();
-        bar.fillStyle(0xcfc6b0, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, 44, big ? 5 : 4, 2);
-        bar.fillStyle(col, 1).fillRoundedRect(-w / 2 + (big ? 32 : 28), y, Math.max(6, (v - 0.72) * 72), big ? 5 : 4, 2);
+        bar.fillStyle(0xcfc6b0, 1).fillRoundedRect(bx, y, 40, bh, 2);
+        bar.fillStyle(col, 1).fillRoundedRect(bx, y, Math.max(6, (v - 0.72) * 66), bh, 2);
         c.add(bar);
       });
       if (top1.id === sk.id) {
@@ -330,7 +338,7 @@ export class MenuScene extends Phaser.Scene {
       .on('pointerdown', () => how(false));
 
     // back to the row of four, from a skater's screen
-    const back = graf(this, 12 + L, pTop - (tall ? 22 : 20), '< crew', { size: fs(11), fill: PAL.white }).button(() =>
+    const back = graf(this, 12 + L, pTop - (big ? 27 : tall ? 22 : 20), '< crew', { size: fl(11), fill: PAL.white }).button(() =>
       setMode('crew', true),
     );
 
@@ -366,7 +374,7 @@ export class MenuScene extends Phaser.Scene {
       g.lineStyle(1, PAL.ink, 1).strokeRoundedRect(bx, by, bw, 7, 3);
       stats
         .text(w - pad, by + 9, full ? 'top level' : `${commas(to - mine.xp)} xp to level ${lvl + 1}`, {
-          size: fs(8),
+          size: fl(8),
           ...soft,
           ephemeral: true,
         })
@@ -380,20 +388,23 @@ export class MenuScene extends Phaser.Scene {
         ['stars', `${starCount(mine, ids)}/${ids.length * 3}`],
       ];
       const stacked = w < 190,
-        cy0 = stacked ? 44 : 40;
+        cy0 = stacked ? (big ? 46 : 44) : big ? 44 : 40,
+        row = fs(13) + (big ? 6 : 4),
+        vs = big ? 20 : 14, // a figure
+        ls = fl(8); // its caption
       cells.forEach(([lab, val], i) => {
         if (stacked) {
-          const y = cy0 + i * (fs(13) + 4);
-          stats.text(pad, y, lab, { size: fs(9), ...soft });
-          const v = stats.text(w - pad, y - 2, val, { size: fs(12), ...ink, ephemeral: true }).setOrigin(1, 0);
-          v.setScale(Math.min(1, (w - pad * 2 - 44) / v.textWidth));
+          const y = cy0 + i * row;
+          stats.text(pad, y, lab, { size: fl(8), ...soft });
+          const v = stats.text(w - pad, y - 3, val, { size: big ? 17 : 12, ...ink, ephemeral: true }).setOrigin(1, 0);
+          v.setScale(Math.min(1, (w - pad * 2 - 52) / v.textWidth));
         } else {
           const cw = (w - pad * 2) / 3,
             x = pad + cw * i + cw / 2;
-          const v = stats.text(x, cy0, val, { size: fs(14), ...ink, ephemeral: true }).setOrigin(0.5, 0);
+          const v = stats.text(x, cy0, val, { size: vs, ...ink, ephemeral: true }).setOrigin(0.5, 0);
           v.setScale(Math.min(1, (cw - 4) / v.textWidth));
-          stats.text(x, cy0 + fs(14) + 4, lab, { size: fs(8), ...soft }).setOrigin(0.5, 0);
-          if (i) g.lineStyle(1, 0xcfc6b0, 1).lineBetween(pad + cw * i, cy0 + 2, pad + cw * i, cy0 + fs(14) + 14);
+          stats.text(x, cy0 + vs + 3, lab, { size: ls, ...soft }).setOrigin(0.5, 0);
+          if (i) g.lineStyle(1, 0xcfc6b0, 1).lineBetween(pad + cw * i, cy0 + 2, pad + cw * i, cy0 + vs + ls + 5);
         }
       });
       // what the next level brings
@@ -402,10 +413,10 @@ export class MenuScene extends Phaser.Scene {
         const names = unlocksAt(l).map(t => t.name);
         if (names.length) next = `level ${l} unlocks ${names.join(' + ')}`;
       }
-      const ny = stacked ? cy0 + 3 * (fs(13) + 4) + 2 : cy0 + fs(14) + fs(8) + 12;
-      if (ny + fs(8) + 4 <= h) {
+      const ny = stacked ? cy0 + 3 * row + 2 : cy0 + vs + ls + 9;
+      if (ny + fl(8) + 2 <= h) {
         const n = stats.text(pad, ny, stacked ? wrap2(next || 'every trick unlocked', 22) : next || 'every trick unlocked', {
-          size: fs(8),
+          size: big ? 11 : 8,
           ...soft,
         });
         n.setScale(Math.min(1, (w - pad * 2) / n.textWidth));
@@ -440,9 +451,9 @@ export class MenuScene extends Phaser.Scene {
       pins.c.add(g);
       // a name on a label beside its pin (or over it), and one generous target over the two
       const tag = (x: number, y: number, side: 'l' | 'r' | 'u', text: string, on: boolean, tap: () => void): void => {
-        const t = pins.text(0, 0, text, { size: fs(9), fill: PAL.ink, outlineWidth: 0 }).setOrigin(0, 0.5),
+        const t = pins.text(0, 0, text, { size: fl(9), fill: PAL.ink, outlineWidth: 0 }).setOrigin(0, 0.5),
           tw = t.textWidth,
-          th = fs(9) + 7,
+          th = fl(9) + 7,
           x0 = Math.max(3, Math.min(mapW - tw - 11, side === 'l' ? x - 13 - tw - 8 : side === 'r' ? x + 13 : x - 8)),
           ty = side === 'u' ? y - 13 - th / 2 : y;
         g.fillStyle(PAL.ink, 0.4).fillRoundedRect(x0 + 2, ty - th / 2 + 2, tw + 8, th, 3);
@@ -468,13 +479,12 @@ export class MenuScene extends Phaser.Scene {
           // planned, not built: a small open dot and its name
           g.fillStyle(PAL.paper, 1).fillCircle(x, y, 3.5);
           g.lineStyle(1.25, PAL.ink, 1).strokeCircle(x, y, 3.5);
-          pins
-            .text(p.side === 'l' ? x - 7 : x + 7, y + (p.drop ?? 0) * mapH, `${p.name} soon`, {
-              size: fs(7),
-              fill: 0x3a3a52,
-              outlineWidth: 0,
-            })
-            .setOrigin(p.side === 'l' ? 1 : 0, 0.5);
+          // kept inside the map: a name that would run off its edge is pushed back in
+          const soon = pins
+              .text(0, y + (p.drop ?? 0) * mapH, `${p.name} soon`, { size: big ? 11 : 7, fill: 0x3a3a52, outlineWidth: 0 })
+              .setOrigin(0, 0.5),
+            sw = soon.textWidth;
+          soon.x = Math.max(3, Math.min(mapW - sw - 3, p.side === 'l' ? x - 7 - sw : x + 7));
           return;
         }
         const on = place === city.id,
@@ -506,7 +516,7 @@ export class MenuScene extends Phaser.Scene {
       const art = city ? cityArt(city.id) : null;
       const head = chips.text(mapX + 2, mapY + mapH + 4, art ? art.name : 'SKATE LAB', {
         font: 'spray',
-        size: fs(13),
+        size: big ? 18 : 13,
         fill: art ? [art.card.title[0], art.card.title[1]] : [PAL.yellow, PAL.orange],
       });
       let hx = mapX + 8 + head.textWidth;
@@ -515,15 +525,19 @@ export class MenuScene extends Phaser.Scene {
         const ids = city.stages.map(s => s.id),
           hg = this.add.graphics(),
           n = chips.text(hx + 12, mapY + mapH + 5, `${starCount(mine, ids)}/${ids.length * 3}`, {
-            size: fs(11),
+            size: fl(10),
             fill: PAL.yellow,
             ephemeral: true,
           });
         chips.c.add(hg);
-        star(hg, hx + 5, mapY + mapH + 5 + fs(11) * 0.72, 5.5, true);
+        star(hg, hx + 5, mapY + mapH + 5 + fl(10) * 0.72, big ? 7 : 5.5, true);
         hx += 20 + n.textWidth;
       }
-      chips.text(hx, mapY + mapH + 7, city ? 'pick a stage' : 'endless streets and test courses', { size: fs(8), fill: PAL.white });
+      const hint = chips.text(hx + (big ? 4 : 0), mapY + mapH + (big ? 6 : 7), city ? 'pick a stage' : 'endless streets and test courses', {
+        size: fl(8),
+        fill: PAL.white,
+      });
+      hint.setScale(Math.min(1, (mapX + mapW - hint.x) / hint.textWidth));
       const items: { pick: Pick; on: boolean }[] = city
         ? city.stages.map(s => ({
             pick: { course: 'stage' as const, stage: s.id },
@@ -561,7 +575,7 @@ export class MenuScene extends Phaser.Scene {
               chipH / 2 - 7,
               got?.best ? `best ${commas(got.best)}` : 'not skated yet',
               {
-                size: fs(8),
+                size: fl(8),
                 fill: it.on ? PAL.ink : 0x54406a,
                 outlineWidth: 0,
                 ephemeral: true,
@@ -569,7 +583,7 @@ export class MenuScene extends Phaser.Scene {
               c,
             )
             .setOrigin(0, 1);
-          b.setScale(Math.min(1, (cw / 2 - sx - 5) / b.textWidth));
+          b.setScale(Math.min(1, (cw / 2 - sx - 4) / b.textWidth));
         } else {
           const d = COURSES.find(x => x.id === it.pick.course)!;
           const n = chips.text(0, -chipH / 2 + 6, d.name, { size: fs(12), fill: PAL.ink, outlineWidth: 0 }, c).setOrigin(0.5, 0);
@@ -580,7 +594,7 @@ export class MenuScene extends Phaser.Scene {
               chipH / 2 - 5,
               wrap2(d.blurb.replace('test course · ', 'test: '), 15),
               {
-                size: fs(7),
+                size: big ? 10 : 7,
                 fill: it.on ? PAL.ink : 0x54406a,
                 outlineWidth: 0,
                 align: 'center',
