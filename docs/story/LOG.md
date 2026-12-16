@@ -1,5 +1,32 @@
 # Session log (newest first)
 
+## 2026-12-15 (night) — Score revision 2: harder, chopped, MPC (branch `intro-sound`)
+
+**His word on the first pass:** "nice first attempt, but it sounds too funky, too slow, and not enough boom-bap hip hop
+energy. Save this track as a reference in case we want to dig it back up, but try again and make it sound like MF DOOM
+style hip hop, heavy on MPC pad smashing etc, punchier sound."
+
+**The first pass is kept:** branch `intro-sound-v1` on origin (the code that plays it), and on his Mac
+`docs/story/video/intro-sound-v1-funk.mp4` and `intro-score-v1-funk.wav` (git-ignored, like every review video).
+
+**Revision 2** (same files, `src/cine/score.ts` and `src/game/music.ts`; an original beat in that manner — nothing sampled,
+nothing quoted from a record):
+- **One beat from the first name card to the end.** v1 nodded at half time under the cards and only then grooved: that was
+  the "slow". Now 90 a minute, which is what the picture is cut to — a card is 2.0 s, three beats, so the four cards are
+  three bars and every cut lands on a kick or a snare. The street's grid is counted back from the freeze so that lands on
+  a beat too. **Faster than 90 means recutting the cards** (1.8 s each is 100 a minute): his call, not done.
+- **A chopped loop in place of the played chords** (the "funky" was the electric piano on ninths and the horn answers):
+  one dusty minor chord a bar (Cm9 · A♭maj7 · Fm9 · G7♭9), hit like a sample on a pad — held and cut dead, stuttered on
+  the sixteenths, the same slice thrown up a third — over a plain sub. A vibraphone note on each name; no horns.
+- **Drums played hard and loose:** sixteenth hats swung at 64% with uneven hands, the snare 14 ms late with a clap on it,
+  ghost kicks, snare rolls smashing into the first card, the street and the title. Every drum is shorter and louder at the
+  front, and the kit goes through a soft clip (`driveCurve`) so the hits flatten like pads.
+- **The shape:** the loop starts muffled, as if through the shop's wall, while CRUZ rolls up, and opens over the buckles;
+  the beat smashes in on CRUZ's card; it stops dead on the rail (clank, the grind climbing); a roll brings it back for the
+  street; three beats of nothing for the jump; everything at once on the freeze; the beat back for the title and a last hit.
+- Measured: peak −0.8 dB, about 3.4 dB louder overall than v1 (rms −16.3 against −19.7), 41% of the energy above 200 Hz
+  (v1: 33%). **Still unheard by anyone here.**
+
 ## 2026-12-15 (late) — The intro gets sound: a boom-bap score, first pass for his ears (branch `intro-sound`)
 
 **Decided by the user:** "Let's add some sound here. Are you able to make a generic music track too?" — and the feel:
