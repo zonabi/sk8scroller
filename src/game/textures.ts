@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SLOPE_RISE, SLOPE_RUN, type Feature, type PickupKind, type Slope } from '../core/level';
 import { Rng } from '../core/rng';
+import { logo, type LogoSize } from './art/logo';
 import { INK, Pix, mix } from './art/pixel';
 import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from './art/skater';
 import { skaterById } from '../core/skaters';
@@ -28,6 +29,13 @@ function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
   t.getContext().putImageData(new ImageData(pix.toRGBA() as Uint8ClampedArray<ArrayBuffer>, pix.w, pix.h), 0, 0);
   t.refresh();
   t.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+/** The logo as a texture, painted the first time a size is asked for (UI-09). Returns its key. Show it at whole multiples of a pixel. */
+export function logoTex(scene: Phaser.Scene, size: LogoSize): string {
+  const key = `logo-${size}`;
+  pixTex(scene, key, logo(size));
+  return key;
 }
 
 /** Rasterise a word in a graffiti font to a hard-edged pixel mask (browser only). */

@@ -57,7 +57,7 @@ Needs: a Mac with Xcode, Apple Developer Program membership.
 
 ```bash
 npm i @capacitor/core @capacitor/ios && npm i -D @capacitor/cli
-npx cap init SK8SCROLLER com.zonabi.sk8scroller --web-dir dist
+npx cap init "Retro SK8" com.zonabi.sk8scroller --web-dir dist
 npm run build && npx cap add ios && npx cap sync
 npx cap open ios      # run on device from Xcode
 ```

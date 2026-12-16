@@ -1,4 +1,6 @@
-# SK8SCROLLER (working title)
+# Retro SK8
+
+(Until 2026-12-16 the working title was SK8SCROLLER: the repository, the testers' address and the save key still carry that name.)
 
 A fast, auto-scrolling, side-view aggressive inline skating game. Mobile first, pixel art,
 graffiti grit. Sonic's speed, an endless runner's one-more-go loop, THPS's combo scoring.

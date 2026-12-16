@@ -3,13 +3,10 @@
  *   npm run board -- intro              → docs/story/boards/intro.png  +  docs/story/boards/intro.shots.md
  *   npm run board -- intro --at 12.5    → docs/story/boards/intro@12.50.png   (one full-size frame, for checking a note)
  *   npm run board -- intro --shot S09   → docs/story/boards/intro-S09.png     (8 frames across one shot)
-<<<<<<< Updated upstream
-=======
  *   npm run board -- intro --shot S09 --every 0.25 → docs/story/boards/intro-S09-strip-1.png, -2, …  (a frame every 0.25 s, 20 to a page:
  *                                          for what eight frames cannot show — a pass, a weave, a turn. `--from 2 --to 9` (seconds into the shot) narrows it,
  *                                          `--full` paints the frames full size, 6 to a page)
  *   npm run board -- intro --dir /tmp/x → write anywhere else than docs/story/boards (throwaway checks)
->>>>>>> Stashed changes
  *   npm run board -- intro --midlayer → docs/story/boards/intro-midlayer-review.png  (before / after the block behind the street, for review)
  *   npm run board -- --skates           → docs/story/boards/skates.png        (every skater's skate, side by side)
  */

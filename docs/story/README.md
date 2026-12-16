@@ -1,6 +1,6 @@
 # Story room — start here
 
-Everything about SK8SCROLLER's story, cutscenes and storyboards lives in this folder and in `src/cine/`.
+Everything about RETRO SK8's story, cutscenes and storyboards lives in this folder and in `src/cine/`.
 It is built to be picked up cold by a new Claude session: **the files are the memory.**
 
 Read in this order: this file → `LOG.md` (what happened last, what is next) → `BIBLE.md` (what is decided)

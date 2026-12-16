@@ -2,6 +2,28 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-16 — RETRO SK8: how the logo is kept and shown (UI-09, 0.35.0)
+- **The logo is pixel rows in code, one picture per size** (`src/game/art/logo.ts`: 96, 72, 64, 56), not a PNG and not one
+  picture scaled: a pixel logo scaled by anything but a whole number smears, and the art convention is "painted in code at
+  boot". The rows are the source: a pixel is changed by changing a letter. Costs 33 kB of source, about 3 kB gzipped.
+- **One logo, three users.** The menu takes a texture (`logoTex`), the intro takes the `Pix` (cine may import `game/art`),
+  and the loading screen — plain HTML, up before any script — gets the same picture written into `index.html` as a PNG data
+  URI at build time (`logoInPage` in `vite.config.ts`). No second copy to drift.
+- **RETRO's capitals** were a typeface brought down to the grid, ragged at 64 and 56. They are now block letters built on the
+  grid per size (stem, bar and counter chosen for each), and each letter sits a fixed distance under the banner's stepped top
+  instead of being sheared 3°: whole pixels, and parallel to the edge by construction. All four sizes were redone so they
+  are one design; he approved the 96 with the stand-in, so this is his to confirm. The scratch that did it is
+  `docs/concept/retro-sk8/final/tools/caps.py`.
+- **On the menu one logo pixel is one art unit**, on every layout: that is Z canvas pixels, always whole. The mockups' "3
+  device px" on phones comes to the same thing at Z3. The size differs per layout instead (72 upright, 56 phone sideways, 64 else).
+- **The skater's screen** (no mockup, his word): the top bar is the crew screen's and does not move; the picked tag hangs
+  under the logo, "< crew" went under "held by", and the map starts higher where the small centred title used to be.
+- **Tag colours live in `core/skaters.ts`** (`colors.tag`, `tagLine`) beside the skater's other colours, so a new skater is
+  one row. The rules never read them.
+- **Loading screen:** the slap-in is kept on the logo (transform and opacity only), the drips are gone with the lettering,
+  and it no longer waits for the fonts. Would change: his answer to the open question.
+- **Not renamed:** every `sk8scroller` identifier (save and storage keys, repo, Pages address, collector, package name).
+
 ## 2026-12-15 — The game's sound ignores the iPhone's silent switch (0.34.1)
 His note: "sound didn't work on phone until I turned off silent mode — I don't think I should have to do that". A web page's
 WebAudio is "ambient" to iOS and obeys the switch; `navigator.audioSession.type = 'playback'` (Safari 16.4 and later, set in

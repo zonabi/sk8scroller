@@ -1,5 +1,9 @@
 # RETRO SK8 — rename and new logo: design handoff
 
+> **Built 2026-12-16, 0.35.0 (UI-09).** This file is the design record. The logo the game paints is `src/game/art/logo.ts`
+> (its capitals were redrawn on the grid: the `logo-*.png` here still show the stand-in typeface); what was decided while
+> building is in `docs/DECISIONS.md` 2026-12-16, and what is still open with him in `docs/BACKLOG.md`'s first section.
+
 Session of 2026-12-15/16 (night). **Design only: no game code was changed.** Everything below was decided by him on mockups, over
 eight rounds. The next session implements it. Read `CLAUDE.md` and `docs/HANDOFF.md` first, as always.
 

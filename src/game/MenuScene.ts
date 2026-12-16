@@ -5,6 +5,7 @@ import { SKATERS } from '../core/skaters';
 import { STAGES, stageById } from '../core/stage';
 import { TRICK_LIST, levelOf } from '../core/tricks';
 import { cityArt } from './art/cities';
+import { logoSize } from './art/logo';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
 import { star, wrap2 } from './card';
@@ -15,13 +16,15 @@ import { PLACES, mapSpot, paintWorld, tape } from './map';
 import { openSettings } from './pause';
 import { allPicks, citiesWithStages, type Pick } from './stages';
 import { crewBest, loadSave, peekProgress, starCount, starsGot, writeSave, type Save } from './storage';
-import { SPRITE, skaterTex } from './textures';
-import { Graf, drips, graf, uiPerf, type GrafStyle } from './ui';
+import { SPRITE, logoTex, skaterTex } from './textures';
+import { Graf, graf, uiPerf, type GrafStyle } from './ui';
 import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
 
 /**
  * The menu is two screens made of the same pieces (0.29.0, his notes of 2026-12-15):
  *  - `crew`: the four name tags in a row, SKATE! and HOW TO PLAY. Nothing else.
+ * Both have the same top bar (UI-09, RETRO SK8): the logo top left, the crew's best score beside it, settings and the intro
+ * top right. Nothing in the bar moves between the two screens.
  *  - `skater`: the picked skater's tag slides aside (left when the screen is wide, top left when it is tall), the other three
  *    tuck behind it fanned out so they can still be tapped, and the room that opens up shows what this skater has earned
  *    and the map: a city, then one of its stages; the endless and test courses are the map's SKATE LAB.
@@ -106,6 +109,13 @@ export class MenuScene extends Phaser.Scene {
     const onK = big ? 1.06 : 1.12;
     const CW = 122,
       CH = 132;
+    // UI-09: the logo, top left on both screens. One logo pixel is one art unit (Z canvas pixels: a whole number), and each
+    // layout has the size drawn for it: 72 upright, 56 on a phone held sideways, 64 on a desktop or a tablet sideways.
+    const logoN = tall ? 72 : wide ? 56 : 64,
+      [logoW, logoH] = logoSize(logoN),
+      logoX = L + (tall ? 13 : wide ? 11 : 12),
+      logoY = top + (tall ? 12 : wide ? 7 : 9),
+      barX = logoX + logoW + (tall ? 9 : wide ? 8 : 15); // where the best score starts, beside the logo
 
     // the crew screen
     const rowsTop = top + 186,
@@ -113,15 +123,14 @@ export class MenuScene extends Phaser.Scene {
       under = rowsTop + 2 * rowH,
       slack = tall && big ? Math.max(0, room - (under - top) - 110) : 0;
     const crew = {
-      title: [cx, wide ? 36 : tall ? top + (big ? 130 : 118 + sp * 0.08) : 46, wide ? 0.72 : 1] as const,
       card: (i: number): [number, number] =>
         tall
           ? big
             ? [cx + (i % 2 ? 1 : -1) * (61 * cardK + 6), rowsTop + 66 * cardK + Math.floor(i / 2) * rowH]
             : [cx + (i % 2 ? 90 : -90), top + 248 + sp * 0.2 + Math.floor(i / 2) * (CH + sp * 0.1)]
           : wide
-            ? [cx + (i - 1.5) * (CW * cardK + 14), 170]
-            : [cx - 222 + i * 148, 176],
+            ? [cx + (i - 1.5) * (CW * cardK + 14), 182]
+            : [cx - 222 + i * 148, 190],
       // sideways, HOW TO PLAY is to the left of SKATE! (his note) and the pair is centred; upright it is under it
       skate: (tall ? [cx, big ? under + 34 + slack * 0.4 : top + 486 + sp * 0.5, 1] : [cx + (wide ? 84 : 70), wide ? 308 : 300, 1]) as [
         number,
@@ -140,7 +149,8 @@ export class MenuScene extends Phaser.Scene {
       fanX = [26, 49, 70].map(v => v * pk),
       fanY = [3, 9, 17].map(v => v * pk),
       fanA = [6, 12, 18];
-    const pTop = tall ? top + 104 : 62,
+    // the picked tag sits under the logo
+    const pTop = logoY + logoH + (tall ? 8 : 7),
       pX = 12 + L + 61 * pk,
       pY = pTop + 66 * pk,
       fanRight = pX + fanX[2] + 82 * fk; // right edge of the last tag in the fan, turned
@@ -163,35 +173,21 @@ export class MenuScene extends Phaser.Scene {
       skateY = mapY + mapH + labelH + chipH + 10 + 34 + spare * 0.4;
       howY = skateY + 50 + spare * 0.2;
     } else {
-      mapY = 60;
+      mapY = top + (wide ? 46 : 34);
       skateY = AH - 38 - V.safeB * 0.5;
       howY = skateY + 2;
       mapH = skateY - 36 - chipH - labelH - 8 - mapY;
     }
     const chipY = mapY + mapH + labelH + 6;
     const skaterScreen = {
-      title: [cx, tall ? top + (big ? 74 : 62) : 30, tall ? (big ? 0.46 : 0.5) : wide ? 0.5 : 0.56] as const,
       skate: (tall ? [cx, skateY, 0.9] : [mapX + mapW / 2 + 74, skateY, 0.82]) as [number, number, number],
       how: (tall ? [cx, howY] : [mapX + mapW / 2 - 84, howY]) as [number, number],
     };
 
     // ---------- the pieces ----------
-    // the piece: title, drips and tagline move and shrink as one
-    const titleC = this.add.container(crew.title[0], crew.title[1]).setDepth(100);
-    const title = graf(this, 0, 0, 'SK8SCROLLER', {
-      font: 'piece',
-      size: 54,
-      fill: [PAL.yellow, PAL.pink],
-      block: PAL.cyan,
-      angle: -3,
-      outlineWidth: 9,
-    }).setOrigin(0.5);
-    const fitK = Math.min(1, (AW - 12) / title.textWidth);
-    const tagline = graf(this, tall ? 96 : 120, tall ? 30 : 36, 'grind the city', { size: 13, fill: PAL.white, angle: -6 }).setOrigin(0.5);
-    const drip = drips(this, -150, 26, 300, PAL.pink, 4);
-    titleC.add([drip, ...title.parts, ...tagline.parts]);
+    this.add.image(logoX, logoY, logoTex(this, logoN)).setOrigin(0).setDepth(100);
 
-    // top corners: settings and the intro on the left, the crew's best score and whose it is on the right
+    // the top bar: the crew's best score and whose it is beside the logo, settings and the intro at the right
     const sheetOpen = (open: (done: () => void) => void) => {
       sfx.play('tap');
       this.input.enabled = false;
@@ -201,32 +197,39 @@ export class MenuScene extends Phaser.Scene {
         if (this.input.keyboard) this.input.keyboard.enabled = true;
       });
     };
-    const settings = graf(this, 10 + L, 7 + top, 'settings', { size: fl(11), fill: PAL.cyan }).button(() =>
-      sheetOpen(done =>
-        openSettings(reset => {
-          done();
-          this.save = loadSave();
-          // progress wiped, or a layout knob moved in the tuning panel under it: build the menu again
-          if (reset || viewStale()) this.scene.restart();
-        }),
-      ),
-    );
-    // watch the opening again
-    graf(this, 10 + L + settings.textWidth + (big ? 12 : 6), 7 + top, 'intro', { size: fl(11), fill: PAL.pink }).button(() => {
-      sfx.play('tap');
-      this.scene.start('intro');
-    });
+    // upright there is no room for the two side by side: settings sits above the intro
+    const introG = graf(this, AW - 10 - R, top + (tall ? 9 + fl(11) + (big ? 10 : 8) : 8), 'intro', { size: fl(11), fill: PAL.pink })
+      .setOrigin(1, 0)
+      .button(() => {
+        // watch the opening again
+        sfx.play('tap');
+        this.scene.start('intro');
+      });
+    graf(this, AW - 10 - R - (tall ? 0 : introG.textWidth + (big ? 14 : 9)), top + (tall ? 9 : 8), 'settings', {
+      size: fl(11),
+      fill: PAL.cyan,
+    })
+      .setOrigin(1, 0)
+      .button(() =>
+        sheetOpen(done =>
+          openSettings(reset => {
+            done();
+            this.save = loadSave();
+            // progress wiped, or a layout knob moved in the tuning panel under it: build the menu again
+            if (reset || viewStale()) this.scene.restart();
+          }),
+        ),
+      );
     const top1 = crewBest(this.save);
-    graf(this, AW - 10 - R, 6 + top, `BEST ${commas(top1.best)}`, {
+    graf(this, barX, logoY - 1, `BEST ${commas(top1.best)}`, {
       font: 'spray',
       size: big ? 20 : 15,
       fill: [PAL.yellow, PAL.orange],
-    }).setOrigin(1, 0);
-    if (top1.id)
-      graf(this, AW - 11 - R, (big ? 33 : 27) + top, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, {
-        size: fl(9),
-        fill: PAL.white,
-      }).setOrigin(1, 0);
+    });
+    const heldY = logoY + (big ? 26 : 20);
+    const held = top1.id
+      ? graf(this, barX + 1, heldY, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, { size: fl(9), fill: PAL.white })
+      : null;
 
     // skaters as name-tag stickers. Each carries its own best score; the crew's best wears the number one
     const cards: Phaser.GameObjects.Container[] = [];
@@ -239,16 +242,16 @@ export class MenuScene extends Phaser.Scene {
       const g = this.add.graphics();
       g.fillStyle(PAL.ink, 0.5).fillRoundedRect(-w / 2 + 3, -h / 2 + 4, w, h, 7);
       g.fillStyle(PAL.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
-      // UI-08 (his note): no HELLO / my name is — the red bar carries the skater's name and style
+      // UI-08 (his note): no HELLO / my name is — the bar carries the skater's name and style. UI-09: in the skater's own colour, not red
       const HEAD = 44,
         FOOT = big ? 19 : 16;
-      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, -h / 2, w, HEAD, { tl: 7, tr: 7, bl: 0, br: 0 });
-      g.fillStyle(0xa81c2c, 1).fillRect(-w / 2 + 1, -h / 2 + HEAD - 2, w - 2, 2);
-      g.fillStyle(0xd62839, 1).fillRoundedRect(-w / 2, h / 2 - FOOT, w, FOOT, { tl: 0, tr: 0, bl: 7, br: 7 });
+      g.fillStyle(sk.colors.tag, 1).fillRoundedRect(-w / 2, -h / 2, w, HEAD, { tl: 7, tr: 7, bl: 0, br: 0 });
+      g.fillStyle(sk.colors.tagLine, 1).fillRect(-w / 2 + 1, -h / 2 + HEAD - 2, w - 2, 2);
+      g.fillStyle(sk.colors.tag, 1).fillRoundedRect(-w / 2, h / 2 - FOOT, w, FOOT, { tl: 0, tr: 0, bl: 7, br: 7 });
       g.lineStyle(1.5, PAL.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 7);
       const name = graf(this, -w / 2 + 8, -h / 2 + 1, sk.name, { font: 'marker', size: 22, fill: PAL.white, outlineWidth: 0, angle: -3 });
       name.setScale(Math.min(1, 84 / name.textWidth));
-      const blurb = graf(this, -w / 2 + 8, -h / 2 + 28, sk.blurb, { size: big ? 10 : 9, fill: PAL.yellow, outlineWidth: 0 });
+      const blurb = graf(this, -w / 2 + 8, -h / 2 + 28, sk.blurb, { size: big ? 10 : 9, fill: 0xfff1a8, outlineWidth: 0 });
       blurb.setScale(Math.min(1, (w - 16) / blurb.textWidth));
       const spr = this.add
         .image(33, h / 2 - FOOT - 4, skaterTex(this, sk.id, 'roll0'))
@@ -338,9 +341,14 @@ export class MenuScene extends Phaser.Scene {
       .on('pointerdown', () => how(false));
 
     // back to the row of four, from a skater's screen
-    const back = graf(this, 12 + L, pTop - (big ? 27 : tall ? 22 : 20), '< crew', { size: fl(11), fill: PAL.white }).button(() =>
-      setMode('crew', true),
-    );
+    // under "held by"; on a phone held sideways there is no room under it (the number one's star reaches up there), so beside it
+    const back = graf(
+      this,
+      barX + 1 + (wide && held ? held.textWidth + 10 : 0),
+      wide ? heldY - 2 : heldY + fl(9) + (big ? 12 : 11),
+      '< crew',
+      { size: fl(11), fill: PAL.white },
+    ).button(() => setMode('crew', true));
 
     // ---------- the skater's sheet: what this skater has earned ----------
     const stats = new Bundle(this, 70);
@@ -667,10 +675,6 @@ export class MenuScene extends Phaser.Scene {
     const arrange = (anim: boolean): void => {
       const s = mode === 'skater',
         to = s ? skaterScreen : crew;
-      place2(titleC, to.title[0], to.title[1], anim, { scale: to.title[2] * fitK });
-      this.tweens.killTweensOf([tagline.img, drip]);
-      if (anim) this.tweens.add({ targets: [tagline.img, drip], alpha: s ? 0 : 1, duration: 200 });
-      else for (const o of [tagline.img, drip]) o.setAlpha(s ? 0 : 1);
       placeCards(anim);
       place2(play, to.skate[0], to.skate[1], anim);
       this.spots.skate = [to.skate[0], to.skate[1]];

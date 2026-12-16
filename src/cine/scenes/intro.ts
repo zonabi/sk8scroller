@@ -47,11 +47,11 @@ import {
 } from '../art';
 import { SH, SW, camAt, lerp, once, ramp01, type Cam, type CamKey, type Ctx, type Scene, type Shot, type Sprite } from '../engine';
 import { label, tag } from '../font';
+import { logo } from '../../game/art/logo';
 
 // ---- story placeholders (decide these in the story room; see docs/story/BIBLE.md) -----------------------------------
 const COMP: [string, string] = ['GLOBAL', 'GRIND']; // tentative (2026-12-03)
 const CREW = 'SK8ATX'; // tentative (2026-12-03)
-const GAME = 'SK8SCROLLER';
 
 // ---- cast ---------------------------------------------------------------------------------------------------------
 const [CRUZ, ROB, MARIA, SHEA] = SKATERS;
@@ -691,7 +691,7 @@ const s11: Shot = {
   move: 'slow track right',
   dur: 3.2,
   in: 'wipe',
-  note: 'Title slams in over the street. The crew rolls through underneath, each at their own speed — one on a planter, one on a rail, one in the air, one passing. Hand-off to the menu.',
+  note: 'The RETRO SK8 logo slams in over the street. The crew rolls through underneath, each at their own speed — one on a planter, one on a rail, one in the air, one passing. Hand-off to the menu.',
   sound: 'Beat back in for one bar, ends on a hit. Menu loop takes over.',
   cam: [
     [0, { x: 320, y: 180, z: 1 }],
@@ -757,8 +757,8 @@ const s11: Shot = {
       .sort((p, q) => p.it.at - q.it.at || p.n - q.n)
       .forEach(e => e.it.draw());
     const slam = ramp01(c.t, 0.04, 0.16, 'back');
-    out.push({ pix: tag(GAME, 8, 0xffd23f, 0xff3d6e), x: SW / 2, y: 104, scale: lerp(2.6, 1, slam), space: 'screen' });
-    if (c.t > 0.3) out.push({ pix: label(`WIN THE ${COMP.join(' ')}`, 2, 0xf5f5f5), x: SW / 2, y: 158, space: 'screen' });
+    // UI-09: the title is the logo, centred, slammed on like the name it replaced; the line under it is gone (his note)
+    out.push({ pix: logo(96), x: SW / 2, y: 62, scale: lerp(2.6, 1, slam), space: 'screen' });
     if (c.t > 0.45 && Math.floor(c.s * 3) % 2 === 0)
       out.push({ pix: label('TAP TO ROLL', 2, INK, 0x3dff8f), x: SW / 2, y: 184, space: 'screen' });
     return out;
