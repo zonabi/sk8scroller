@@ -93,26 +93,28 @@ const lowpass = (c: Ctx, out: AudioNode, t: number, f0: number, f1: number, dur:
 };
 
 export const VOICES: Record<Voice, Play> = {
-  // drums: a little dirty and round, not clicky
+  // drums: hit hard. Short, loud at the front, and sent through the drive (ScorePlayer) so they crunch like pads, not a drum machine
   kick: (c, o, t, e) => {
     const g = e.g ?? 1;
-    osc(c, env(c, o, t, 0.55 * g, 0.26), t, 'sine', 150, 48, 0.13); // the thump
-    osc(c, env(c, o, t, 0.34 * g, 0.09), t, 'triangle', 280, 120, 0.07); // the knock a phone can play
-    burst(c, env(c, o, t, 0.12 * g, 0.02, 0.001), t, 'lowpass', 2400, 800, 0.7, 0.02);
+    osc(c, env(c, o, t, 0.95 * g, 0.2, 0.001), t, 'sine', 190, 50, 0.09); // the thump, fast
+    osc(c, env(c, o, t, 0.6 * g, 0.07, 0.001), t, 'triangle', 380, 130, 0.05); // the knock a phone can play
+    burst(c, env(c, o, t, 0.4 * g, 0.016, 0.0005), t, 'bandpass', 3200, 1400, 0.8, 0.016); // the stick
   },
   snare: (c, o, t, e) => {
     const g = e.g ?? 1;
-    burst(c, env(c, o, t, 0.42 * g, 0.17), t, 'bandpass', 1900, 1500, 0.8, 0.17);
-    burst(c, env(c, o, t + 0.011, 0.2 * g, 0.12), t + 0.011, 'highpass', 3200, 3200, 0.7, 0.12); // the second hand of a clap
-    osc(c, env(c, o, t, 0.3 * g, 0.1), t, 'triangle', 215, 165, 0.1);
+    burst(c, env(c, o, t, 0.75 * g, 0.13, 0.001), t, 'bandpass', 2300, 1700, 0.7, 0.13); // the crack
+    burst(c, env(c, o, t, 0.4 * g, 0.2, 0.001), t, 'highpass', 4200, 3600, 0.7, 0.2); // the wires
+    osc(c, env(c, o, t, 0.55 * g, 0.08, 0.001), t, 'triangle', 260, 180, 0.07); // the body
+    // a clap laid on it: three hands, a few milliseconds apart
+    for (let k = 0; k < 3; k++) burst(c, env(c, o, t + 0.009 * k, 0.22 * g, 0.05, 0.001), t + 0.009 * k, 'bandpass', 1300, 1100, 1.4, 0.05);
   },
   rim: (c, o, t, e) => {
     const g = e.g ?? 1;
     osc(c, env(c, o, t, 0.22 * g, 0.035, 0.001), t, 'square', 820, 780, 0.035);
     burst(c, env(c, o, t, 0.12 * g, 0.03, 0.001), t, 'bandpass', 2600, 2600, 2, 0.03);
   },
-  hat: (c, o, t, e) => burst(c, env(c, o, t, 0.13 * (e.g ?? 1), 0.045, 0.001), t, 'highpass', 7200, 7200, 0.7, 0.045),
-  ohat: (c, o, t, e) => burst(c, env(c, o, t, 0.13 * (e.g ?? 1), 0.26, 0.002), t, 'highpass', 6500, 6500, 0.7, 0.26),
+  hat: (c, o, t, e) => burst(c, env(c, o, t, 0.2 * (e.g ?? 1), 0.04, 0.001), t, 'highpass', 6800, 6800, 0.9, 0.04),
+  ohat: (c, o, t, e) => burst(c, env(c, o, t, 0.18 * (e.g ?? 1), 0.22, 0.002), t, 'highpass', 6200, 6200, 0.8, 0.22),
   crash: (c, o, t, e) => {
     burst(c, env(c, o, t, 0.16 * (e.g ?? 1), 1.3, 0.004), t, 'highpass', 4200, 3600, 0.5, 1.3);
     burst(c, env(c, o, t, 0.07 * (e.g ?? 1), 0.5, 0.004), t, 'bandpass', 9000, 8000, 1.5, 0.5);
@@ -122,8 +124,8 @@ export const VOICES: Record<Voice, Play> = {
     const f = e.f ?? 55,
       d = e.d ?? 0.4,
       g = e.g ?? 1;
-    osc(c, held(c, o, t, 0.3 * g, d), t, 'sine', f, f, d + 0.1);
-    osc(c, lowpass(c, held(c, o, t, 0.2 * g, d), t, 700, 300, d + 0.1, 2), t, 'sawtooth', f * 2, f * 2, d + 0.1);
+    osc(c, held(c, o, t, 0.36 * g, d, 0.004, 0.05), t, 'sine', f, f, d + 0.1);
+    osc(c, lowpass(c, held(c, o, t, 0.24 * g, d, 0.004, 0.05), t, 900, 320, d + 0.1, 2), t, 'sawtooth', f * 2, f * 2, d + 0.1);
   },
   // an electric piano through a dusty sampler: soft, a bell on top, slightly out of tune with itself
   keys: (c, o, t, e) => {
@@ -134,6 +136,56 @@ export const VOICES: Record<Voice, Play> = {
     osc(c, lp, t, 'triangle', f, f, d + 0.3, -6);
     osc(c, lp, t, 'sine', f, f, d + 0.3, 7);
     osc(c, env(c, lp, t, 0.5, 0.22, 0.002), t, 'sine', f * 4, f * 4, 0.24); // the tine
+  },
+  // one note of the chopped loop: a slice of an old record — strings and a horn section smeared together, band-limited, a
+  // little flat — that starts at full level and is cut dead, the way a pad plays a sample
+  chop: (c, o, t, e) => {
+    const f = e.f ?? 220,
+      d = e.d ?? 0.3,
+      g = (e.g ?? 1) * 0.085,
+      a = c.createGain(),
+      hp = c.createBiquadFilter(),
+      lp = c.createBiquadFilter();
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(g, t + 0.003);
+    a.gain.setValueAtTime(g * 0.8, t + Math.max(0.004, d - 0.012));
+    a.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.01, d)); // cut, not faded
+    a.connect(o);
+    hp.type = 'highpass';
+    hp.frequency.value = 180;
+    hp.connect(a);
+    lp.type = 'lowpass';
+    lp.Q.value = 1.2;
+    lp.frequency.value = e.cut ?? 3000;
+    lp.connect(hp);
+    osc(c, lp, t, 'sawtooth', f, f, d + 0.03, -19);
+    osc(c, lp, t, 'sawtooth', f, f, d + 0.03, -5);
+    osc(c, lp, t, 'square', f * 2, f * 2, d + 0.03, -12);
+    const dust = c.createGain();
+    dust.gain.value = 0.25;
+    dust.connect(lp);
+    burst(c, dust, t, 'bandpass', 2400, 2400, 0.5, d + 0.02);
+  },
+  // a vibraphone bar: a struck sine with its octave and a slow wobble
+  vibe: (c, o, t, e) => {
+    const f = e.f ?? 880,
+      d = (e.d ?? 0.4) + 0.5,
+      trem = c.createGain(),
+      lfo = c.createOscillator(),
+      depth = c.createGain();
+    trem.gain.value = 0.8;
+    lfo.frequency.value = 5.5;
+    depth.gain.value = 0.2;
+    lfo.connect(depth);
+    depth.connect(trem.gain);
+    lfo.start(t);
+    lfo.stop(t + d + 0.05);
+    trem.connect(env(c, o, t, 0.16 * (e.g ?? 1), d, 0.002));
+    osc(c, trem, t, 'sine', f, f, d);
+    const top = c.createGain();
+    top.gain.value = 0.3;
+    top.connect(trem);
+    osc(c, top, t, 'sine', f * 4, f * 4, 0.12);
   },
   // a horn stab: two saws opening and shutting
   brass: (c, o, t, e) => {
@@ -162,8 +214,8 @@ export const VOICES: Record<Voice, Play> = {
     f.frequency.exponentialRampToValueAtTime(3400, t + 0.05);
     f.frequency.exponentialRampToValueAtTime(600, t + 0.12);
     a.gain.setValueAtTime(0.0001, t);
-    a.gain.exponentialRampToValueAtTime(0.5 * g, t + 0.012);
-    a.gain.setValueAtTime(0.5 * g, t + 0.045);
+    a.gain.exponentialRampToValueAtTime(0.7 * g, t + 0.012);
+    a.gain.setValueAtTime(0.7 * g, t + 0.045);
     a.gain.exponentialRampToValueAtTime(0.05 * g, t + 0.06);
     a.gain.exponentialRampToValueAtTime(0.4 * g, t + 0.075);
     a.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
@@ -295,9 +347,21 @@ const AHEAD = 0.5;
  * due within the next half second are handed to WebAudio at the audio time that matches. So a film that started silent (no
  * tap yet), stalled for a frame, or was left early stays with its sound.
  */
+/** The kit, which goes through the drive. */
+const DRUMS: ReadonlySet<Voice> = new Set<Voice>(['kick', 'snare', 'rim', 'hat', 'ohat']);
+/** A soft clip: the louder a hit, the squarer it comes out. What makes pads sound smashed. */
+function driveCurve(amount: number): Float32Array<ArrayBuffer> {
+  const n = 1024,
+    curve = new Float32Array(new ArrayBuffer(n * 4)),
+    norm = Math.tanh(amount);
+  for (let i = 0; i < n; i++) curve[i] = Math.tanh(((i * 2) / (n - 1) - 1) * amount) / norm;
+  return curve;
+}
+
 export class ScorePlayer {
   private next = 0;
   private bus: GainNode;
+  private kit: AudioNode;
   private live = new Set<AudioScheduledSourceNode>();
   private keep = (n: AudioScheduledSourceNode): void => {
     this.live.add(n);
@@ -306,11 +370,26 @@ export class ScorePlayer {
     private c: Ctx,
     out: AudioNode,
     private events: readonly ScoreEvent[],
-    level = 0.62,
+    level = 0.74,
   ) {
     this.bus = c.createGain();
     this.bus.gain.value = level;
     this.bus.connect(out);
+    // the kit's own path: pushed into a soft clip and brought back down, so the fronts of the hits are flattened and loud
+    const push = c.createGain(),
+      drive = c.createWaveShaper(),
+      back = c.createGain();
+    push.gain.value = 2.4;
+    drive.curve = driveCurve(2.2);
+    drive.oversample = '2x';
+    back.gain.value = 0.42;
+    push.connect(drive);
+    drive.connect(back);
+    back.connect(this.bus);
+    this.kit = push;
+  }
+  private to(v: Voice): AudioNode {
+    return DRUMS.has(v) ? this.kit : this.bus;
   }
   /** `filmTime`: the film's second now. Call once a frame. */
   pump(filmTime: number): void {
@@ -318,7 +397,7 @@ export class ScorePlayer {
     while (this.next < this.events.length && this.events[this.next].t < filmTime + AHEAD) {
       const e = this.events[this.next++],
         late = filmTime - e.t;
-      if (late <= 0.03) VOICES[e.v](this.c, this.bus, now + Math.max(0.005, -late), e, this.keep);
+      if (late <= 0.03) VOICES[e.v](this.c, this.to(e.v), now + Math.max(0.005, -late), e, this.keep);
       // joined part way through (the sound came on after the film started): a bed carries on from here, a hit that has gone is gone
       else if (e.d !== undefined && e.d - late > 0.3 && (e.v === 'crackle' || e.v === 'hum'))
         VOICES[e.v](this.c, this.bus, now + 0.005, { ...e, d: e.d - late }, this.keep);
@@ -326,7 +405,7 @@ export class ScorePlayer {
   }
   /** Everything at once, from the top: for rendering the score offline. */
   all(): void {
-    for (const e of this.events) VOICES[e.v](this.c, this.bus, e.t + 0.02, e, this.keep);
+    for (const e of this.events) VOICES[e.v](this.c, this.to(e.v), e.t + 0.02, e, this.keep);
     this.next = this.events.length;
   }
   /** Quiet in a tenth of a second and the beds stopped — or, with `ring`, nothing new and what is sounding left to die away. */
