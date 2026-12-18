@@ -38,7 +38,7 @@ interface Plan {
 }
 const plans: Plan[] = [];
 // the endless and test courses: 60 s each, the skaters and player levels turn about
-(['street', 'stacks', 'slopes', 'steps'] as const).forEach((course, i) => {
+(['street', 'stacks', 'slopes', 'steps', 'plaza'] as const).forEach((course, i) => {
   plans.push({ course, bot: 'plain', skater: i % 4, seed: 11 + i, level: 1, secs: 60 });
   plans.push({ course, bot: course === 'steps' ? 'plain' : 'climber', skater: (i + 2) % 4, seed: 31 + i, level: 8, secs: 60 });
   plans.push({ course, bot: 'variety', skater: (i + 1) % 4, seed: 51 + i, level: 5, secs: 60 });
@@ -75,11 +75,14 @@ function play(p: Plan): Recording {
   return { ...out, at: `ruleset ${RULESET}`, cfg: { ...tuningOf() } };
 }
 
-if (process.argv.includes('--write') || tag) {
+// `--course <c>`: play and add that course's runs only, leaving every other golden run as it is (a new test course, T-41)
+const onlyAt = process.argv.indexOf('--course'),
+  only = onlyAt >= 0 ? process.argv[onlyAt + 1] : '';
+if (process.argv.includes('--write') || tag || only) {
   fs.mkdirSync(dir, { recursive: true });
-  if (!tag) for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
+  if (!tag && !only) for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
   let bytes = 0;
-  const todo = tag ? plans.filter(p => p.stage) : plans;
+  const todo = only ? plans.filter(p => !p.stage && p.course === only) : tag ? plans.filter(p => p.stage) : plans;
   for (const p of todo) {
     const rec = play(p),
       text = JSON.stringify(rec);

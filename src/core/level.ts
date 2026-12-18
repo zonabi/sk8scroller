@@ -69,6 +69,12 @@ export interface Slope {
   w: number;
   y0: number;
   y1: number;
+  /**
+   * T-41: this stretch is a stair of that many steps, not a slope: the ground goes down in level treads (`Level.baseY`), the
+   * first of them still at the height of the plaza it leaves. It is no hill — it adds no speed and tilts no jump
+   * (`Level.slopeAt` is 0 on it) — and rolling on it past that first tread is what `stairSlam` is about (core/sim.ts).
+   */
+  stair?: number;
 }
 /**
  * Every slope is one size for now, and starts on a multiple of its own length: the art is one street tile sheared
@@ -94,7 +100,7 @@ export const topY = (f: Feature): number => (f.base ?? 0) + f.h;
  * Which course a level is. 'street' and 'stacks' are endless generated runs with different pattern pools; 'tutorial' starts empty
  * and is laid out lesson by lesson (core/tutorial.ts); 'stage' is finite, with a finish line and checkpoints (core/stage.ts).
  */
-export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes' | 'steps';
+export type Course = 'street' | 'stacks' | 'tutorial' | 'stage' | 'slopes' | 'steps' | 'plaza';
 /** Courses a player can pick on the menu. */
 export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
   { id: 'street', name: 'STREET', blurb: 'rails, ledges, apartment blocks' },
@@ -102,6 +108,7 @@ export const COURSES: readonly { id: Course; name: string; blurb: string }[] = [
   { id: 'stage', name: 'STAGE 1', blurb: 'finish line · 2 checkpoints' },
   { id: 'slopes', name: 'SLOPES', blurb: 'test course · hills' },
   { id: 'steps', name: 'STEPS', blurb: 'test course · two ledges' },
+  { id: 'plaza', name: 'PLAZA', blurb: 'test course · stairs' },
 ];
 
 /** Length of the practice rail: about 10 seconds of grinding at early-run speed. */
@@ -685,6 +692,76 @@ const STEPS_ORDER: Pattern[] = [
   },
 ];
 
+/**
+ * T-41: PLAZA, a test course for Barcelona's one new mechanic (docs/cities/barcelona.md, TERRAIN.md pieces 2 and 3): the
+ * pavement climbs a ramp of the kind Austin's hills have, runs level as a plaza with ledges and rails of its own, and ends
+ * in a stair back down to the street. Three ways down a stair: grind its handrail, jump the set from the top, or roll down
+ * it — which is a slam, or with `stairSlam` at 0 a rough ride (core/sim.ts).
+ *
+ * The numbers. A plaza is PLAZA_H up (48: the tallest ground the two-bend ramps in HILL2_UP were drawn for, under HILL_TOP).
+ * A stair is STAIR_RUN long in STAIR_STEPS steps: treads of 12 and risers of 6 world px, which are 16 and 8 art px, so the
+ * art's steps are whole pixels. 96 is what the slowest skater at starting speed clears with a held jump from the top
+ * (0.83 s in the air × 142 px/s = 118) and a tapped one does not. A handrail is two rails that are one line (`join`): a level
+ * lead-in STAIR_LEAD long along the plaza's edge, STAIR_RAIL_H above it — long enough that a jump timed for its start
+ * lands on it at any speed — and the rail down, parallel to the steps and the same height above their noses, ending
+ * STAIR_RAIL_H above the street at the foot of the stair.
+ */
+export const PLAZA_H = 48,
+  STAIR_RUN = 96,
+  STAIR_STEPS = 8,
+  STAIR_RAIL_H = 26,
+  STAIR_LEAD = 144;
+/**
+ * The course is three plazas in a fixed order, round and round — no dice, so every seed is the same street and he meets each
+ * case equally often (as STEPS does for its two ledges): a ledge and a stair with a handrail · a rail, a ledge and a stair
+ * with NO rail (it must be jumped) · a ledge, a rail and a stair with a handrail and a cone past its landing.
+ * Each takes PLAZA_SPAN of street: 2880 world px is 3840 art px, a whole number of wall tiles (1920) and of street tiles
+ * (256), so every ramp and stair meets the same piece of wall and paving each time round and the view can paint all of
+ * them before the run. `up` is the ramp, `len` the plaza from the ramp's top to the stair, `rail` whether the stair has a
+ * handrail, `on` what stands on the plaza (x from its start) and `after` what stands on the street (x from the stair's foot).
+ */
+export const PLAZA_SPAN = 2880,
+  PLAZA_START = 480,
+  PLAZA_RAMP_AT = 240;
+type PlazaThing = readonly [kind: FeatureKind, x: number, w: number, h: number];
+interface PlazaDef {
+  up: readonly Seg[];
+  len: number;
+  rail: boolean;
+  on: readonly PlazaThing[];
+  after: readonly PlazaThing[];
+}
+// prettier-ignore
+const PLAZA_ORDER: readonly PlazaDef[] = [
+  { up: [[192, 20], [96, 28]], len: 960, rail: true,
+    on: [['ledge', 160, 200, 16]],
+    after: [['rail', 500, 260, 24], ['cone', 1020, 8, 10]] },
+  { up: [[96, 28], [192, 20]], len: 1056, rail: false,
+    on: [['rail', 170, 260, 24], ['ledge', 620, 160, 16]],
+    after: [['ledge', 480, 180, 16]] },
+  { up: [[192, 20], [96, 28]], len: 1152, rail: true,
+    on: [['ledge', 150, 180, 16], ['rail', 520, 240, 24]],
+    after: [['cone', 200, 8, 10], ['rail', 640, 200, 24]] },
+];
+/**
+ * The ground of the PLAZA course's first lap, for the view: the same shapes come round at the same places along the wall
+ * and the paving every lap (see PLAZA_SPAN), so painting these paints every ramp and stair the course will ever lay.
+ */
+export function plazaLap(): Slope[] {
+  const out: Slope[] = [];
+  PLAZA_ORDER.forEach((d, i) => {
+    let x = PLAZA_START + i * PLAZA_SPAN + PLAZA_RAMP_AT,
+      y = 0;
+    for (const [w, dy] of d.up) {
+      out.push({ x, w, y0: y, y1: y + dy });
+      x += w;
+      y += dy;
+    }
+    out.push({ x: x + d.len, w: STAIR_RUN, y0: y, y1: 0, stair: STAIR_STEPS });
+  });
+  return out;
+}
+
 /** Every pattern a stage can name in its pool. Where two courses share a name ('rail', 'cone' …) they are the same pattern. */
 const NAMED: Record<string, (typeof PATTERNS)[number]> = {};
 for (const p of [...STAGE_V2, ...STAGE_EXTRA, ...T29, ...STAGE_BLOCKS, ...STACK_PATTERNS, ...PATTERNS]) NAMED[p.name] = p;
@@ -811,6 +888,8 @@ export class Level {
   private sinceSlope = 0;
   /** T-32: how many patterns the STEPS course has laid (it goes round a fixed order). */
   private stepsLaid = 0;
+  /** T-41: how many plazas the PLAZA course has laid (it goes round a fixed order too). */
+  private plazasLaid = 0;
   /** T-37: world x up to which the street is kept clear of things you can hit, because a high rail ends just before it. */
   private clearTo = 0;
   /** The layout's dice. (Swapped for dice of its own while a stage's finale is laid, so the finale is the same whatever came before it.) */
@@ -1310,6 +1389,50 @@ export class Level {
   }
 
   /**
+   * T-41: a stair from the ground's height here down to the street, starting at `x`, with or without a handrail. Returns
+   * where it ends. The street past it is kept clear (T-37's rule, and its switch) of anything with a face to hit for as far
+   * as anyone can come down: a full jump from the top step, a jump off the top of the handrail, or one off its foot — each
+   * at top speed, plus `dropClear` seconds to see the street. `clearLanding` then moves whatever is laid next out of it.
+   */
+  stair(x: number, rail: boolean): number {
+    const top = this.elev,
+      end = x + STAIR_RUN,
+      v = (this.cfg.baseSpeed + this.cfg.maxSpeedBonus) * 1.1,
+      up = (this.cfg.jumpV * this.cfg.jumpV) / (2 * this.cfg.gravity);
+    // seconds from a jump at height `h` over the street to the street, and that long again to react
+    const reach = (from: number, h: number): number =>
+      from + v * (this.cfg.jumpV / this.cfg.gravity + Math.sqrt((2 * (h + up)) / this.cfg.gravity) + this.cfg.dropClear);
+    if (rail) this.add('rail', x - STAIR_LEAD, STAIR_LEAD, STAIR_RAIL_H);
+    this.terrain.push({ x, w: STAIR_RUN, y0: top, y1: 0, stair: STAIR_STEPS });
+    this.elev = 0;
+    let clear = reach(x + STAIR_RUN / STAIR_STEPS, top);
+    if (rail) {
+      // the rail down is measured from the street, like the stair it runs beside: it starts where the lead-in ends
+      this.add('rail', x, STAIR_RUN, top + STAIR_RAIL_H, STAIR_RAIL_H).join = true;
+      clear = Math.max(clear, reach(x, top + STAIR_RAIL_H), reach(end, STAIR_RAIL_H));
+    }
+    if (this.cfg.dropClear > 0) this.clearTo = Math.max(this.clearTo, clear);
+    return end;
+  }
+  /** T-41: the next plaza of the PLAZA course — ramp, plaza, stair and the street after it — in the fixed order (`PLAZA_ORDER`). */
+  private layPlaza(): void {
+    const d = PLAZA_ORDER[this.plazasLaid % PLAZA_ORDER.length],
+      from = PLAZA_START + this.plazasLaid++ * PLAZA_SPAN;
+    const lay = (things: readonly PlazaThing[], x0: number): void => {
+      for (const [kind, x, w, h] of things) {
+        const n0 = this.features.length;
+        this.add(kind, x0 + x, w, h);
+        this.clearLanding(n0);
+      }
+    };
+    const x0 = this.slopes(from + PLAZA_RAMP_AT, d.up);
+    lay(d.on, x0);
+    lay(d.after, this.stair(x0 + d.len, d.rail));
+    this.genX = from + PLAZA_SPAN;
+    this.features.sort((a, b) => a.x - b.x);
+  }
+
+  /**
    * T-37 (his note: "don't put cones or obstacles right after a big jump off a building, you cannot see the ground quick enough").
    * Called after a pattern has been laid, with the number of features there were before it. If the pattern before ended with a
    * high rail, the street stays clear of anything with a face to hit (cone, barrier, ledge) for as far as a skater can come down
@@ -1373,6 +1496,10 @@ export class Level {
         this.genX = sx + SLOPE_RUN + (to ? 110 : 220); // more room at the bottom of a drop: you arrive faster
         continue;
       }
+      if (this.course === 'plaza') {
+        this.layPlaza();
+        continue;
+      }
       if (this.course === 'steps') {
         const n0 = this.features.length,
           len = STEPS_ORDER[this.stepsLaid++ % STEPS_ORDER.length](this, this.genX, 0);
@@ -1432,7 +1559,10 @@ export class Level {
     let y = this.elevBehind;
     for (const s of this.terrain) {
       if (x < s.x) break;
-      if (x < s.x + s.w) return s.y0 + ((s.y1 - s.y0) * (x - s.x)) / s.w;
+      if (x < s.x + s.w)
+        return s.stair
+          ? s.y0 + ((s.y1 - s.y0) * Math.floor(((x - s.x) * s.stair) / s.w)) / s.stair // T-41: level treads, the first at the top's height
+          : s.y0 + ((s.y1 - s.y0) * (x - s.x)) / s.w;
       y = s.y1;
     }
     return y;
@@ -1441,9 +1571,28 @@ export class Level {
   slopeAt(x: number): number {
     for (const s of this.terrain) {
       if (x < s.x) break;
-      if (x < s.x + s.w) return (s.y1 - s.y0) / s.w;
+      if (x < s.x + s.w) return s.stair ? 0 : (s.y1 - s.y0) / s.w; // T-41: a stair's treads are level
     }
     return 0;
+  }
+  /** T-41: is x on a stair, past its top tread (which is still the plaza's own height: the place a jump leaves from)? */
+  onStair(x: number): boolean {
+    for (const s of this.terrain) {
+      if (x < s.x) break;
+      if (s.stair && x < s.x + s.w) return x - s.x >= s.w / s.stair;
+    }
+    return false;
+  }
+  /** T-41: the stair `f` is the handrail of — the rail that runs down beside it, from its top to its foot — if it is one. */
+  stairOf(f: Feature): Slope | undefined {
+    if (f.kind !== 'rail' || f.h2 === undefined) return undefined;
+    for (const s of this.terrain) if (s.stair && s.x === f.x && s.w === f.w) return s;
+    return undefined;
+  }
+  /** T-41: the first stair that is not yet behind x (for the bots, and the review). */
+  stairAhead(x: number): Slope | null {
+    for (const s of this.terrain) if (s.stair && s.x + s.w > x) return s;
+    return null;
   }
   /** Rideable ground height at x (kicker ramps rise above the ground they stand on). */
   groundY(x: number): number {

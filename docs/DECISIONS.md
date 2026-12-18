@@ -2,6 +2,26 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — Plazas and stairs, as a rule on a test course (T-41 step 2, 0.40.0)
+His go ("proceed w steps 1 and 2"). TERRAIN.md's pieces 2 and 3 in their cheapest honest form: a plaza is raised ground
+(48, by the ramps that exist), not a second road beside the first; a stair is a `Slope` marked `stair`, 96 long in 8
+steps, drawn as steps. Three ways down — the handrail, a jump, or rolling — and rolling is the question put to him as a
+switch: `stairSlam` on (the default, TERRAIN.md's rule: the rail and the jump are the point) is a slam, off is a rough
+ride that costs 40% of speed and the combo. Choices made for him, all in BACKLOG: 48 high so the slowest skater clears a
+stair with a held jump from a standing start; the handrail has a level lead-in (a rail that only slopes falls away as fast
+as a jumper and could barely be landed); a stair slam is its own bail reason; the camera looks down 260 px before a stair
+(on a phone the landing was off the screen until after the jump). On the course `plaza` only: no stage, pattern or
+recording moved. Would change our mind: his hands on the no-rail stair (the window is 0.15–0.25 s at starting speed).
+
+## 2026-12-18 — Barcelona's own blocks, bench and café (T-41, 0.40.0)
+Art only, through two optional fields on a city's look (`block`, `dress`) so New York and Austin draw to the pixel as
+before (checked by hashing every feature sprite of every stage before and after). The balcony block is stucco with
+French doors, iron balconies and an arcade; the tiled bench goes on some recessed ledges, chosen by the feature's id at
+draw time so the baked stages hold nothing new, and its top is straight — only a tiled back rolls behind it — because
+what you land on has to be exact; a cone is a café table and a barrier a chalk menu board, on the obstacle's own
+footprint. Not done: chairs beside the tables (every cone in a city shares one texture: a small change in `textures.ts`
+would allow table-and-chairs).
+
 ## 2026-12-18 — Barcelona, step 1: its art and three stages on today's rules (T-41, 0.39.0)
 His go ("let's build Barcelona and Sydney as proposed… each city needs its own flavor"), in the plan's order. Built by a
 second agent against the time-of-day contract and checked here: `art/barcelona.ts` (sky, hill and spires, shuttered

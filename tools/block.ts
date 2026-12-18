@@ -1,15 +1,20 @@
 /**
  * The two three-storey blocks, each after a shop and an alley, with skaters on the line. Top: the long block (T-29h), where
  * balcony, stair and balcony are one rail. Bottom: the stacked fire escape (T-29i), where you hop onto the stair's handrail.
- * Usage: npm run block [out.png] [scale]
+ * Usage: npm run block [out.png] [scale] [--city bcn]   (a city with a block of its own, T-41b: Barcelona's iron balconies)
  */
 import { SKATERS } from '../src/core/skaters';
 import { GY, OX, POSES, drawSkater } from '../src/game/art/skater';
-import { featureSprite } from '../src/game/art/world';
+import { featureSpriteIn } from '../src/game/art/world';
+import { cityArt } from '../src/game/art/cities';
 import { Pix } from '../src/game/art/pixel';
 import { Level, railY, type Feature } from '../src/core/level';
 import { writePng } from './sprites';
 
+const args = process.argv.slice(2),
+  ci = args.indexOf('--city'),
+  city = ci < 0 ? undefined : args.splice(ci, 2)[1],
+  look = cityArt(city).look;
 // the level only supplies add(); the lines are laid out by hand so the sheet does not move with the generator
 const K = 4 / 3,
   ROW = 500,
@@ -57,7 +62,7 @@ function row(ground: number, stacked: boolean) {
   }
   sheet.rect(0, ground - 7, W, 19, 0x8a8a9c);
   for (const f of lv.features) {
-    const s = featureSprite(f);
+    const s = featureSpriteIn(f, look);
     blit(s.pix, ax(f.x) - s.ox, ground - s.oy);
   }
   blit(drawSkater(SKATERS[0], POSES.roll0), 12 - OX, ground - GY);
@@ -65,6 +70,6 @@ function row(ground: number, stacked: boolean) {
 }
 row(ROW - 14, false);
 row(ROW * 2 - 14, true);
-const out = process.argv[2] ?? 'shots/block.png';
-writePng(out, sheet, Number(process.argv[3] ?? 2), 0x2a1a4a);
+const out = args[0] ?? (city ? `shots/block-${city}.png` : 'shots/block.png');
+writePng(out, sheet, Number(args[1] ?? 2), 0x2a1a4a);
 console.log(`block → ${out}`);

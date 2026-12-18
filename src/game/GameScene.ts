@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { botInput, climberInput } from '../core/bot';
 import { CFG, recordedTuning } from '../core/config';
-import { isGrindable, type Feature, type Pickup, type PickupKind, type Slope } from '../core/level';
+import { isGrindable, plazaLap, type Feature, type Pickup, type PickupKind, type Slope } from '../core/level';
 import { MAX_LEVEL, levelForXp, unlocksAt, xpForLevel, xpFromRun } from '../core/progression';
 import { Recorder, inputsOf, replayable, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
@@ -34,6 +34,7 @@ import {
   pickupTextures,
   skaterTex,
   slopeArt,
+  plazaKey,
   streetHighKey,
   terrainTextures,
   textureSteps,
@@ -91,7 +92,9 @@ const CALL: Record<'grind' | 'air' | 'bank' | 'bail', GrafStyle> = {
   bank: { font: 'piece', size: 26, fill: [PAL.yellow, PAL.orange], block: PAL.ink, outlineWidth: 6, ephemeral: true },
   bail: { font: 'piece', size: 28, fill: [PAL.pink, PAL.magenta], block: PAL.ink, outlineWidth: 6.5 },
 };
-const BAIL_TEXT = { balance: 'LOST IT!', sketchy: 'SKETCHY!', obstacle: 'SLAM!' } as const;
+/** T-41: how far before a stair the camera starts down to the street at its foot, world px (about a second at speed). */
+const STAIR_LOOK = 260;
+const BAIL_TEXT = { balance: 'LOST IT!', sketchy: 'SKETCHY!', obstacle: 'SLAM!', stairs: 'SLAM!' } as const;
 /** T-26: what a pick-up calls out when it is collected. */
 const PICKUP_TEXT: Record<PickupKind, string> = { balance: 'STEADY!', air: 'BIG AIR!', life: 'EXTRA LIFE!' };
 /** A pick-up floats: art px up and down over one slow cycle (a table, so bobbing costs a lookup). */
@@ -186,6 +189,9 @@ export class GameScene extends Phaser.Scene {
   private wallSlopes: Phaser.GameObjects.Image[] = [];
   /** T-24d: how many of each terrain sprite this frame has placed so far (fields, so placing them needs no closure). */
   private nSlope = 0;
+  /** T-41: texture keys of raised street and of a plaza's deck in this city (fields, so a frame builds no string). */
+  private highKey = '';
+  private deckKey = '';
   private nHigh = 0;
   private nWall = 0;
   /** T-18: the city whose art this run is drawn in. */
@@ -328,7 +334,7 @@ export class GameScene extends Phaser.Scene {
       const batch = few;
       few = [];
       steps.push(() => {
-        for (const f of batch) featureTexture(this, f, this.city, true);
+        for (const f of batch) featureTexture(this, f, this.city, true, lv.stairOf(f));
       });
     };
     for (const f of lv.features) {
@@ -357,7 +363,9 @@ export class GameScene extends Phaser.Scene {
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
     const asked = q.get('course'),
       picked =
-        asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' || asked === 'steps' ? asked : save.course;
+        asked === 'stacks' || asked === 'street' || asked === 'stage' || asked === 'slopes' || asked === 'steps' || asked === 'plaza'
+          ? asked
+          : save.course;
     // which stage, when the course is one: ?stage=atx1 for tools, otherwise the one picked on the menu (an id this build does not know plays the first stage)
     this.sim = new Sim({
       seed,
@@ -514,23 +522,26 @@ export class GameScene extends Phaser.Scene {
     if (this.sim.stage) this.buildStage();
     this.camY = 0;
     this.cy = 0;
-    const endless = lv.course === 'slopes';
-    if (endless || lv.terrain.length) {
+    const endless = lv.course === 'slopes',
+      // T-41: PLAZA lays its ground as it goes too, but the same shapes at the same places every lap: one lap's worth is all of it
+      ter = lv.course === 'plaza' ? plazaLap() : lv.terrain;
+    if (endless || ter.length) {
       // the wall stands on the ground, so here it is drawn in strips at the ground's height, not as one band
       this.bg.ownWall = false;
       // T-24d: every slope this level has is drawn now (a stage's terrain is whole from the start); nothing is left for mid-run
-      terrainTextures(this, lv.terrain, this.city, endless);
+      terrainTextures(this, ter, this.city, endless);
       // one sprite per slope that can be on screen at once, and a strip of wall and of raised street for each flat between them.
       // The slopes course has at most a couple in view; a stage's hills are made of short stretches, so count them
       const reach = MAX_W / K + 96;
       let most = 3;
-      for (let i = 0; i < lv.terrain.length; i++) {
+      for (let i = 0; i < ter.length; i++) {
         let n = 1;
-        while (i + n < lv.terrain.length && lv.terrain[i + n].x < lv.terrain[i].x + lv.terrain[i].w + reach) n++;
+        while (i + n < ter.length && ter[i + n].x < ter[i].x + ter[i].w + reach) n++;
         if (n > most) most = n;
       }
       const wallKey = cityKey('wall', this.city),
-        highKey = streetHighKey(this.city);
+        highKey = (this.highKey = streetHighKey(this.city));
+      this.deckKey = plazaKey(this.city);
       for (let i = 0; i < most + 1; i++) {
         this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, WALL_H, wallKey).setOrigin(0).setDepth(-2).setVisible(false)));
         this.highTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, STREET_H, highKey).setOrigin(0).setDepth(-0.5).setVisible(false)));
@@ -802,7 +813,7 @@ export class GameScene extends Phaser.Scene {
     // wall and (when raised) of street at its height; a slope is its own sheared street and the piece of wall standing on it
     for (let i = 0; i < ter.length; i++) {
       const sl = ter[i];
-      if (sl.x > from) this.drawFlat(camW, from, sl.x, elev);
+      if (sl.x > from) this.drawFlat(camW, from, sl.x, elev, !!sl.stair); // T-41: the flat a stair leaves is a plaza
       const x = Math.floor((sl.x - camW) * K);
       if (x >= V.ww) {
         open = false;
@@ -832,7 +843,7 @@ export class GameScene extends Phaser.Scene {
    * The wall stands on the ground: along a flat from world x `a` to `b` at height `e` it is a level strip at that height
    * (on a slope, a piece of the same wall cut on the tilt, T-24a), and raised street is the street tile with more road under it.
    */
-  private drawFlat(camW: number, a: number, b: number, e: number): void {
+  private drawFlat(camW: number, a: number, b: number, e: number, plaza = false): void {
     const x0 = Math.max(0, Math.floor((a - camW) * K)),
       x1 = Math.min(V.ww, Math.floor((b - camW) * K));
     if (x1 <= x0) return;
@@ -851,6 +862,8 @@ export class GameScene extends Phaser.Scene {
     const high = up > 0 ? this.highTiles[this.nHigh] : undefined;
     if (high) {
       this.nHigh++;
+      const key = plaza ? this.deckKey : this.highKey;
+      if (high.texture.key !== key) high.setTexture(key);
       high
         .setPosition(x0, sy - up)
         .setSize(x1 - x0, STREET_H + up)
@@ -1289,6 +1302,10 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(200, 0.01);
         this.burst(14, PAL.pink, 3);
         break;
+      case 'stairs': // T-41: bumped down a stair (the rough ride): a jolt and grit, no call-out
+        this.cameras.main.shake(140, 0.006);
+        this.burst(8, 0xd8d8e8, 3);
+        break;
       case 'over':
         this.finish();
         break;
@@ -1444,8 +1461,15 @@ export class GameScene extends Phaser.Scene {
     // T-25: the camera climbs with the ground, and part of the way with you once you are well above it. Everything in the
     // world is drawn `cy` px lower; the skylines drop by less (backdrop.ts), which is the parallax.
     // T-25a: the dead zone is measured against this skater's own jump (height goes with air²), so a big-air skater's ordinary jump never moves it
+    // T-41: a stair is a drop you have to see the foot of before you leave the top — on a phone's zoomed picture the street
+    // below was off the bottom of the screen until after the landing. From STAIR_LOOK before a stair the camera's ground comes
+    // down to the street it leads to, so the steps and the landing are in the picture by the time you reach the edge
+    const stair = this.sim.level.stairAhead(s.x);
+    let ground = this.sim.level.baseY(s.x);
+    if (stair && stair.x - s.x < STAIR_LOOK)
+      ground = Math.min(ground, stair.y1 + ((ground - stair.y1) * Math.max(0, stair.x - s.x)) / STAIR_LOOK);
     const air = this.sim.skater.air,
-      basePx = this.sim.level.baseY(s.x) * K,
+      basePx = ground * K,
       above = s.y * K - basePx - CFG.camDeadzone * air * air - Math.max(0, V.gy / V.s - GROUND); // T-34: a taller view has more room above the street before it needs to follow
     // T-33a: on a zoomed-in screen there is less room above the street, so the camera also climbs as far as it takes to keep
     // the skater's head and the balance meter in the picture (at zoom 1 the line above always asks for more than this does)
@@ -1466,7 +1490,7 @@ export class GameScene extends Phaser.Scene {
       let e = this.feats.get(f.id);
       if (!e) {
         // the higher of two overlapping decks stands further back: drawn behind the lower one and a shade darker
-        const t = featureTexture(this, f, this.city, this.stageArt),
+        const t = featureTexture(this, f, this.city, this.stageArt, this.sim.level.stairOf(f)),
           back = this.decksInFront(f);
         // a recessed ledge stands back against the wall (his note, 2026-12-16: one was drawn over the posts of the rail in
         // front of it): behind every deck on the street's line, in front of the shops, and it puts no deck behind itself
@@ -1501,7 +1525,7 @@ export class GameScene extends Phaser.Scene {
       for (const [id, e] of this.feats)
         if (e.seen < this.frame) {
           this.bg.remove(e.img);
-          if (!this.stageArt) dropFeatureTexture(this, e.f, this.city);
+          if (!this.stageArt) dropFeatureTexture(this, e.f, this.city, this.sim.level.stairOf(e.f));
           this.feats.delete(id);
           this.featList.splice(this.featList.indexOf(e), 1);
         }

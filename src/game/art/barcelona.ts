@@ -1,5 +1,6 @@
 import { Rng } from '../../core/rng';
 import { INK, Pix, bayer, mix } from './pixel';
+import { BCN_BLOCK, bcnDress } from './bcnStreet';
 import type { CityLook, StreetPal, WallSeg } from './world';
 
 /**
@@ -818,4 +819,7 @@ export const BCN_LOOK: CityLook = {
   bricks: [0xc8603a, 0x2a7ab0, 0xe8c060],
   street: BCN_STREET,
   iron: 0x3a3442,
+  // T-41b: its own apartment block (stucco, shutters, iron balconies), and the bench, café table and menu board (art/bcnStreet.ts)
+  block: BCN_BLOCK,
+  dress: bcnDress,
 };

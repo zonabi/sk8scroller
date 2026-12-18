@@ -40,7 +40,7 @@ const job = (weight: number, body: () => void): void => {
     },
   });
 };
-for (const course of ['street', 'stacks', 'slopes', 'steps'] as const)
+for (const course of ['street', 'stacks', 'slopes', 'steps', 'plaza'] as const)
   for (const skater of SKATERS) {
     job(1, () => {
       const dist: number[] = [],
@@ -97,6 +97,38 @@ for (const course of ['street', 'stacks'] as const)
     });
   }
 
+// T-41: on PLAZA both bots must get down every stair without touching its steps — by the handrail where there is one, by a
+// jump from the top where there is not — and never lose a run. This is the check that a stair can be made with every skater's jump.
+for (const skater of SKATERS)
+  for (const [name, bot] of [
+    ['plain', botInput],
+    ['climbing', climberInput],
+  ] as const) {
+    job(2, () => {
+      let alive = 0,
+        rail = 0,
+        jump = 0,
+        rolled = 0;
+      for (let seed = 1; seed <= runs; seed++) {
+        const sim = new Sim({ seed, skater, playerLevel: 1, course: 'plaza' });
+        let last = -1;
+        for (let i = 0; i < 180 * 60 && sim.s.mode !== 'over'; i++) {
+          for (const e of sim.step(bot(sim))) if (e.type === 'stairs' || (e.type === 'bail' && e.reason === 'stairs')) rolled++;
+          const st = sim.level.stairAhead(sim.s.x);
+          if (st && st.x !== last && sim.s.x >= st.x + st.w / 2) {
+            last = st.x;
+            if (sim.s.mode === 'grind') rail++;
+            else if (sim.s.mode === 'air') jump++;
+          }
+        }
+        if (sim.s.mode !== 'over') alive++;
+      }
+      log(
+        `plaza  ${skater.name.padEnd(5)} ${name.padEnd(8)} stairs by the handrail ${rail}  jumped ${jump}  rolled down ${rolled}  survived 180s: ${alive}/${runs}`,
+      );
+      if (rolled || alive < runs || !rail || !jump) fail = true;
+    });
+  }
 // stages (T-23): the bot must reach the finish line every time, without ever being sent back to a checkpoint.
 // T-27b: on the second set it must also never slam on a first stage, and nowhere may every skater slam at the same place
 // (that is the layout, not the dice). A stage of the second set runs to about 130 s.

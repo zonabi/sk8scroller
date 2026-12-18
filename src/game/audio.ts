@@ -302,6 +302,9 @@ class Sfx {
       case 'land':
         this.play('land');
         break;
+      case 'stairs': // T-41: bumping down a stair
+        this.play('land');
+        break;
       case 'push':
         this.play('push');
         break;

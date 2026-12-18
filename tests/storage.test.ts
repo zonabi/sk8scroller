@@ -75,6 +75,8 @@ describe('the save (0.29.0): progress belongs to the skater', () => {
     });
     expect(odd.skaterId).toBe('cruz');
     expect([odd.course, odd.stage]).toEqual(['stage', 'atx1']);
+    // T-41: the PLAZA test course is a course a save can name
+    expect(migrateSave({ ...JSON.parse(JSON.stringify(now)), course: 'plaza' }).course).toBe('plaza');
     expect(odd.skaters).toEqual({ rob: { xp: 0, best: 0, stages: {} } });
   });
 });

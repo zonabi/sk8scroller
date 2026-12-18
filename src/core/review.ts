@@ -18,12 +18,14 @@ import {
   Level,
   PATTERN_SHARE,
   PICKUP_APART,
+  STAIR_RAIL_H,
   isGrindable,
   isObstacle,
   railY,
   topY,
   type Course,
   type Feature,
+  type Slope,
 } from './level';
 import { Sim, type Input } from './sim';
 import { SKATERS, type SkaterDef } from './skaters';
@@ -107,6 +109,10 @@ export const landingReach = (h: number): number => {
   return v * (CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity) + CFG.dropClear);
 };
 
+/** T-41: is `f` the rail that runs down beside the stair `s` (its handrail)? */
+const isStairRail = (f: Feature, s: Slope): boolean => !!s.stair && f.kind === 'rail' && f.h2 !== undefined && f.x === s.x && f.w === s.w;
+const K = 4 / 3; // world units → art pixels (as in game/view.ts)
+
 export function layoutFindings(sub: Subject): Finding[] {
   const out: Finding[] = [],
     lv = sub.level,
@@ -173,7 +179,29 @@ export function layoutFindings(sub: Subject): Finding[] {
     if (s.x % grid || s.w % grid) err('terrain', s.x, `slope at ${s.x} (run ${s.w}) is off the ${grid} px grid`);
     if (!Number.isInteger(s.y0) || !Number.isInteger(s.y1))
       err('terrain', s.x, `slope at ${s.x} has a height that is not a whole number (${s.y0} → ${s.y1})`);
-    if (Math.abs(s.y1 - s.y0) / s.w > HILL_MAX + 1e-9)
+    if (s.stair) {
+      // T-41: a stair is not a hill: it may be as steep as it likes, but it goes down to the street in whole steps the art can draw
+      const tread = (s.w / s.stair) * K,
+        riser = ((s.y0 - s.y1) / s.stair) * K;
+      if (s.y1 !== 0 || s.y0 <= 0) err('terrain', s.x, `stair at ${s.x} goes from ${s.y0} to ${s.y1}: a stair comes down to the street`);
+      if (!Number.isInteger(tread) || !Number.isInteger(riser) || tread < 8)
+        err('terrain', s.x, `stair at ${s.x}: ${s.stair} steps of ${tread.toFixed(2)} × ${riser.toFixed(2)} art px are not whole pixels`);
+      // nothing with a face where it lets you down: a jump from its top step, or off its handrail's top or foot
+      const railed = fs.some(f => isStairRail(f, s)),
+        to = Math.max(
+          s.x + s.w / s.stair + landingReach(s.y0),
+          railed ? s.x + landingReach(s.y0 + STAIR_RAIL_H) : 0,
+          railed ? s.x + s.w + landingReach(STAIR_RAIL_H) : 0,
+        );
+      if (CFG.dropClear > 0)
+        for (const o of fs)
+          if (hittable(o) && o.x >= s.x && o.x < to - 1)
+            err(
+              'landing',
+              o.x,
+              `${span(o)} is ${R(o.x - s.x - s.w)} past the foot of the stair at ${s.x}: inside its landing, which reaches ${R(to - s.x - s.w)}`,
+            );
+    } else if (Math.abs(s.y1 - s.y0) / s.w > HILL_MAX + 1e-9)
       err('terrain', s.x, `slope at ${s.x} is steeper than ${HILL_MAX} (${((s.y1 - s.y0) / s.w).toFixed(2)})`);
     if (s.y0 !== y) err('terrain', s.x, `slope at ${s.x} starts at height ${s.y0} but the ground before it is at ${y}`);
     if (s.x < px) err('terrain', s.x, `slope at ${s.x} overlaps the one before it`);
@@ -189,6 +217,7 @@ export function layoutFindings(sub: Subject): Finding[] {
   if (sub.def && y !== 0) err('terrain', sub.length, `the ground is ${y} up at the finish line`);
   for (const f of fs) {
     const base = f.base ?? 0;
+    if (lv.terrain.some(s => isStairRail(f, s))) continue; // T-41: a stair's handrail runs down beside it, measured from the street
     for (const s of lv.terrain)
       if (s.x < f.x + f.w && s.x + s.w > f.x) {
         err('terrain', f.x, `${span(f)} stands on the slope at ${s.x}–${s.x + s.w}`);

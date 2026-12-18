@@ -82,6 +82,10 @@ const SCENARIOS = [
   // T-32: the two trial ledges — hit the raised one, roll past the set-back one, grind both
   ['steps, bot', '?bot&seed=7&course=steps', 25],
   ['steps, no input', '?seed=7&course=steps', 20],
+  // T-41: plazas and stairs — the ground stepping down under the camera, the handrail on the steps, and a slam on them
+  ['plaza, bot', '?bot&seed=7&course=plaza', 40],
+  ['plaza, no input (rolls down a stair)', '?seed=7&course=plaza', 20],
+  ['plaza, bot, phone upright', '?bot&seed=7&course=plaza', 30, null, UPRIGHT],
   // the climbing bot goes up every apartment block: tall sprites, three decks, the camera climbing and coming back
   ['street, climbing bot', '?bot=climb&seed=7&course=street', 40],
   ['stacks, climbing bot', '?bot=climb&seed=7&course=stacks', 40],

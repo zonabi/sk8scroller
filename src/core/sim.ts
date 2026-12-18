@@ -51,7 +51,10 @@ export type SimEvent =
   | { type: 'airTrickDone'; trickId: string; fakie?: boolean; held?: number }
   /** `count`: how many tricks were in the combo. `mult` (P-28): what it was multiplied by. */
   | { type: 'bank'; points: number; count: number; mult: number }
-  | { type: 'bail'; reason: 'obstacle' | 'balance' | 'sketchy' }
+  /** `stairs` (T-41): rolled down a stair with `stairSlam` on. */
+  | { type: 'bail'; reason: BailReason }
+  /** T-41: bumped down a stair with `stairSlam` off — the rough ride: speed and the combo lost, no life. Once per stair. */
+  | { type: 'stairs' }
   | { type: 'over' }
   /** Stages (T-23). `index` is the checkpoint number from 0; a respawn at the start line is -1. */
   | { type: 'checkpoint'; index: number }
@@ -59,6 +62,8 @@ export type SimEvent =
   | { type: 'finish' }
   /** T-26: a pick-up was collected. */
   | { type: 'pickup'; kind: PickupKind; id: number };
+
+export type BailReason = 'obstacle' | 'balance' | 'sketchy' | 'stairs';
 
 export interface SimState {
   /** T-26: how many of each lasting pick-up have been collected this stage (they last until the stage ends). */
@@ -391,7 +396,8 @@ export class Sim {
     if (s.pushCd > 0) s.pushCd -= dt;
     if (s.turnCd > 0) s.turnCd -= dt;
     const prevX = s.x,
-      prevY = s.y;
+      prevY = s.y,
+      prevMode = s.mode;
 
     switch (s.mode) {
       case 'bail': {
@@ -690,6 +696,19 @@ export class Sim {
           }
         }
       }
+      // T-41: a stair is for its handrail or for jumping. On its steps with your skates down — rolled off the top tread, or
+      // landed short on them — is a slam (TERRAIN.md's rule), or with `stairSlam` off a rough ride: the combo is gone and so
+      // is part of your speed. Either way it happens once, as you come onto the steps; come onto them just after a slam, still
+      // flashing, and they do nothing, like everything else.
+      if (s.mode === 'ground' && this.level.onStair(s.x) && (prevMode !== 'ground' || !this.level.onStair(prevX))) {
+        if (this.cfg.stairSlam) this.bail('stairs', ev);
+        else {
+          s.speed *= this.cfg.stairRough;
+          s.combo = [];
+          s.pushT = 0;
+          ev.push({ type: 'stairs' });
+        }
+      }
     }
     return ev;
   }
@@ -792,7 +811,7 @@ export class Sim {
     s.combo = [];
   }
 
-  private bail(reason: 'obstacle' | 'balance' | 'sketchy', ev: SimEvent[]): void {
+  private bail(reason: BailReason, ev: SimEvent[]): void {
     const s = this.s;
     s.leftAt = -99; // a slam wipes the slate
     s.mode = 'bail';

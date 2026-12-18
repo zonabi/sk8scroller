@@ -8,6 +8,7 @@ import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie,
 import { skaterById } from '../core/skaters';
 import { CITY_ART, type CityArt } from './art/cities';
 import { PICKUP_FRAMES, featureSpriteIn, pickupIcon, shadow, slopeLift, street, streetOnSlope, streetRaised, wheelIcon } from './art/world';
+import { plazaDeck, stairLift, standOnStair, streetOnStair } from './art/plaza';
 import { AH, ART_H, AW, FONT, GROUND, K, STREET_TOP } from './view';
 
 const NYC = CITY_ART.nyc;
@@ -257,7 +258,8 @@ export interface SlopeArt {
   w: number;
 }
 const slopeArts = new WeakMap<Slope, SlopeArt>(),
-  streetDeep = new Map<string, Pix>();
+  streetDeep = new Map<string, Pix>(),
+  streetPlain = new Map<string, Pix>();
 /** Texture key of the raised street tile (the street with road enough under it for any height the ground reaches). */
 export const streetHighKey = (city: CityArt = NYC): string => cityKey('street-high', city);
 function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
@@ -265,11 +267,18 @@ function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
   let p = streetDeep.get(k);
   if (!p) {
     p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street);
+    // T-41: a copy as painted, for the plaza's painters — they work in the city's own paints and are re-lit afterwards
+    const plain = new Pix(p.w, p.h);
+    plain.d.set(p.d);
+    streetPlain.set(k, plain);
     streetDeep.set(k, city.relight ? gradePix(p, city.relight) : p);
   }
   if (!scene.textures.exists(streetHighKey(city))) pixTex(scene, streetHighKey(city), p);
   return p;
 }
+/** T-41: texture key of a plaza's deck — the raised street tile with the plaza's paving (`plazaDeck`). Made by `terrainTextures` when the ground has a stair. */
+export const plazaKey = (city: CityArt = NYC): string => cityKey('plaza-deck', city);
+const lit = (p: Pix, city: CityArt): Pix => (city.relight ? gradePix(p, city.relight) : p);
 /**
  * The art for one slope, of any length and gradient (T-24d). The street is the street tile sheared column by column, cut from
  * where the slope starts along the tile, so joints and lane markings run straight through every bend; the wall is the piece
@@ -284,14 +293,24 @@ export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): S
     x0 = Math.round(sl.x * K),
     hi = Math.round(K * Math.max(sl.y0, sl.y1)),
     lo = Math.round(K * Math.min(sl.y0, sl.y1));
-  const shape = `${w}-${sl.y0}-${sl.y1}`,
+  const shape = `${w}-${sl.y0}-${sl.y1}${sl.stair ? `-s${sl.stair}` : ''}`,
     ph = ((x0 % 256) + 256) % 256,
     wph = ((x0 % WALL_W) + WALL_W) % WALL_W;
   a = { street: `slope${city.sfx}-${ph}-${shape}`, wall: `wall-slope${city.sfx}-${wph}-${shape}`, hi, w };
-  if (!scene.textures.exists(a.street)) pixTex(scene, a.street, streetOnSlope(deepStreet(scene, city), w, sl.y0, sl.y1, ph));
+  // T-41: a stair is the pavement in steps beside a sloping road, and the wall behind it comes down step by step with it
+  if (!scene.textures.exists(a.street)) {
+    const deep = deepStreet(scene, city);
+    pixTex(
+      scene,
+      a.street,
+      sl.stair
+        ? lit(streetOnStair(streetPlain.get(city.id + (city.time ?? ''))!, w, sl.y0, sl.y1, sl.stair, ph, city.look.street), city)
+        : streetOnSlope(deep, w, sl.y0, sl.y1, ph),
+    );
+  }
   if (!scene.textures.exists(a.wall)) {
     const art = wallOf(city),
-      lift = slopeLift(w, sl.y0, sl.y1),
+      lift = sl.stair ? stairLift(w, sl.y0, sl.y1, sl.stair) : slopeLift(w, sl.y0, sl.y1),
       p = new Pix(w, WALL_H + hi - lo);
     for (let x = 0; x < w; x++) {
       const top = hi - lift(x),
@@ -311,6 +330,8 @@ export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): S
  */
 export function terrainTextures(scene: Phaser.Scene, terrain: readonly Slope[], city: CityArt = NYC, endless = false): void {
   deepStreet(scene, city);
+  if (terrain.some(sl => sl.stair) && !scene.textures.exists(plazaKey(city)))
+    pixTex(scene, plazaKey(city), lit(plazaDeck(streetPlain.get(city.id + (city.time ?? ''))!, city.look.street), city));
   for (const sl of terrain) slopeArt(scene, sl, city);
   if (endless)
     for (let x = 0, n = 0; n < WALL_W / gcd(WALL_W, 256); n++, x += SLOPE_RUN)
@@ -351,8 +372,9 @@ const featCache = new Map<string, { ox: number; oy: number }>();
  * keyed by its shape, not its id, so rails of one shape share a texture: their painters read nothing else. Everything else
  * (ledges, kickers, shops, blocks) varies with its id or its place and keeps a texture of its own.
  */
-function featureKey(f: Feature, city: CityArt, shared: boolean): string {
+function featureKey(f: Feature, city: CityArt, shared: boolean, stair?: Slope): string {
   if (f.kind === 'cone' || f.kind === 'barrier') return `feat${city.sfx}-${f.kind}-0`;
+  if (stair) return `feat${city.sfx}-handrail-${Math.round(f.w * K)}-${Math.round(f.h * K)}-${stair.stair}`; // T-41: every handrail of one shape is one picture
   if (shared && f.kind === 'rail' && (!f.skin || (f.skin === 'fence' && f.h2 === undefined)))
     return `feat${city.sfx}-rail-s-${f.skin ?? ''}-${Math.round(f.w * K)}-${Math.round(f.h * K)}-${f.h2 === undefined ? '' : Math.round(f.h2 * K)}`;
   return `feat${city.sfx}-${f.kind}-${f.id}`;
@@ -366,11 +388,14 @@ export function featureTexture(
   f: Feature,
   city: CityArt = NYC,
   shared = false,
+  stair?: Slope,
 ): { key: string; ox: number; oy: number } {
-  const key = featureKey(f, city, shared);
+  const key = featureKey(f, city, shared, stair);
   let a = featCache.get(key);
   if (!scene.textures.exists(key) || !a) {
     const s = featureSpriteIn(f, city.look);
+    // T-41: a stair's handrail is the rail art with its posts stood on the steps
+    if (stair) s.pix = standOnStair(s.pix, s.ox, s.oy, stairLift(Math.round(stair.w * K), stair.y0, stair.y1, stair.stair!));
     pixTex(scene, key, city.relight ? gradePix(s.pix, city.relight) : s.pix);
     if (shared) stageKeys.add(key);
     featCache.set(key, (a = { ox: s.ox, oy: s.oy }));
@@ -394,8 +419,8 @@ export function stageTextures(scene: Phaser.Scene, tag: string): void {
   stageTag = tag;
 }
 /** Lets a feature's texture go once it is behind us. Endless courses only: a stage's textures are shared and stay. */
-export function dropFeatureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC): void {
-  if (f.kind === 'cone' || f.kind === 'barrier') return;
+export function dropFeatureTexture(scene: Phaser.Scene, f: Feature, city: CityArt = NYC, stair?: Slope): void {
+  if (f.kind === 'cone' || f.kind === 'barrier' || stair) return; // a handrail's picture is shared by every stair: kept
   const key = featureKey(f, city, false);
   if (scene.textures.exists(key)) scene.textures.remove(key);
   featCache.delete(key);

@@ -424,6 +424,8 @@ function analyseNow(rec: Recording): Analysis {
           detail = holding
             ? `landed still holding ${TRICKS[trickId!]?.name ?? 'a grab'} (held ${heldFor.toFixed(2)} s): let go before touching down`
             : `landed with ${TRICKS[trickId!]?.name ?? 'a trick'} ${Math.round(trickLeft * 1000)} ms from finished`;
+        else if (e.reason === 'stairs')
+          detail = `${before === 'air' ? 'landed on the steps of' : 'rolled down'} a stair at speed ${Math.round(speed)} — it is for its handrail or a jump from the top`;
         else if (e.reason === 'balance')
           detail = `fell off after ${gTime.toFixed(1)} s in ${TRICKS[grindTrick!]?.name}; balance input on ${balInSteps ? Math.round((lastBalIn / balInSteps) * 100) : 0}% of grind frames`;
         else {

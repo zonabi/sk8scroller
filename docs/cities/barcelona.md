@@ -80,6 +80,8 @@ the how-to card if the stair rule lands.
 
 **Time of day (2026-12-18, T-40, built for New York and Austin):** the city is painted once, at dusk, and supplies `hours` — a grade and a sky for its day and its night — like the other two (`art/cities.ts`, `art/daytime.ts`). The three stages above run day, dusk, night.
 
+> **Step 2 is built and waits to be played (2026-12-18, 0.40.0):** the plaza and stair on the test course PLAZA, in the cheapest honest version below (the plaza is raised ground, 48 high; a stair is 96 long); the balcony blocks, tiled bench and café are Barcelona's own.
+>
 > **Step 1 is built (2026-12-18, 0.39.0):** the art and BARCELONA 1–3 on today's rules. Steps 2 and 3 are next.
 
 ## Order of work

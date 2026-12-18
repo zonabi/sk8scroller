@@ -19,7 +19,7 @@ export interface Save {
   mute: boolean;
   /** the how-to-play card has been shown once */ seenHow: boolean;
   /** P-13: swap the touch pads (tricks left, movement right) */ lefty: boolean;
-  /** which course SKATE starts */ course: 'street' | 'stacks' | 'stage' | 'slopes' | 'steps';
+  /** which course SKATE starts */ course: 'street' | 'stacks' | 'stage' | 'slopes' | 'steps' | 'plaza';
   /** which stage the course 'stage' plays: an id from core/stage.ts STAGES (one this build does not know plays the first) */ stage: string;
 }
 /** `stars`: how many of the three are earned; `got`: which ones (kept since the title card began to show them; older saves have only the count). */
@@ -94,7 +94,7 @@ export function migrateSave(raw: Record<string, unknown>): Save {
     mute: !!raw.mute,
     seenHow: !!raw.seenHow,
     lefty: !!raw.lefty,
-    course: (['street', 'stacks', 'stage', 'slopes', 'steps'] as const).find(c => c === raw.course) ?? DEFAULT.course,
+    course: (['street', 'stacks', 'stage', 'slopes', 'steps', 'plaza'] as const).find(c => c === raw.course) ?? DEFAULT.course,
     // a save from before stages could be picked has no `stage`, and one edited by hand might have anything: fall back to the default
     stage: typeof raw.stage === 'string' ? raw.stage : DEFAULT.stage,
     skaterId,

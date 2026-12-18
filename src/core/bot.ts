@@ -7,6 +7,8 @@ import { BODY_H, isGrindable, railY, type Feature } from './level';
  * if the bot's survival distance drops after a change, the change made the game
  * unfair (or broke something). It is also handy for attract-mode demos.
  */
+/** T-41: how long before a stair's edge the bots jump it, seconds: late, so the jump carries past the foot at any speed. */
+const STAIR_LEAD_S = 0.08;
 export function botInput(sim: Sim): Input {
   const s = sim.s;
   const input: Input = { jumpPressed: false, jumpHeld: true, trick: null, balance: 0, push: false, turn: false, drop: false };
@@ -16,6 +18,10 @@ export function botInput(sim: Sim): Input {
       const lead = s.speed * (isGrindable(next) ? 0.3 : 0.26);
       if (next.x - s.x <= lead) input.jumpPressed = true;
     }
+    // T-41: a stair is jumped, from its top step and as late as that allows (the handrail, where there is one, is the next
+    // feature like any rail, and the jump for it has been taken above). Only where the ground has a stair: nowhere else is changed
+    const stair = sim.level.stairAhead(s.x);
+    if (stair && s.x < stair.x + stair.w / stair.stair! && stair.x - s.x <= s.speed * STAIR_LEAD_S) input.jumpPressed = true;
   } else if (s.mode === 'air') {
     // only trick when there is clearly time: early in the rise
     if (!s.airTrick && s.vy > 180 && s.y - sim.level.groundY(s.x) > 12) input.trick = 'up';

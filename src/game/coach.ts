@@ -71,7 +71,7 @@ export interface CoachStep {
   grinding: boolean;
   grindTime: number;
   grindStart: boolean;
-  bail: 'obstacle' | 'balance' | 'sketchy' | null;
+  bail: 'obstacle' | 'balance' | 'sketchy' | 'stairs' | null;
 }
 
 export class Coach {
@@ -127,7 +127,7 @@ export class Coach {
       this.fell = true;
       this.show('balance', e.t);
     } else if (e.bail === 'sketchy') this.show('land', e.t);
-    else if (e.bail === 'obstacle') this.show('jump', e.t);
+    else if (e.bail === 'obstacle' || e.bail === 'stairs') this.show('jump', e.t); // T-41: a stair rolled down is one to jump
     return this.tip !== was;
   }
   take(): CoachState {

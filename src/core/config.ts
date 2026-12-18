@@ -161,6 +161,9 @@ const DEF = {
   // T-32e the stages' ledges are the two new designs
   starSet: 1, // T-27f, on trial: 1 = the stars are a ladder (no restarts · five pick-ups · the score) and a run without a bail earns a crown beside them. 0 = no bails · the score · five pick-ups, as before
   stageLedges: 1, // 1 = on a stage every ledge is one of the two designs from the STEPS course, turn about: recessed (set back against the wall: roll past it, or land on it and grind) or blocking (the pavement stepped up). 0 = the plain blocks they were
+  // T-41 plazas and stairs (only felt on a stair, and the only stairs are on the 'plaza' test course so far)
+  stairSlam: 1, // 1 = rolling down a stair is a slam (TERRAIN.md's rule: the handrail and the jump are the point). 0 = a rough ride: it costs speed and the combo, not a life
+  stairRough: 0.6, // with stairSlam at 0: the share of your speed you keep when you bump down a stair
   // ER-A2 baked stages
   stageBaked: 1, // 1 = an approved stage is loaded from stored data (core/stages), so pattern changes cannot move it. 0 = every stage is laid out from its patterns each time, as before
 };
@@ -193,7 +196,8 @@ export const RETIRED: Readonly<Record<string, number>> = {
  * The value that turns off each change still under evaluation (see the header). Empty at the start of a ruleset: every
  * recording of ruleset 2 carries every key there was on the day it began.
  */
-export const TRIAL_OFF: Partial<Record<CfgKey, number>> = { stageLedges: 0, starSet: 0 };
+// `stairSlam` (T-41): no recording made before it ever met a stair, so either value replays them; 1 is the rule as TERRAIN.md wrote it.
+export const TRIAL_OFF: Partial<Record<CfgKey, number>> = { stageLedges: 0, starSet: 0, stairSlam: 1 };
 
 /** A control shown in the tuning panel. */
 export interface Knob {
@@ -210,6 +214,8 @@ export interface Knob {
 /** Panel layout. Groups are change IDs (newest work first) then base feel. */
 // prettier-ignore
 export const KNOBS: Knob[] = [
+  { key: 'stairSlam', group: 'T-41 Plazas and stairs', label: 'Rolling down a stair is a slam', kind: 'toggle', hint: 'On = roll down the steps and you slam: take the handrail or jump the set. Off = a rough ride that costs speed and the combo but no life. Stairs are only on the PLAZA test course so far' },
+  { key: 'stairRough', group: 'T-41 Plazas and stairs', label: 'Rough ride: speed you keep', kind: 'slider', min: 0.2, max: 1, step: 0.05, hint: 'Only with the slam off. 0.6 = you come off the bottom step at six tenths of your speed. 1 = stairs cost nothing but the combo' },
   { key: 'grabHoldRate', group: 'P-25 Held grabs', label: 'Points per second held', kind: 'slider', min: 0, max: 4, step: 0.1, hint: 'As a share of the grab\'s own points. 1.5 = half a second held is worth three quarters of the trick again' },
   { key: 'grabTuckMs', group: 'P-25 Held grabs', label: 'Tuck-out after letting go (ms)', kind: 'slider', min: 0, max: 300, step: 10, hint: 'The grab ends this long after the button is released. At or under the landing forgiveness (100) a release at any moment before touchdown lands clean; higher = you must let go that much earlier' },
   { key: 'starPickupsNeed', group: 'T-27d Stars', label: 'Third star: how many pick-ups', kind: 'slider', min: 0, max: 8, step: 1, hint: '0 = every pick-up on the stage (before). A stage with fewer asks for all of its own' },

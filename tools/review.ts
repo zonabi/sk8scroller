@@ -2,7 +2,7 @@
  * Stage review: layout anomalies, rail lines, pacing and bot play, from the rules alone (no browser).
  * Usage:  npx tsx tools/review.ts [stageId … | --all] [--set 1] [--course street --seeds 20] [--runs 3] [--lines] [--info]
  *   --all            every stage (the default when nothing is named)
- *   --course <c>     an endless course instead (street, stacks, slopes, steps): the first 20,000 px of seeds 1…N (--seeds, default 5)
+ *   --course <c>     an endless course instead (street, stacks, slopes, steps, plaza): the first 20,000 px of seeds 1…N (--seeds, default 5)
  *   --runs <n>       run seeds per skater and bot (default 3)
  *   --lines          list every line, not just the ones that leave the street
  *   --info           print INFO findings too

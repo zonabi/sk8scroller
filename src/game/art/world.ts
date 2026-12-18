@@ -4,7 +4,8 @@ import { INK, Pix, bayer, mix, ramp, type Ramp } from './pixel';
 
 /** Environment + obstacle pixel art. Pure (no DOM) so it can be previewed from Node. */
 
-const STEEL: [number, number, number, number] = [0xf4f7ff, 0xb8c2d8, 0x8a94ae, 0x565f7a];
+/** The bright bar of anything you can grind, top row to bottom: the same four rows in every city. */
+export const STEEL: [number, number, number, number] = [0xf4f7ff, 0xb8c2d8, 0x8a94ae, 0x565f7a];
 
 /** `below` (T-25b): extra rows under the horizon, all in the horizon's own colour, for when the camera has climbed and the street has dropped away. */
 export function sky(w: number, h: number, below = 0): Pix {
@@ -406,6 +407,48 @@ export interface CityLook {
   etch?: 'deco' | 'star' | 'tile';
   /** T-41: what a plain rail's posts and feet are made of (absent: the same steel as its bar). The bar you grind is bright steel in every city. */
   iron?: number;
+  /**
+   * T-41b: the city's own apartment block, in place of New York's brick and fire escape (absent: New York's). The building's
+   * size, its slices and where every bar stands are worked out by `fireEscape` exactly as before; a skin only paints.
+   */
+  block?: BlockSkin;
+  /**
+   * T-41b: the city's own dress for a thing on its street (a ledge as a bench, a cone as a café table). Called first for
+   * every feature; null leaves it to the painters every city shares. Looks only: the sprite must keep the feature's footprint,
+   * its height and its grind line, and may read nothing but the feature itself.
+   */
+  dress?: (f: Feature, w: number, look: CityLook) => Sprite | null;
+}
+/** A feature's picture: `ox` art px from its left edge to the feature's x, `oy` rows from its top to the street's line. */
+export type Sprite = { pix: Pix; ox: number; oy: number };
+/** A block's wall is painted in building px (0 at the building's left edge); only what falls on the slice being drawn lands. */
+export interface BlockClip {
+  rect(x: number, y: number, w: number, h: number, c: number): void;
+  set(x: number, y: number, c: number): void;
+}
+/** What a block's skin is told about the building: its size in art px, the slice being drawn, its dice, and the haze of the wall's line. */
+export interface BlockGeom {
+  W: number;
+  BH: number;
+  floors: number;
+  /** The slice, in building px: paint the whole building, or only this much of it — the result is the same. */
+  sl: number;
+  sr: number;
+  /** Picks the building's paint and its windows: the same for every slice of one building. */
+  id: number;
+  /** The building's own dice, fresh for each slice: draw the same things in the same order whichever slice it is. */
+  r: Rng;
+  far(c: number): number;
+  /** Row of a height measured in art px from the wall's foot. A deck (a balcony's floor) is `CURB` below its storey's line. */
+  Y(above: number): number;
+}
+export interface BlockSkin {
+  facade(q: BlockClip, g: BlockGeom, look: CityLook): void;
+  /** A balcony from sprite column `a` to `b` whose bar's top row is `bar` (its deck is `RAIL_UP` rows under that). The bright bar is drawn over it afterwards. */
+  balcony(q: Pix, a: number, b: number, bar: number, g: BlockGeom, look: CityLook): void;
+  /** The stair between two floors: `barAt(x)` is the row of its handrail's top at a column. */
+  /** `behind`: it leaves from behind a balcony that runs on past it (a stacked block), not from that balcony's end. */
+  stairway(q: Pix, a: number, b: number, barAt: (x: number) => number, g: BlockGeom, look: CityLook, behind: boolean): void;
 }
 
 /** 5×7 capitals for shop signs (only the letters the shop names use). */
@@ -442,10 +485,10 @@ const SHOPS: Shop[] = [
 ];
 
 /** Art px from the foot of the back wall down to the line the skates roll on (view.ts: GROUND − STREET_TOP). */
-const CURB = 7;
+export const CURB = 7;
 
 /** T-29c/d: how tall a ground floor is, art px — a shop, and the ground floor of an apartment block. The back wall is 96; a skater is 60. */
-const GROUND_FLOOR = 136;
+export const GROUND_FLOOR = 136;
 const SHOP_H = GROUND_FLOOR;
 
 /**
@@ -566,7 +609,7 @@ function shopfront(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numbe
 /** T-29: what an apartment block can be built of. */
 const BLOCKS = [0x8a4a3c, 0x6e5a4a, 0x5c5f78, 0x7a3f4a, 0x57605a];
 /** Fire-escape rails sit 16 art px above their deck, and a deck sits CURB below its floor line. */
-const RAIL_UP = 16;
+export const RAIL_UP = 16;
 /** How far a block stands out past its fire escape at each end, art px (BLOCK_EDGE in level.ts, × K). */
 const BLOCK_M = 14;
 
@@ -621,6 +664,8 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
     dark = far(0x1c1a34),
     iron = ramp(far(0x4a5068));
   const Y = (above: number) => BH - above; // row of a height measured from the wall's foot
+  const skin = look.block,
+    geom: BlockGeom = { W, BH, floors, sl, sr, id: f.block?.id ?? f.id, r, far, Y };
   p.part(q0 => {
     // draw in building coordinates; only what falls on this slice lands
     const q = {
@@ -633,6 +678,7 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
         if (x >= sl && x < sr) q0.set(x - off, y, c);
       },
     };
+    if (skin) return skin.facade(q, geom, look);
     // the block: brick, a cornice, a band at every floor
     for (let y = 6; y < BH; y++)
       for (let x = sl; x < sr; x++)
@@ -694,6 +740,7 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
   const X = (wx: number) => A(wx) - bx - off,
     rowOf = (h: number) => BH + CURB - Math.round(h) - 1;
   const balcony = (q: Pix, a: number, b: number, bar: number, ladder: boolean) => {
+    if (skin) return skin.balcony(q, a, b, bar, geom, look);
     const deck = bar + RAIL_UP;
     q.rect(a - 2, deck, b - a + 4, 3, iron[1]);
     q.rect(a - 2, deck, b - a + 4, 1, iron[2]);
@@ -716,6 +763,7 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
   };
   /** A stair from one floor's balcony to the next: a stringer with its treads, balusters up to the handrail. `until`: stop at this row (a stair hauled up short of the street). */
   const stairway = (q: Pix, a: number, b: number, barAt: (x: number) => number, until = BH) => {
+    if (skin) return skin.stairway(q, a, b, barAt, geom, look, !!stack);
     for (let x = a; x < b; x++) {
       const t = barAt(x),
         d = t + RAIL_UP;
@@ -753,7 +801,8 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
     p.part(q => {
       const flats = stack.filter(g => g.h2 === undefined).sort((u, v) => v.h - u.h),
         stairs = stack.filter(g => g.h2 !== undefined);
-      for (const g of stairs) {
+      // (a city's own block has no stair down to the street: its ground floor is its own)
+      for (const g of skin ? [] : stairs) {
         const st = slope(g),
           drop = GROUND_FLOOR;
         stairway(q, st.a, st.b, x => st.at(x) + drop, BH - 58);
@@ -775,7 +824,7 @@ function fireEscape(f: Feature, w: number, look: CityLook): { pix: Pix; ox: numb
   } else {
     p.part(q => {
       stairway(q, me.a, me.b, me.at);
-      for (let x = me.a + 10; x < me.b - 12; x += 52) {
+      for (let x = me.a + 10; !skin && x < me.b - 12; x += 52) {
         const d = me.at(x) + RAIL_UP;
         q.line(x, d + 3, x + 9, d + 12, iron[0]);
       }
@@ -1221,7 +1270,9 @@ function etchFace(p: Pix, x0: number, top: number, rows: number, face: number, k
 export const featureSprite = (f: Feature): { pix: Pix; ox: number; oy: number } => featureSpriteIn(f, NYC_LOOK);
 /** Sprite for a level feature in a city's paints. `oy` = pixels from the sprite top to the ground line. */
 export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: number; oy: number } {
-  const w = Math.round(f.w * K);
+  const w = Math.round(f.w * K),
+    own = look.dress?.(f, w, look);
+  if (own) return own;
   if (f.kind === 'ledge' && f.look) return planter(f, w, look);
   if (f.kind === 'rail' && f.skin === 'fireescape') return fireEscape(f, w, look);
   if (f.kind === 'rail' && f.skin === 'fence' && f.h2 === undefined) {
