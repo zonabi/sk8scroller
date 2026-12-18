@@ -2,6 +2,24 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — The first rail holds still and shows the meter working (UI-12, 0.37.0)
+His idea after 0.36.0: "sort of pause the player when they first land a rail, and animate the balance meter left and right
+to show how it works". The tips alone ran past a new player at speed. Now the run holds on a new player's first lock-on: the
+needle drifts to one side and comes back with the button that does it lit, then the other side (4.1 s), then "your turn"
+and a balance button rolls on (or 3 s pass). Once more on the rail after their first fall if they have stayed on none; never
+for the tutorial's graduates, a bot or a replay. A balance button from the first second ends it early, for a player who
+knows. It is the view not stepping the sim: no rule, no switch, recordings unchanged, and what is pressed meanwhile is
+thrown away. Would change our mind: testers reading the hold as a freeze, or mashing through it.
+
+## 2026-12-18 — Always behind the rail that fronts a recessed ledge (0.37.0, third try)
+0.35.2 put the skater behind the rail while on the ledge, 0.36.0 kept them there until past the rail or down on the street;
+he still saw a pop ("the skater is always behind the rail, the whole rail length before during and after ledge"). The rule
+is now about the place, not what the skater is doing: inside the span of such a rail (`findZone`, a skater's half width
+wider) they are drawn just behind it, on the street and in the air too, so the layer only ever changes at the rail's ends
+where nothing crosses them. On a deck of the street's line (that rail, a rail above) they are on it, in front. The depth is
+just under the rail's own, so decks further back stay behind the skater. Awnings and balconies are not such rails: they
+were already behind.
+
 ## 2026-12-18 — A new player is coached in the run itself, by tips, not by easier rules (UI-11, 0.36.0)
 The first tester new to the game (S18) slammed 24 times before AUSTIN 1's first checkpoint: off rails in 0.8–1.8 s, half
 the time with no balance input at all. The card and the tutorial both teach it and both can be skipped. Chosen: say it when it

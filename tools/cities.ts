@@ -22,6 +22,8 @@ interface Ctx {
   r: Rng;
   time: Time;
   lights: Light[];
+  /** Which of a city's mock screens this is: 0 is its first (what `paint` draws by itself), 1 and 2 swap the street furniture. */
+  scene: number;
 }
 interface City {
   id: string;
@@ -29,6 +31,8 @@ interface City {
   tag: string;
   sky: Record<Time, [number, number][]>;
   paint: (c: Ctx) => void;
+  /** Two more screens for a city being planned in detail (docs/cities/): what stands on the street in each, and its caption. */
+  more?: { tag: string; spots: (c: Ctx) => void }[];
 }
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
@@ -204,6 +208,275 @@ function label(p: Pix, city: City, stage: string): void {
   text(p, W - textW('CONCEPT ART', 1) - 10, 13, 'CONCEPT ART', 1, 0xff3d6e);
 }
 
+// ---- more screens for the two cities being planned next (docs/cities/barcelona.md, docs/cities/sydney.md) ---------------
+/** Lit at dusk and at night, `off` by day. */
+const lit = (c: Ctx, on: number, off: number): number => (c.time === 'day' ? amb(c, off) : on);
+/** A slab standing on a floor other than the street (a plaza's deck, a balcony): like `ledge`, with its own base line. */
+function slab(c: Ctx, x: number, base: number, w: number, h: number, col: number): number {
+  const s = ramp(amb(c, col));
+  c.p.rect(x - 1, base - h - 1, w + 2, h + 2, INK);
+  c.p.rect(x, base - h, w, h, s[1]);
+  c.p.rect(x, base - h, w, 2, s[2]);
+  c.p.rect(x, base - 3, w, 3, s[0]);
+  c.p.rect(x, base - h, w, 1, amb(c, 0xf5f5ff));
+  return base - h;
+}
+/** A rail between two points (a handrail down a stair, a gangway): posts to `floor`, the bright bar on top. Returns its y at x. */
+function handrail(
+  c: Ctx,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  floor: (x: number) => number,
+  col = 0xb8c2d8,
+): (x: number) => number {
+  const s = ramp(amb(c, col)),
+    at = (x: number) => Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0));
+  for (let x = x0 + 3; x <= x1 - 2; x += Math.max(18, Math.round((x1 - x0 - 6) / Math.max(1, Math.round((x1 - x0) / 44))))) {
+    c.p.rect(x, at(x) + 3, 3, floor(x) - at(x) - 3, s[0]);
+    c.p.rect(x, at(x) + 3, 1, floor(x) - at(x) - 3, s[1]);
+  }
+  for (let x = x0 - 1; x <= x1 + 1; x++) c.p.rect(x, at(x) - 1, 1, 5, INK);
+  for (let x = x0; x <= x1; x++) {
+    c.p.set(x, at(x), s[2]);
+    c.p.set(x, at(x) + 1, s[1]);
+    c.p.set(x, at(x) + 2, s[0]);
+  }
+  return at;
+}
+/** A pick-up as the game floats them over the harder lines: a bright gem with a ring of light. */
+function pickup(c: Ctx, x: number, y: number, col: number): void {
+  for (let a = 0; a < 16; a++)
+    c.p.set(
+      x + Math.round(Math.cos((a / 16) * Math.PI * 2) * 9),
+      y + Math.round(Math.sin((a / 16) * Math.PI * 2) * 9),
+      mix(col, 0xffffff, 0.5),
+    );
+  c.p.poly(
+    [
+      [x, y - 7],
+      [x + 6, y],
+      [x, y + 7],
+      [x - 6, y],
+    ],
+    INK,
+  );
+  c.p.poly(
+    [
+      [x, y - 5],
+      [x + 4, y],
+      [x, y + 5],
+      [x - 4, y],
+    ],
+    col,
+  );
+  c.p.rect(x - 1, y - 3, 2, 2, 0xffffff);
+}
+/** A string of bulbs sagging between two points. */
+function bulbs(c: Ctx, x0: number, y0: number, x1: number, y1: number, sag: number): void {
+  const cols = [0xffd23f, 0xff3d6e, 0x00d9ff, 0x3dff8f];
+  for (let x = x0; x <= x1; x++) {
+    const t = (x - x0) / (x1 - x0),
+      y = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag);
+    c.p.set(x, y, mix(INK, 0x8a8a9a, 0.3));
+    if ((x - x0) % 12 === 6) c.p.rect(x - 1, y + 1, 2, 3, c.time === 'day' ? amb(c, 0xd8d8e0) : cols[((x - x0) / 12) & 3]);
+  }
+}
+/** A kiosk with a striped awning and a sign: a shop the size of the game's (its awning bar is the rail). */
+function kiosk(c: Ctx, x: number, w: number, body: number, a: number, b: number, name: string, neon: number): number {
+  const p = c.p,
+    col = amb(c, body);
+  p.rect(x, GROUND - 74, w, 72, INK);
+  p.rect(x + 1, GROUND - 73, w - 2, 70, col);
+  p.rect(x + 8, GROUND - 42, w - 44, 32, lit(c, 0xffd890, 0x2a4a5a));
+  p.rect(x + w - 30, GROUND - 46, 22, 44, mix(col, INK, 0.45));
+  awning(c, x - 4, GROUND - 60, w + 8, a, b, 13);
+  sign(c, x + w / 2, GROUND - 94, name, neon);
+  return GROUND - 60;
+}
+/** The wavy tiled bench: a ledge whose top rolls. */
+function mosaicBench(c: Ctx, x0: number, x1: number): void {
+  const tiles = [0x1982c4, 0xffca3a, 0xe76f51, 0x2a9d8f, 0xf5f5f5, 0x6a4c93];
+  for (let x = x0; x < x1; x++) {
+    const top = GROUND - 20 - Math.round(Math.sin((x - x0) / 22) * 5);
+    for (let y = top; y < GROUND; y++)
+      c.p.set(
+        x,
+        y,
+        (x + y) % 5 === 0 || (x * 3 + y * 7) % 11 === 0
+          ? mix(amb(c, 0xf5f5f5), INK, 0.3)
+          : amb(c, tiles[((x >> 2) * 7 + (y >> 2) * 3) % tiles.length]),
+      );
+    c.p.set(x, top - 1, INK);
+    c.p.set(x, top, amb(c, 0xf5f5f5));
+  }
+  c.p.rect(x0 - 1, GROUND - 26, 1, 26, INK);
+  c.p.rect(x1, GROUND - 26, 1, 26, INK);
+}
+/** An orange tree in a tub. */
+function orangeTree(c: Ctx, x: number, base: number): void {
+  const tub = ramp(amb(c, 0xb85a3a)),
+    leaf = ramp(amb(c, 0x2f7f4e));
+  c.p.rect(x - 7, base - 12, 14, 12, INK);
+  c.p.rect(x - 6, base - 11, 12, 10, tub[1]);
+  c.p.rect(x - 6, base - 11, 12, 2, tub[2]);
+  c.p.rect(x - 1, base - 34, 2, 23, amb(c, 0x5a3a2a));
+  c.p.disc(x, base - 42, 15, 13, INK);
+  c.p.disc(x, base - 42, 14, 12, leaf);
+  for (const [dx, dy] of [
+    [-7, -3],
+    [4, -7],
+    [8, 2],
+    [-2, 5],
+    [-9, 4],
+    [1, -1],
+  ])
+    c.p.rect(x + dx, base - 42 + dy, 2, 2, amb(c, 0xff9a20));
+}
+/** A tall pine in tiers, as the harbour's foreshore has them. */
+function pine(c: Ctx, x: number, base: number, h: number): void {
+  const g = ramp(amb(c, 0x1f6a4a));
+  c.p.rect(x - 1, base - h, 3, h, amb(c, 0x4a3a2a));
+  for (let i = 0; i < 7; i++) {
+    const y = base - h + 6 + i * ((h - 22) / 7),
+      w = 6 + i * 4;
+    c.p.poly(
+      [
+        [x - w, y + 7],
+        [x, y - 3],
+        [x + w + 1, y + 7],
+      ],
+      i % 2 ? g[0] : g[1],
+    );
+    c.p.rect(x - w + 2, y + 6, w * 2 - 3, 1, g[2]);
+  }
+}
+
+// prettier-ignore
+const BCN_MORE: NonNullable<City['more']> = [
+  {
+    // stage 2: a raised plaza with its stair down to the street, the handrail down it, and a café to thread
+    tag: 'PLAZA STEPS · HANDRAIL DOWN · CAFE TABLES',
+    spots: c => {
+      const { p } = c, top = GROUND - 44, stone = ramp(amb(c, 0xe4dccb)), EDGE = 318, STEP = 13, N = 6;
+      // the plaza: a deck you ride onto further back, its floor seen from the front as a pale band, its wall dropping to the pavement
+      p.rect(0, top - 1, EDGE + 1, STREET_TOP - top + 4, INK);
+      p.rect(0, top, EDGE, STREET_TOP - top + 3, stone[1]);
+      p.rect(0, top, EDGE, 7, stone[2]);
+      for (let x = 0; x < EDGE; x += 22) { p.rect(x, top, 1, 7, mix(stone[2], INK, 0.2)); p.rect(x + 11, top + 9, 1, STREET_TOP - top - 6, mix(stone[1], INK, 0.14)); }
+      for (let y = top + 16; y < STREET_TOP; y += 9) p.rect(0, y, EDGE, 1, mix(stone[1], INK, 0.16));
+      for (let x = 0; x < EDGE; x += 8) p.rect(x, top + 8, 8, 4, amb(c, [0x1982c4, 0xf5f5f5, 0xe9c46a, 0x2a9d8f][(x / 8) % 4]));
+      // the stair: six steps down to the street
+      for (let i = 0; i < N; i++) {
+        const sx = EDGE + i * STEP, sy = top + Math.round(((i + 1) * 44) / (N + 1));
+        p.rect(sx, sy - 1, STEP + 1, STREET_TOP - sy + 4, INK); p.rect(sx, sy, STEP, STREET_TOP - sy + 3, stone[i % 2 ? 1 : 0]); p.rect(sx, sy, STEP, 2, stone[2]);
+      }
+      const floor = (x: number) => (x < EDGE ? top + 4 : x >= EDGE + N * STEP ? GROUND : top + Math.round(((Math.floor((x - EDGE) / STEP) + 1) * 44) / (N + 1)) + 3);
+      // on the plaza: a marble bench to grind, orange trees
+      orangeTree(c, 34, top + 4); orangeTree(c, 262, top + 4);
+      slab(c, 90, top + 4, 140, 13, 0xe8e4f0);
+      // the handrail: flat along the plaza's edge, then down the stair, then a short flat run-out
+      const hr = handrail(c, 250, top - 22, EDGE - 4, top - 22, floor);
+      const dn = handrail(c, EDGE - 4, top - 22, EDGE + N * STEP + 6, GROUND - 24, floor);
+      handrail(c, EDGE + N * STEP + 6, GROUND - 24, EDGE + N * STEP + 40, GROUND - 24, floor); void hr;
+      skater(c, EDGE + 36, dn(EDGE + 36), 'royale', 1);
+      pickup(c, EDGE + N * STEP + 64, GROUND - 58, 0x00d9ff);
+      // the street below: café tables under a parasol (things to dodge), and a newsstand whose awning is the next rail
+      const px = 492; p.rect(px - 1, GROUND - 62, 2, 62, amb(c, 0x8a8a9a)); p.poly([[px - 34, GROUND - 58], [px, GROUND - 74], [px + 34, GROUND - 58]], INK); for (let i = 0; i < 6; i++) p.poly([[px - 32 + i * 11, GROUND - 59], [px, GROUND - 72], [px - 21 + i * 11, GROUND - 59]], amb(c, i % 2 ? 0xf5f5f5 : 0xd62839));
+      for (const tx of [470, 512]) { const m = amb(c, 0xd8dce8); p.rect(tx - 8, GROUND - 17, 16, 2, INK); p.rect(tx - 7, GROUND - 18, 14, 2, m); p.rect(tx - 1, GROUND - 16, 2, 14, m); p.rect(tx - 5, GROUND - 2, 10, 2, mix(m, INK, 0.4));
+        for (const cx of [tx - 15, tx + 11]) { const ch = amb(c, 0x2a6a5a); p.rect(cx, GROUND - 11, 5, 2, ch); p.rect(cx + (cx < tx ? 0 : 4), GROUND - 21, 1, 21, ch); p.rect(cx + (cx < tx ? 4 : 0), GROUND - 9, 1, 9, ch); } }
+      kiosk(c, 560, 70, 0x2a6a4a, 0xf5f5f5, 0x2a6a4a, 'KIOSC', 0xffd23f);
+      bulbs(c, EDGE + N * STEP + 44, GROUND - 96, 556, GROUND - 92, 16);
+    },
+  },
+  {
+    // stage 3: an apartment block with iron balconies on three floors (the city's stacked line), its bar downstairs, the tiled bench
+    tag: 'IRON BALCONIES ON THREE FLOORS · STAIR BETWEEN',
+    spots: c => {
+      const { p } = c, X0 = 150, X1 = 500, wallC = amb(c, 0xe8c8a0), dk = mix(wallC, INK, 0.5), F1 = GROUND - 58, F2 = GROUND - 128, F3 = GROUND - 198;
+      p.rect(X0 - 1, 60, X1 - X0 + 2, STREET_TOP - 60 + 3, INK); p.rect(X0, 61, X1 - X0, STREET_TOP - 61 + 2, wallC);
+      // cornice and a band of tile under it
+      p.rect(X0 - 4, 56, X1 - X0 + 8, 6, INK); p.rect(X0 - 3, 57, X1 - X0 + 6, 4, mix(wallC, 0xffffff, 0.3));
+      for (let x = X0; x < X1; x += 10) p.rect(x, 64, 10, 5, amb(c, [0x1982c4, 0xf5f5f5, 0xe9c46a, 0x2a9d8f][((x - X0) / 10) % 4]));
+      for (let i = 0; i < 700; i++) p.set(c.r.int(X0 + 1, X1 - 1), c.r.int(72, STREET_TOP), mix(wallC, c.r.next() < 0.5 ? 0xffffff : 0x8a4a2a, 0.1));
+      // ground floor: three arches, the middle one a bar
+      for (const ax of [X0 + 22, X0 + 132, X0 + 252]) { p.rect(ax, GROUND - 40, 76, 40, dk); p.disc(ax + 38, GROUND - 40, 38, 16, dk); p.rect(ax + 4, GROUND - 38, 68, 38, ax === X0 + 132 ? lit(c, 0xffc870, 0x3a2a2a) : mix(dk, INK, 0.45)); p.disc(ax + 38, GROUND - 38, 34, 13, ax === X0 + 132 ? lit(c, 0xffc870, 0x3a2a2a) : mix(dk, INK, 0.45)); }
+      for (const bx of [X0 + 150, X0 + 172, X0 + 194]) { p.rect(bx, GROUND - 26, 2, 26, INK); p.rect(bx - 5, GROUND - 28, 12, 3, amb(c, 0x6a3a2a)); }   // bar stools seen through the door
+      sign(c, X0 + 170, GROUND - 84, 'TAPAS', 0xff3d6e, 1);
+      // upper floors: tall shuttered doors on to balconies
+      for (const fy of [F2, F3]) for (let wx = X0 + 26; wx < X1 - 30; wx += 64) { const on = c.r.next() < 0.55; p.rect(wx - 1, fy + 8, 24, 46, INK); p.rect(wx, fy + 9, 22, 44, on ? lit(c, 0xffd98a, 0x4a5a6a) : amb(c, 0x3a5a52)); p.rect(wx + 10, fy + 9, 2, 44, mix(wallC, INK, 0.6)); p.rect(wx - 7, fy + 9, 6, 44, amb(c, 0x2a7a6a)); p.rect(wx + 23, fy + 9, 6, 44, amb(c, 0x2a7a6a)); for (let y = fy + 12; y < fy + 52; y += 4) { p.rect(wx - 7, y, 6, 1, amb(c, 0x1a5a4a)); p.rect(wx + 23, y, 6, 1, amb(c, 0x1a5a4a)); } }
+      // the awning over the bar (floor one), then two iron balconies: a floor slab, thin bars, and the bright top bar you grind
+      const a1 = GROUND - 58; awning(c, X0 + 122, a1, 96, 0xd62839, 0xf5e6c8, 14); void F1;
+      const balcony = (bx: number, bw: number, fy: number): number => { const iron = amb(c, 0x2a2a34), y = fy + 54; p.rect(bx - 2, y, bw + 4, 4, INK); p.rect(bx - 1, y, bw + 2, 2, mix(wallC, INK, 0.25)); for (let x = bx; x <= bx + bw; x += 5) p.rect(x, y - 15, 1, 15, iron); for (let x = bx + 2; x < bx + bw; x += 10) p.rect(x, y - 9, 2, 2, iron); p.rect(bx - 1, y - 17, bw + 2, 4, INK); p.rect(bx, y - 16, bw, 1, amb(c, 0xdfe6f2)); p.rect(bx, y - 15, bw, 1, amb(c, 0x9aa8b8)); return y - 16; };
+      const b2 = balcony(X0 + 14, 236, F2), b3 = balcony(X0 + 110, 226, F3);
+      // the stair between them, on the wall: its handrail is the way up
+      const st = handrail(c, X0 + 252, b2, X0 + 330, b3 + 70 - 54, () => 0, 0x9aa8b8); void st;
+      for (let i = 0; i < 7; i++) p.rect(X0 + 256 + i * 11, b2 + 16 - i * 9 + 4, 11, 2, amb(c, 0x2a2a34));
+      skater(c, X0 + 96, b2, 'soul', 2);
+      pickup(c, X0 + 300, b3 - 30, 0xff3d6e);
+      // the street: the tiled bench, a three-armed lamp, bulbs strung to the block
+      mosaicBench(c, 16, 132);
+      const lx = 560, iron = amb(c, 0x2a2a34); p.rect(lx - 1, GROUND - 96, 3, 96, iron); p.rect(lx - 4, GROUND - 6, 9, 6, iron); for (const dx of [-14, 0, 14]) { p.line(lx, GROUND - 92, lx + dx, GROUND - 104, iron); p.rect(lx + dx - 3, GROUND - 112, 7, 8, INK); p.rect(lx + dx - 2, GROUND - 111, 5, 6, lit(c, 0xfff0a0, 0xd8d8c8)); }
+      bulbs(c, X1 + 2, GROUND - 118, lx - 2, GROUND - 98, 12);
+      ledge(c, 520, 96, 14, 0xe8e4f0);
+    },
+  },
+];
+// prettier-ignore
+const SYD_MORE: NonNullable<City['more']> = [
+  {
+    // stage 2: the long way down to the water — sandstone steps, the longest down-rail in the game, the pool's edge after it
+    tag: 'THE LONG DOWN-RAIL · SANDSTONE STEPS · POOL EDGE',
+    spots: c => {
+      const { p } = c, top = GROUND - 56, ss = ramp(amb(c, 0xd8b888)), EDGE = 86, STEP = 12, N = 7;
+      // a ferry out on the harbour
+      const fx = 286; p.rect(fx, 196, 58, 6, amb(c, 0x1f6a4a, 0.1)); p.rect(fx + 6, 188, 44, 8, amb(c, 0xf2e8c8, 0.1)); p.rect(fx + 16, 183, 22, 5, amb(c, 0xf2e8c8, 0.1)); for (let x = fx + 9; x < fx + 48; x += 6) p.rect(x, 190, 3, 3, lit(c, 0xffd890, 0x3a5a7a)); p.rect(fx - 6, 202, 70, 1, mix(amb(c, 0x1a78b8), 0xffffff, 0.5));
+      // the headland the stage comes down from
+      p.rect(0, top - 1, EDGE + 1, STREET_TOP - top + 4, INK); p.rect(0, top, EDGE, STREET_TOP - top + 3, ss[1]); p.rect(0, top, EDGE, 6, ss[2]);
+      for (let y = top + 10; y < STREET_TOP; y += 10) { p.rect(0, y, EDGE, 1, mix(ss[1], INK, 0.22)); for (let x = y % 20 ? 0 : 16; x < EDGE; x += 32) p.rect(x, y, 1, 10, mix(ss[1], INK, 0.15)); }
+      for (let i = 0; i < N; i++) { const sx = EDGE + i * STEP, sy = top + Math.round(((i + 1) * 56) / (N + 1)); p.rect(sx, sy - 1, STEP + 1, STREET_TOP - sy + 4, INK); p.rect(sx, sy, STEP, STREET_TOP - sy + 3, ss[i % 2 ? 1 : 0]); p.rect(sx, sy, STEP, 2, ss[2]); }
+      pine(c, 30, top + 3, 120);
+      const floor = (x: number) => (x < EDGE ? top + 4 : x >= EDGE + N * STEP ? GROUND : top + Math.round(((Math.floor((x - EDGE) / STEP) + 1) * 56) / (N + 1)) + 3);
+      // the down-rail: off the headland, over the steps and far out along the promenade, dropping all the way
+      const dn = handrail(c, 52, top - 24, 408, GROUND - 22, floor, 0xd8e0ec);
+      skater(c, 236, dn(236), 'frontside', 3);
+      pickup(c, 432, GROUND - 52, 0x3dff8f);
+      // the ocean pool's edge: a long white coping with the water behind it
+      const py = ledge(c, 452, 150, 13, 0xf0f0f0); p.rect(452, py + 4, 150, 3, amb(c, 0x2ab8d8));
+      for (let x = 456; x < 600; x += 18) p.rect(x, py - 5, 8, 1, mix(amb(c, 0x2ab8d8), 0xffffff, 0.5));
+      const lg = amb(c, 0xf5f5f5); p.rect(606, GROUND - 60, 28, 20, INK); p.rect(607, GROUND - 59, 26, 18, lg); p.rect(604, GROUND - 64, 32, 4, amb(c, 0xd62839)); p.line(609, GROUND - 40, 604, GROUND, lg); p.line(631, GROUND - 40, 636, GROUND, lg); p.rect(614, GROUND - 54, 12, 8, lit(c, 0xffd890, 0x3a5a7a));
+    },
+  },
+  {
+    // stage 3: the ferry wharf at night — two decks of rail joined by the gangway, the fun pier's wheel across the water
+    tag: 'FERRY WHARF ON TWO DECKS · THE GANGWAY UP',
+    spots: c => {
+      const { p } = c, iron = amb(c, 0x3a4a5a), X0 = 250, X1 = 566, deck = GROUND - 70;
+      // the fun pier's wheel across the water
+      const wx = 66, wy = 132, R = 42; for (let a = 0; a < 120; a++) { const t = (a / 120) * Math.PI * 2; p.set(wx + Math.round(Math.cos(t) * R), wy + Math.round(Math.sin(t) * R), amb(c, 0xc8d0e0, 0.1)); }
+      for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2, ex = wx + Math.round(Math.cos(t) * R), ey = wy + Math.round(Math.sin(t) * R); p.line(wx, wy, ex, ey, amb(c, 0x8a96aa, 0.15)); p.rect(ex - 2, ey - 1, 4, 4, lit(c, [0xff3d6e, 0xffd23f, 0x00d9ff, 0x3dff8f][a % 4], 0xc8d0e0)); }
+      p.line(wx, wy, wx - 16, 190, amb(c, 0x8a96aa, 0.15)); p.line(wx, wy, wx + 16, 190, amb(c, 0x8a96aa, 0.15));
+      // the wharf: columns, an upper deck with its rail, a roof
+      for (let x = X0 + 8; x <= X1 - 8; x += 60) { p.rect(x - 1, GROUND - 124, 5, 124, INK); p.rect(x, GROUND - 123, 3, 123, iron); }
+      p.rect(X0 - 1, deck - 1, X1 - X0 + 2, 8, INK); p.rect(X0, deck, X1 - X0, 6, amb(c, 0x8a6a4a)); p.rect(X0, deck, X1 - X0, 1, amb(c, 0xc8a878));
+      p.poly([[X0 - 12, GROUND - 122], [X0 + 8, GROUND - 138], [X1 - 8, GROUND - 138], [X1 + 12, GROUND - 122]], INK); p.poly([[X0 - 9, GROUND - 123], [X0 + 9, GROUND - 136], [X1 - 9, GROUND - 136], [X1 + 9, GROUND - 123]], amb(c, 0x1f8a8a));
+      for (let x = X0 + 30; x < X1 - 10; x += 60) p.rect(x - 6, GROUND - 121, 14, 5, lit(c, 0xfff0c0, 0xd8d8d0));
+      sign(c, (X0 + X1) / 2, GROUND - 162, 'WHARF 3', 0x00d9ff);
+      const up = rail(c, X0, X1 - X0, 70 + 26, 0xd8e0ec), low = rail(c, X0 + 70, X1 - X0 - 70, 26, 0xd8e0ec); void low;
+      // the gangway: a sloped rail from the promenade up to the upper deck
+      const gw = handrail(c, X0 - 96, GROUND - 26, X0, up, x => GROUND - Math.max(0, Math.round(((x - (X0 - 96)) / 96) * 70)), 0xd8e0ec); void gw;
+      for (let x = X0 - 96; x < X0; x += 4) p.rect(x, GROUND - Math.round(((x - (X0 - 96)) / 96) * 70), 4, 2, amb(c, 0x8a6a4a));
+      skater(c, X0 + 190, up, 'topsoul', 0);
+      pickup(c, X1 + 28, GROUND - 84, 0xffd23f);
+      // the promenade: a chip kiosk, a lifeguard tower, bulbs
+      kiosk(c, 20, 92, 0xf2e8c8, 0x1982c4, 0xf5f5f5, 'CHIPS', 0xff7b00);
+      bulbs(c, 118, GROUND - 78, X0 - 14, GROUND - 124, 14);
+      const lg = amb(c, 0xf5f5f5); p.rect(596, GROUND - 60, 30, 20, INK); p.rect(597, GROUND - 59, 28, 18, lg); p.rect(594, GROUND - 64, 34, 4, amb(c, 0xd62839)); p.line(599, GROUND - 40, 594, GROUND, lg); p.line(623, GROUND - 40, 628, GROUND, lg);
+    },
+  },
+];
+
 // ---- the five cities ----------------------------------------------------------------------------------------------
 // prettier-ignore
 const CITIES: City[] = [
@@ -273,7 +546,7 @@ const CITIES: City[] = [
     },
   },
   {
-    id: 'barcelona', name: 'BARCELONA', tag: 'PLAZAS MOSAIC BENCHES MARBLE',
+    id: 'barcelona', name: 'BARCELONA', tag: 'PLAZAS MOSAIC BENCHES MARBLE', more: BCN_MORE,
     sky: { day: [[0, 0x3a9ae8], [0.7, 0xa8dcff], [1, 0xffe8c8]], sunset: [[0, 0x4a3a8a], [0.5, 0xf07a6a], [1, 0xffd08a]], night: [[0, 0x0a1030], [0.7, 0x2a2a6a], [1, 0x6a3a6a]] },
     paint: c => {
       const { p, r } = c;
@@ -294,6 +567,7 @@ const CITIES: City[] = [
       for (let i = 0; i < 1200; i++) p.set(r.int(0, W), r.int(WALL_TOP + 9, STREET_TOP), mix(oc, r.next() < 0.5 ? 0xffffff : 0x8a4a2a, 0.1));
       street(c, 0xe8e0d0, 0xb8a890, { tiles: 22 });
       flush(c);
+      if (c.scene) return BCN_MORE[c.scene - 1].spots(c);
       // spots: wavy mosaic bench, marble plaza ledges on two levels, palms
       palm(c, 30, GROUND - 2, 92); palm(c, 606, GROUND - 2, 80);
       const tiles = [0x1982c4, 0xffca3a, 0xe76f51, 0x2a9d8f, 0xf5f5f5, 0x6a4c93];
@@ -304,7 +578,7 @@ const CITIES: City[] = [
     },
   },
   {
-    id: 'sydney', name: 'SYDNEY', tag: 'HARBOUR PROMENADE HANDRAILS',
+    id: 'sydney', name: 'SYDNEY', tag: 'HARBOUR PROMENADE HANDRAILS', more: SYD_MORE,
     sky: { day: [[0, 0x2a90e0], [0.75, 0x9adcf8], [1, 0xe8f8ff]], sunset: [[0, 0x3a3a8a], [0.5, 0xe86a7a], [1, 0xffc890]], night: [[0, 0x081028], [0.7, 0x1a2a5a], [1, 0x3a4a7a]] },
     paint: c => {
       const { p, r } = c;
@@ -326,6 +600,7 @@ const CITIES: City[] = [
       for (let i = 0; i < 900; i++) p.set(r.int(0, W), r.int(WALL_TOP + 32, STREET_TOP), mix(ss, r.next() < 0.5 ? 0xffffff : 0x8a6a3a, 0.12));
       street(c, 0xc8a878, 0x5a6a7a, { planks: true });
       flush(c);
+      if (c.scene) return SYD_MORE[c.scene - 1].spots(c);
       // spots: one very long handrail, a surf-shop awning, a kicker, a lifeguard chair
       const hy = rail(c, 150, 330, 26, 0xd8e0ec); skater(c, 300, hy, 'frontside', 3);
       const sp = amb(c, 0x2ab8c8); p.rect(20, GROUND - 74, 110, 72, INK); p.rect(21, GROUND - 73, 108, 70, sp); if (c.time === 'day') p.rect(32, GROUND - 40, 50, 30, amb(c, 0x2a4a5a)); else c.lights.push([32, GROUND - 40, 50, 30, 0xffd890]); p.rect(92, GROUND - 44, 26, 42, amb(c, 0x1a5a6a));
@@ -381,14 +656,14 @@ function flush(c: Ctx): void {
   c.lights.length = 0;
 }
 
-function render(city: City, time: Time, stage: string, seed = 5): Pix {
+function render(city: City, time: Time, stage: string, scene = 0, seed = 5): Pix {
   const p = new Pix(W, H),
-    c: Ctx = { p, r: new Rng(seed + city.id.length * 31), time, lights: [] };
+    c: Ctx = { p, r: new Rng(seed + city.id.length * 31), time, lights: [], scene };
   gradient(p, 0, WALL_TOP + 8, city.sky[time]);
   if (time === 'night') for (let i = 0; i < 110; i++) p.set(c.r.int(0, W), c.r.int(30, 150), c.r.next() < 0.25 ? 0xffffff : 0x9a8ad0);
   city.paint(c);
   flush(c);
-  label(p, city, stage);
+  label(p, scene ? { ...city, tag: city.more![scene - 1].tag } : city, stage);
   return p;
 }
 
@@ -403,6 +678,16 @@ const HERO: Record<string, number> = { 'new-york': 2, austin: 1, barcelona: 0, s
 for (const city of CITIES) {
   const [stage, time] = STAGE_TIME[HERO[city.id]];
   writePng(`docs/concept/city-${city.id}.png`, render(city, time, stage), 2);
+}
+// the two cities planned next: a screen per stage (its own furniture, its own time of day), and the three on one board
+for (const city of CITIES.filter(c => c.more)) {
+  const board = new Pix(W * 3 + 8, H);
+  STAGE_TIME.forEach(([stage, time], i) => {
+    const shot = render(city, time, stage, i);
+    if (i) writePng(`docs/concept/city-${city.id}-${i + 1}.png`, shot, 2);
+    board.blit(shot, i * (W + 4), 0);
+  });
+  writePng(`docs/concept/board-${city.id}.png`, board, 1, INK);
 }
 // one city across its three stages, side by side
 const strip = new Pix(W * 3 + 8, H);
@@ -432,7 +717,7 @@ function terrain(
   roadGy: (x: number) => number = gy,
 ): Pix {
   const p = new Pix(W, H),
-    c: Ctx = { p, r: new Rng(title.length * 13 + 3), time: 'sunset', lights: [] };
+    c: Ctx = { p, r: new Rng(title.length * 13 + 3), time: 'sunset', lights: [], scene: 0 };
   gradient(p, 0, WALL_TOP + 60, [
     [0, 0x3a2a7a],
     [0.5, 0xd8556a],

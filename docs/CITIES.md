@@ -46,6 +46,8 @@ Concept screens, one per city:
 | ![Barcelona](concept/city-barcelona.png) | ![Sydney](concept/city-sydney.png) |
 | ![Mexico City](concept/city-mexico-city.png) | |
 
+**Barcelona and Sydney are planned in more detail (2026-12-18):** `docs/cities/barcelona.md` and `docs/cities/sydney.md`, each with a mock screen per stage.
+
 Suggested order to unlock them: New York → Austin → Barcelona → Sydney → Mexico City. That order also
 teaches in a sensible sequence: basics and height, then speed, then ledges and drops, then long balance, then
 all of it under pressure.

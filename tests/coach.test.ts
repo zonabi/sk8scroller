@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { Coach, GOOD_GRIND, LEARNED, MOST, TIP_SECS, coachDue, freshCoach, parseCoach, taught, type CoachStep } from '../src/game/coach';
+import {
+  Coach,
+  DEMOS,
+  GOOD_GRIND,
+  LEARNED,
+  MOST,
+  TIP_SECS,
+  coachDue,
+  freshCoach,
+  parseCoach,
+  taught,
+  type CoachStep,
+} from '../src/game/coach';
 
 const at = (t: number, more: Partial<CoachStep> = {}): CoachStep => ({
   t,
@@ -80,5 +92,38 @@ describe('coaching in a run (UI-11)', () => {
     expect(parseCoach(JSON.stringify(st))).toEqual(st);
     expect(parseCoach('nonsense')).toEqual(freshCoach());
     expect(parseCoach(null)).toEqual(freshCoach());
+  });
+
+  it('holds the run for the balance demo on the first rail, once more after a first fall, and never for a player who can stay on', () => {
+    const c = new Coach(freshCoach());
+    c.step(at(1, { grinding: true, grindStart: true }));
+    expect(c.demo).toBe(true);
+    c.demo = false;
+    // a second rail without a fall between: no demo
+    c.step(at(1.4));
+    c.step(at(5, { grinding: true, grindStart: true }));
+    expect(c.demo).toBe(false);
+    // they fall off it: the next rail shows it once more, and that is the last time
+    c.step(at(5.9, { bail: 'balance' }));
+    c.step(at(12, { grinding: true, grindStart: true }));
+    expect(c.demo).toBe(true);
+    c.demo = false;
+    c.step(at(12.9, { bail: 'balance' }));
+    c.step(at(20, { grinding: true, grindStart: true }));
+    expect(c.demo).toBe(false);
+    expect(c.st.demos).toBe(DEMOS);
+    expect(parseCoach(JSON.stringify(c.st)).demos).toBe(DEMOS);
+    // someone who stayed on their first rail does not get the second one, fall or not
+    const d = new Coach(freshCoach());
+    d.step(at(1, { grinding: true, grindStart: true }));
+    d.demo = false;
+    for (let g = 0; g < GOOD_GRIND + 0.1; g += 1 / 60) d.step(at(1 + g, { grinding: true, grindTime: g }));
+    d.step(at(4, { bail: 'balance' }));
+    d.step(at(9, { grinding: true, grindStart: true }));
+    expect(d.demo).toBe(false);
+    // and the tutorial's graduates get none
+    const t = new Coach(taught(freshCoach()));
+    t.step(at(1, { grinding: true, grindStart: true }));
+    expect(t.demo).toBe(false);
   });
 });

@@ -86,3 +86,11 @@ export function tipText(id: TipId, kind: ControlKind, lefty: boolean): [string, 
 }
 /** The pad button to light up for a tip (-1 = none). */
 export const tipHint = (id: TipId): number => (id === 'jump' ? PAD_UP : -1);
+
+/** The balance demo (UI-12): the small line over the tip while the run holds still, then what starts it again. */
+export const DEMO_WATCH = 'hold on · watch the needle';
+export const DEMO_NOW: Record<ControlKind, string> = {
+  pads: 'your turn: press left or right to roll on',
+  keys: 'your turn: LEFT or RIGHT to roll on',
+  zones: 'your turn: hold and drag to roll on',
+};

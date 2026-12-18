@@ -22,6 +22,8 @@ export interface CoachState {
   good: number;
   /** How many times each tip has been shown. */
   shown: Record<TipId, number>;
+  /** How many times the run has been held still to show the balance meter working (DEMOS at most). Absent before 0.37.0: none. */
+  demos?: number;
 }
 /** A grind this long (the tutorial's own balance lesson asks the same) shows the player can stay on. */
 export const GOOD_GRIND = 1.5;
@@ -29,6 +31,12 @@ export const GOOD_GRIND = 1.5;
 export const LEARNED = 3;
 /** A tip is not shown more often than this, learned or not: it must never become furniture. */
 export const MOST: Record<TipId, number> = { balance: 12, land: 4, jump: 3 };
+/**
+ * The balance demo (UI-12, his idea): the first time a new player lands on a rail the run holds still and the meter is shown
+ * working — the needle drifting, the button that brings it back. Once more on the rail after their first fall off one, if they
+ * have not yet stayed on any; never after that.
+ */
+export const DEMOS = 2;
 /** Seconds a tip stays up once shown, so that it can be read: a new player's grind lasts under a second. */
 export const TIP_SECS = 3.2;
 
@@ -42,7 +50,13 @@ export function parseCoach(raw: string | null): CoachState {
   try {
     const v = JSON.parse(raw) as { good?: unknown; shown?: Partial<Record<TipId, unknown>> } | null;
     if (!v || typeof v !== 'object') return freshCoach();
-    return { good: count(v.good), shown: { balance: count(v.shown?.balance), land: count(v.shown?.land), jump: count(v.shown?.jump) } };
+    const st: CoachState = {
+      good: count(v.good),
+      shown: { balance: count(v.shown?.balance), land: count(v.shown?.land), jump: count(v.shown?.jump) },
+    };
+    const demos = count((v as { demos?: unknown }).demos);
+    if (demos) st.demos = demos;
+    return st;
   } catch {
     return freshCoach();
   }
@@ -65,8 +79,11 @@ export class Coach {
   tip: TipId | null = null;
   /** True when `st` changed since it was last taken with `take()`: the caller stores it. */
   dirty = false;
+  /** Set by a step on which the balance demo should start; the caller holds the run still, plays it and clears this. */
+  demo = false;
   private until = 0;
   private counted = false;
+  private fell = false;
   constructor(public st: CoachState) {}
 
   private show(id: TipId, t: number): void {
@@ -87,6 +104,13 @@ export class Coach {
     if (e.grindStart) {
       this.counted = false;
       this.show('balance', e.t);
+      const demos = this.st.demos ?? 0;
+      if (wants(this.st, 'balance') && this.st.good === 0 && demos < DEMOS && (demos === 0 || this.fell)) {
+        this.st = { ...this.st, demos: demos + 1 };
+        this.dirty = true;
+        this.demo = true;
+        this.fell = false;
+      }
     }
     if (e.grinding) {
       if (this.tip === 'balance') this.until = Math.max(this.until, e.t + 0.6); // up for as long as they are on the rail
@@ -99,8 +123,10 @@ export class Coach {
       }
     }
     // what a slam was about. Falling off a rail leaves (or puts) the balance tip up: that is when there is time to read it
-    if (e.bail === 'balance') this.show('balance', e.t);
-    else if (e.bail === 'sketchy') this.show('land', e.t);
+    if (e.bail === 'balance') {
+      this.fell = true;
+      this.show('balance', e.t);
+    } else if (e.bail === 'sketchy') this.show('land', e.t);
     else if (e.bail === 'obstacle') this.show('jump', e.t);
     return this.tip !== was;
   }

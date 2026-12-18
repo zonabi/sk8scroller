@@ -40,7 +40,8 @@ import {
   warmSkater,
   type SkaterFrame,
 } from './textures';
-import { lessonHint, lessonText, lessonsToSkip, tipHint, tipText, type ControlKind } from './tutorialText';
+import { PAD_LEFT, PAD_RIGHT } from './pads';
+import { DEMO_NOW, DEMO_WATCH, lessonHint, lessonText, lessonsToSkip, tipHint, tipText, type ControlKind } from './tutorialText';
 import { Coach, TIPS, coachDue, loadCoach, saveCoach, taught, type CoachStep } from './coach';
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
@@ -129,9 +130,11 @@ export class GameScene extends Phaser.Scene {
   private featList: FeatSprite[] = [];
   private frame = 0;
   private frameMs = 16.7;
-  /** The deck last locked on to, and the world x up to which the skater is drawn behind the street's rails (-1: in front). */
-  private backOn: Feature | null = null;
-  private backTo = -1;
+  /** The stretch of street where a rail stands in front of a recessed ledge (`findZone`): the skater is behind that rail there. */
+  private zoneFrom = Infinity;
+  private zoneTo = -Infinity;
+  private zoneAsked = Infinity;
+  private zoneDepth = 20;
   private slowMs = 0;
   private runMs = 0;
   // T-35: frame-time record for the run, kept without allocating: a 1 ms histogram (last bucket = 120 ms and over), the worst frame, and the first hitches
@@ -206,6 +209,7 @@ export class GameScene extends Phaser.Scene {
   private tutTitle!: Graf;
   private tutHow!: Graf;
   private tutStep!: Graf;
+  private tutNote: Graf | null = null;
   /**
    * The stage title card, while it is up (game/card.ts). Until it has gone nothing runs: `update` only does the work
    * queued in `prep` (the city's art, then this run's own, one step a frame) and keeps the card's clock.
@@ -348,6 +352,8 @@ export class GameScene extends Phaser.Scene {
     const wantTutorial = (this.wantTutorial = tutorial && !this.bot && !playback);
     this.tut = null;
     this.coach = null;
+    this.tutNote = null;
+    this.demoT = -1;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
     const asked = q.get('course'),
       picked =
@@ -484,8 +490,8 @@ export class GameScene extends Phaser.Scene {
     this.frame = 0;
     this.slowMs = 0;
     this.runMs = 0;
-    this.backOn = null;
-    this.backTo = -1;
+    this.zoneTo = -Infinity; // asked afresh on the first frame
+    this.zoneAsked = Infinity;
     this.frameHist.fill(0);
     this.worstMs = 0;
     this.perfFrames = 0;
@@ -665,6 +671,10 @@ export class GameScene extends Phaser.Scene {
       // T-33: the window changed shape (phone turned, browser bar came or went): lay the picture out again, the run carries on
       if (!this.finished && viewStale()) this.relayout();
     }
+    if (this.demoT >= 0) {
+      this.demoFrame(Math.min(deltaMs, 100) / 1000);
+      return;
+    }
     // T-35b: a frame that is one step long to within the clock's noise is one step, not 0.99 or 1.01 of one
     this.acc += snapDelta(Math.min(deltaMs, 100) / 1000, CFG.dt, CFG.frameSnapMs);
     this.dtDraw = Math.min(deltaMs, 100) / 1000;
@@ -697,6 +707,10 @@ export class GameScene extends Phaser.Scene {
       for (const e of ev) this.onEvent(e);
       if (this.tut) for (const e of this.tut.step(this.sim, ev)) this.onTutorial(e);
       else if (this.coach) this.coachStep(ev);
+      if (this.demoT >= 0) {
+        this.acc = 0; // UI-12: the run holds still from this step until the demo has played
+        break;
+      }
       this.stepSparks();
       if (this.landT > 0) this.landT -= CFG.dt;
       if (this.pushAnim > 0) this.pushAnim -= CFG.dt;
@@ -1027,6 +1041,8 @@ export class GameScene extends Phaser.Scene {
   };
   private static readonly TUT_HOW: GrafStyle = { size: 12, fill: PAL.white, align: 'center' };
   private static readonly TUT_STEP: GrafStyle = { size: 8, fill: PAL.cyan, align: 'center' };
+  /** The balance demo's own line, under the tip (UI-12). */
+  private static readonly TUT_NOTE: GrafStyle = { size: 13, fill: PAL.yellow, align: 'center' };
   /** A prompt in two parts ("do this · and this") takes two lines on a screen held upright, where one line had to shrink to fit. Layout only: the words are tutorialText's. */
   private static howLines(how: string, upright: boolean): string {
     return upright ? how.replace(' · ', '\n') : how;
@@ -1065,10 +1081,61 @@ export class GameScene extends Phaser.Scene {
       warm(this, b, GameScene.TUT_HOW);
       warm(this, GameScene.howLines(b, true), GameScene.TUT_HOW);
     }
+    warm(this, DEMO_WATCH, GameScene.TUT_NOTE);
+    warm(this, DEMO_NOW[this.tutKind], GameScene.TUT_NOTE);
+    this.tutNote = graf(this, 0, 0, '', GameScene.TUT_NOTE).setOrigin(0.5, 0);
     this.tutStep = graf(this, 0, 0, '', GameScene.TUT_STEP).setOrigin(0.5, 0);
     this.tutTitle = graf(this, 0, 0, '', GameScene.TUT_TITLE).setOrigin(0.5, 0);
     this.tutHow = graf(this, 0, 0, '', GameScene.TUT_HOW).setOrigin(0.5, 0);
   }
+  // ---- the balance demo (UI-12) ----------------------------------------------
+  /** Seconds into the demo (-1: none), and where it has put the needle. The sim is not stepped while it plays, so a recording never knows. */
+  private demoT = -1;
+  private demoB = 0;
+  /**
+   * The needle's path: [seconds, where it is, the button held to bring it there (-1 left, 1 right, 0 none)]. It drifts to one side
+   * and the opposite button brings it back, then the other side, and it ends where the player's own balance really stands.
+   */
+  // prettier-ignore
+  private static readonly DEMO: readonly (readonly [number, number, number])[] = [
+    [0, 0, 0], [0.5, 0, 0], [1.3, 0.72, 0], [2.0, 0.05, -1], [2.3, 0, 0], [3.1, -0.72, 0], [3.8, -0.05, 1], [4.1, 0, 0],
+  ];
+  private static readonly DEMO_LEN = 4.1;
+  /** After the demo the run waits this long for a balance button before it rolls on by itself. */
+  private static readonly DEMO_WAIT = 3;
+  private demoFrame(dt: number): void {
+    const D = GameScene.DEMO,
+      was = this.demoT;
+    this.demoT += dt;
+    const t = this.demoT;
+    let i = 1;
+    while (i < D.length - 1 && D[i][0] < t) i++;
+    const a = D[i - 1],
+      b = D[i],
+      k = Phaser.Math.Clamp((t - a[0]) / (b[0] - a[0]), 0, 1),
+      real = this.sim.s.balance;
+    // ease in and out of each leg, and settle on the real needle at the end so nothing jumps when the run rolls on
+    const e = k * k * (3 - 2 * k),
+      to = i === D.length - 1 ? real : b[1];
+    this.demoB = a[1] + (to - a[1]) * e;
+    const press = t < GameScene.DEMO_LEN ? b[2] : 0;
+    this.ctl.hint(press < 0 ? PAD_LEFT : press > 0 ? PAD_RIGHT : -1);
+    if (was < GameScene.DEMO_LEN && t >= GameScene.DEMO_LEN) {
+      this.tutNote!.setText(DEMO_NOW[this.tutKind]);
+      this.fitWidth(this.tutNote!);
+    }
+    // what is pressed meanwhile is thrown away (a jump must not fire the moment the run rolls on); a balance button ends the wait,
+    // and from a second in it ends the demo too, for a player who already knows
+    const input = this.ctl.sample();
+    if ((t > 1 && input.balance !== 0) || t >= GameScene.DEMO_LEN + GameScene.DEMO_WAIT) {
+      this.demoT = -1;
+      this.acc = 0;
+      this.tutNote!.setText('');
+      this.ctl.hint(-1);
+    }
+    this.draw();
+  }
+
   private readonly coachIn: CoachStep = { t: 0, grinding: false, grindTime: 0, grindStart: false, bail: null };
   private coachStep(ev: SimEvent[]): void {
     const c = this.coach!,
@@ -1085,6 +1152,14 @@ export class GameScene extends Phaser.Scene {
     }
     const changed = c.step(i);
     if (c.dirty) saveCoach(c.take()); // a handful of times a run: a slam, a tip shown, a rail stayed on
+    if (c.demo) {
+      c.demo = false;
+      this.demoT = 0;
+      this.demoB = 0;
+      this.tutNote!.setText(DEMO_WATCH);
+      this.fitWidth(this.tutNote!);
+      sfx.hush(); // the grind's hiss stops with the skater
+    }
     if (!changed) return;
     if (c.tip) {
       const [title, how] = tipText(c.tip, this.tutKind, this.tutLefty);
@@ -1437,7 +1512,7 @@ export class GameScene extends Phaser.Scene {
       const tr = TRICKS[s.airTrick.id],
         p = 1 - s.airTrick.timeLeft / (this.airTrickTotal || tr.duration);
       if (tr.id === 'backflip' || tr.id === 'misty') rot = -p * Math.PI * 2;
-    } else if (s.mode === 'grind') rot = s.balance * 0.3;
+    } else if (s.mode === 'grind') rot = (this.demoT >= 0 ? this.demoB : s.balance) * 0.3;
     else if (s.mode === 'air') rot = Phaser.Math.Clamp(-s.vy / 2600, -0.12, 0.16);
     const flip = !!s.airTrick && rot !== 0;
     // lean pivots at the feet; flips pivot at the body centre
@@ -1454,24 +1529,16 @@ export class GameScene extends Phaser.Scene {
       .setPosition(PLAYER_X + (flip ? 0 : Math.sin(rot) * BODY), feetY - (flip ? BODY : Math.cos(rot) * BODY));
     this.player.setAlpha(this.reviewing ? 0.5 : s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
     const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
-    // on a recessed ledge the skater is back against the wall with it: behind any rail on the street's line (his yes to the
-    // mockup, 2026-12-18), still in front of the ledge and the shops. Everywhere else in front of every deck, as always
-    // …and they stay behind it for as long as they are alongside it (his word after playing 0.35.2: "keep the skater behind
-    // those rails altogether"): in the air off the ledge too, until they are past the rail's end, down on the street, or on
-    // another deck (the rail itself included); a slam off the ledge falls behind it too. Coming forward the frame they left the ledge read as a flicker
-    const g0 = s.grind;
-    if (g0) {
-      if (g0 !== this.backOn) {
-        this.backOn = g0;
-        this.backTo = recessed(g0) ? this.railEndBeside(g0) : -1;
-      }
-    } else if ((s.mode !== 'air' && s.mode !== 'bail') || s.x > this.backTo) {
-      this.backOn = null;
-      this.backTo = -1;
-    }
-    const back = this.backTo >= 0;
-    this.bg.setDepth(this.player, back ? 7.5 : 20);
-    this.bg.setDepth(this.shadow, back ? 7 : 15);
+    // Where a rail stands in front of a recessed ledge, the skater is behind that rail for the whole of its length: before the
+    // ledge, on it and after it, on the street or in the air (his word, 2026-12-18, after two tries that brought the skater
+    // forward part way along and read as a pop: "the skater is always behind the rail"). The layer changes only at the rail's
+    // ends, where nothing of it crosses the skater. On a deck of the street's line itself (that rail, or one above it) they
+    // are on it, in front as ever
+    if (s.x > this.zoneTo || s.x < this.zoneAsked) this.findZone(s.x);
+    const g0 = s.grind,
+      back = s.x >= this.zoneFrom && s.x <= this.zoneTo && (!g0 || recessed(g0));
+    this.bg.setDepth(this.player, back ? this.zoneDepth : 20);
+    this.bg.setDepth(this.shadow, back ? this.zoneDepth - 0.25 : 15);
     this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1); // on a rail the shadow sits under the skates (hiding it there never worked, and this is the look that was approved)
 
     g.clear();
@@ -1480,7 +1547,7 @@ export class GameScene extends Phaser.Scene {
       this.fx.fillStyle(p.color, 1);
       this.fx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
     }
-    if (s.mode === 'grind') this.drawBalance(g, uy(feetY) - 60 * V.s - 18, s.balance);
+    if (s.mode === 'grind') this.drawBalance(g, uy(feetY) - 60 * V.s - 18, this.demoT >= 0 ? this.demoB : s.balance);
     if (this.markers.length) this.drawStage(camW);
     if (this.slopeImgs.length) this.drawTerrain(camW);
     if (this.pickImgs.length) this.drawPickups(camW);
@@ -1546,6 +1613,11 @@ export class GameScene extends Phaser.Scene {
       this.tutHow.y = 100 + t;
       this.fitWidth(this.tutTitle);
       this.fitWidth(this.tutHow);
+      if (this.tutNote) {
+        this.tutNote.x = AW / 2;
+        this.tutNote.y = 120 + t;
+        this.fitWidth(this.tutNote);
+      }
     }
   }
   /** Shrink a line of lettering that is wider than the screen (only ever happens on a narrow one). */
@@ -1562,14 +1634,37 @@ export class GameScene extends Phaser.Scene {
     if (AH > AW !== wasTall && !this.bot) this.pauseRun(); // turned the phone: stop until they have a grip on it again
   }
 
-  /** World x where the last deck standing in front of this recessed ledge ends (the ledge's own end when none does). */
-  private railEndBeside(f: Feature): number {
-    let end = f.x + f.w;
-    for (const o of this.sim.level.features) {
-      if (o.x > f.x + f.w) break; // sorted by x
-      if (o !== f && isGrindable(o) && !recessed(o) && o.x + o.w > f.x) end = Math.max(end, o.x + o.w);
+  /**
+   * The next stretch at or after world x where a rail of the street's line stands in front of a recessed ledge: its ends
+   * (a skater's half width wider, so the change of layer happens clear of the rail) and the depth just behind its rails.
+   * Asked again only when the skater has passed it or been sent back (a respawn).
+   */
+  private findZone(x: number): void {
+    const fs = this.sim.level.features,
+      PAD = 14;
+    this.zoneAsked = x;
+    this.zoneFrom = this.zoneTo = Infinity;
+    this.zoneDepth = 20;
+    for (const r of fs) {
+      if (this.zoneTo !== Infinity && r.x > this.zoneTo) break; // sorted by x: nothing further on joins this stretch
+      if (this.zoneTo === Infinity && r.x > x + 1200) break; // none near: ask again further on, not for the whole stage each time
+      if (r.x + r.w + PAD < x || !isGrindable(r) || recessed(r) || r.skin === 'awning' || r.skin === 'fireescape') continue;
+      let beside = false;
+      for (const l of fs) {
+        if (l.x > r.x + r.w) break;
+        if (recessed(l) && l.x + l.w > r.x) {
+          beside = true;
+          break;
+        }
+      }
+      if (!beside) continue;
+      if (this.zoneTo === Infinity) {
+        this.zoneFrom = r.x - PAD;
+        this.zoneTo = r.x + r.w + PAD;
+      } else this.zoneTo = Math.max(this.zoneTo, r.x + r.w + PAD);
+      this.zoneDepth = Math.min(this.zoneDepth, 10 - this.decksInFront(r) - 0.5);
     }
-    return end;
+    if (this.zoneTo === Infinity) this.zoneTo = x + 600; // none in what is laid so far: ask again further on (an endless course lays as it goes)
   }
 
   /** How many lower rails or ledges this one overlaps (0–2): that many decks stand in front of it. */
@@ -1699,6 +1794,7 @@ export class GameScene extends Phaser.Scene {
       // the results are next: no tip over them
       this.tutTitle.setText('');
       this.tutHow.setText('');
+      this.tutNote?.setText('');
       this.ctl.hint(-1);
     }
     bindFlag(null);
