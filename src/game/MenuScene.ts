@@ -220,21 +220,21 @@ export class MenuScene extends Phaser.Scene {
         sfx.play('tap');
         this.scene.start('intro');
       });
-    graf(this, AW - 10 - R - (tall ? 0 : introG.textWidth + (big ? 14 : 9)), top + (tall ? 9 : 8), 'settings', {
+    const setG = graf(this, AW - 10 - R - (tall ? 0 : introG.textWidth + (big ? 14 : 9)), top + (tall ? 9 : 8), 'settings', {
       size: fl(11),
       fill: PAL.cyan,
-    })
-      .setOrigin(1, 0)
-      .button(() =>
-        sheetOpen(done =>
-          openSettings(reset => {
-            done();
-            this.save = loadSave();
-            // progress wiped, or a layout knob moved in the tuning panel under it: build the menu again
-            if (reset || viewStale()) this.scene.restart();
-          }),
-        ),
-      );
+    }).setOrigin(1, 0);
+    this.spots.settings = [setG.x - 8, setG.y + 5];
+    setG.button(() =>
+      sheetOpen(done =>
+        openSettings(reset => {
+          done();
+          this.save = loadSave();
+          // progress wiped, or a layout knob moved in the tuning panel under it: build the menu again
+          if (reset || viewStale()) this.scene.restart();
+        }),
+      ),
+    );
     const top1 = crewBest(this.save);
     graf(this, barX, logoY - 1, `BEST ${commas(top1.best)}`, {
       font: 'spray',

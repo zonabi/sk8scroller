@@ -123,17 +123,20 @@ export function openHowTo(onClose: (choice?: 'tutorial') => void, opts: { first?
   });
   const draw = () => {
     const buttons = opts.first
-      ? '<button data-a="close">skip — just skate</button><button data-a="tutorial" class="x">PLAY THE TUTORIAL</button>'
+      ? '<button data-a="close">just skate</button><button data-a="tutorial" class="x">PLAY TUTORIAL</button>'
       : `<button data-a="swap">show ${name(other())}</button>${opts.tutorial ? '<button data-a="tutorial">play tutorial</button>' : ''}<button data-a="close" class="x">got it</button>`;
+    const foot = opts.first
+      ? 'The whole card is on the menu: <b>how to play</b>.'
+      : view === 'keys'
+        ? 'Keyboard: <b>H</b> opens this card · <b>P</b> or <b>ESC</b> pauses · <b>M</b> mutes. On the menu: <b>◀ ▶</b> change skater · <b>ENTER</b> opens their screen · <b>C</b> steps through the stages · <b>SPACE</b> skates.'
+        : 'Find this again on the menu: <b>how to play</b> · the ❙❙ button at the top pauses.';
     p.root.innerHTML = `<div class="box"><header><h2>HOW TO PLAY</h2>${buttons}</header>
+      ${opts.first ? '<p class="lead">New here? The tutorial takes a minute and lets you try every button.</p>' : ''}
       ${body(view)}<div class="tips">${tips()
+        .slice(0, opts.first ? 1 : undefined) // a first launch gets the controls and the basics: the rest is on the menu's card, after a run or two
         .map(([title, lines]) => `<section><h3>${title}</h3>${lines.map(t => `<p>${t}</p>`).join('')}</section>`)
         .join('')}</div>
-      <p class="foot">${
-        view === 'keys'
-          ? 'Keyboard: <b>H</b> opens this card · <b>P</b> or <b>ESC</b> pauses · <b>M</b> mutes. On the menu: <b>◀ ▶</b> change skater · <b>ENTER</b> opens their screen · <b>C</b> steps through the stages · <b>SPACE</b> skates.'
-          : 'Find this again on the menu: <b>how to play</b> · the ❙❙ button at the top pauses.'
-      }</p>
+      <p class="foot">${foot}</p>
       ${sendsRuns ? '<p class="foot">Testers\' build: each run you play (button presses, score, frame rate, device type) is sent to the developer to tune the game. Nothing that says who you are.</p>' : ''}</div>`;
   };
   p.root.addEventListener('click', e => {

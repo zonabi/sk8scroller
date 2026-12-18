@@ -40,7 +40,8 @@ import {
   warmSkater,
   type SkaterFrame,
 } from './textures';
-import { lessonHint, lessonText, lessonsToSkip, type ControlKind } from './tutorialText';
+import { lessonHint, lessonText, lessonsToSkip, tipHint, tipText, type ControlKind } from './tutorialText';
+import { Coach, TIPS, coachDue, loadCoach, saveCoach, taught, type CoachStep } from './coach';
 import { bootSummary } from './loading';
 import { Graf, Num, graf, num, uiPerf, warm, type GrafStyle } from './ui';
 import { AH, ART_H, AW, APP_VERSION, GROUND, K, MAX_W, PAL, PLAYER_X, STREET_TOP, V, Z, ux, uy, viewStale } from './view';
@@ -128,6 +129,9 @@ export class GameScene extends Phaser.Scene {
   private featList: FeatSprite[] = [];
   private frame = 0;
   private frameMs = 16.7;
+  /** The deck last locked on to, and the world x up to which the skater is drawn behind the street's rails (-1: in front). */
+  private backOn: Feature | null = null;
+  private backTo = -1;
   private slowMs = 0;
   private runMs = 0;
   // T-35: frame-time record for the run, kept without allocating: a 1 ms histogram (last bucket = 120 ms and over), the worst frame, and the first hitches
@@ -169,6 +173,8 @@ export class GameScene extends Phaser.Scene {
   private frozen = false;
   private popN = 0;
   private paused = false;
+  /** Tips in a real run for a player who is new to it (UI-11, game/coach.ts). Never with the tutorial, a bot or a replay. */
+  private coach: Coach | null = null;
   /** The playable tutorial, when this run is one (started with { tutorial: true }). */
   /** T-24: sprites for sloping and raised street, reused as the ground scrolls by (only on a course with slopes). */
   private slopeImgs: Phaser.GameObjects.Image[] = [];
@@ -341,6 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.frozen = false;
     const wantTutorial = (this.wantTutorial = tutorial && !this.bot && !playback);
     this.tut = null;
+    this.coach = null;
     // ?course=stacks picks a course for tools; otherwise it is the one chosen on the menu
     const asked = q.get('course'),
       picked =
@@ -477,6 +484,8 @@ export class GameScene extends Phaser.Scene {
     this.frame = 0;
     this.slowMs = 0;
     this.runMs = 0;
+    this.backOn = null;
+    this.backTo = -1;
     this.frameHist.fill(0);
     this.worstMs = 0;
     this.perfFrames = 0;
@@ -528,6 +537,9 @@ export class GameScene extends Phaser.Scene {
     this.ctl = new InputController(this, () => this.sim.s.mode, save.tilt, save.lefty);
     if (this.card) this.ctl.hidePads(); // behind the title card the touch pads wait for the run (they showed faintly through it): startRun puts them back
     if (wantTutorial) this.startTutorial(save.lefty);
+    // UI-11: a person's real run is coached while there is something left to say to them (game/coach.ts); ?coach shows it to a tool
+    else if ((!this.bot && !playback && coachDue(loadCoach())) || new URLSearchParams(location.search).has('coach'))
+      this.startCoach(save.lefty);
     this.placeHud();
     this.showHeld();
     // pause: the ❙❙ button, P or ESC, and by itself when the page loses focus (never for the bot: tools must not stall)
@@ -684,6 +696,7 @@ export class GameScene extends Phaser.Scene {
       const ev = this.sim.step(input);
       for (const e of ev) this.onEvent(e);
       if (this.tut) for (const e of this.tut.step(this.sim, ev)) this.onTutorial(e);
+      else if (this.coach) this.coachStep(ev);
       this.stepSparks();
       if (this.landT > 0) this.landT -= CFG.dt;
       if (this.pushAnim > 0) this.pushAnim -= CFG.dt;
@@ -1039,6 +1052,54 @@ export class GameScene extends Phaser.Scene {
     this.tutHow = graf(this, 0, 0, '', GameScene.TUT_HOW).setOrigin(0.5, 0);
     for (const l of this.lives) l.setVisible(false); // nothing costs a life in here
   }
+  // ---- coaching in a real run (UI-11) ----------------------------------------
+  /** The tips use the tutorial's own lettering and place: one line of title, one of what to press. */
+  private startCoach(lefty: boolean): void {
+    this.tutKind = this.ctl.usesPads ? 'pads' : navigator.maxTouchPoints > 0 ? 'zones' : 'keys';
+    this.tutLefty = lefty;
+    this.coach = new Coach(loadCoach());
+    // every tip is drawn now, so showing one mid-run only swaps a texture
+    for (const id of TIPS) {
+      const [a, b] = tipText(id, this.tutKind, lefty);
+      warm(this, a, GameScene.TUT_TITLE);
+      warm(this, b, GameScene.TUT_HOW);
+      warm(this, GameScene.howLines(b, true), GameScene.TUT_HOW);
+    }
+    this.tutStep = graf(this, 0, 0, '', GameScene.TUT_STEP).setOrigin(0.5, 0);
+    this.tutTitle = graf(this, 0, 0, '', GameScene.TUT_TITLE).setOrigin(0.5, 0);
+    this.tutHow = graf(this, 0, 0, '', GameScene.TUT_HOW).setOrigin(0.5, 0);
+  }
+  private readonly coachIn: CoachStep = { t: 0, grinding: false, grindTime: 0, grindStart: false, bail: null };
+  private coachStep(ev: SimEvent[]): void {
+    const c = this.coach!,
+      s = this.sim.s,
+      i = this.coachIn;
+    i.t = s.t;
+    i.grinding = s.mode === 'grind';
+    i.grindTime = s.grindTime;
+    i.grindStart = false;
+    i.bail = null;
+    for (const e of ev) {
+      if (e.type === 'grindStart') i.grindStart = true;
+      else if (e.type === 'bail') i.bail = e.reason;
+    }
+    const changed = c.step(i);
+    if (c.dirty) saveCoach(c.take()); // a handful of times a run: a slam, a tip shown, a rail stayed on
+    if (!changed) return;
+    if (c.tip) {
+      const [title, how] = tipText(c.tip, this.tutKind, this.tutLefty);
+      this.tutTitle.setText(title);
+      this.tutHow.setText(GameScene.howLines(how, V.portrait));
+      this.fitWidth(this.tutTitle);
+      this.fitWidth(this.tutHow);
+      this.ctl.hint(tipHint(c.tip));
+    } else {
+      this.tutTitle.setText('');
+      this.tutHow.setText('');
+      this.ctl.hint(-1);
+    }
+  }
+
   private onTutorial(e: TutorialEvent): void {
     const tut = this.tut!;
     if (e.type === 'lesson') {
@@ -1064,6 +1125,7 @@ export class GameScene extends Phaser.Scene {
         save.seenHow = true;
         writeSave(save);
       }
+      saveCoach(taught(loadCoach())); // every lesson passed: the rail needs no explaining in a run
       this.paused = true;
       sfx.hush();
       this.scene.pause();
@@ -1394,7 +1456,20 @@ export class GameScene extends Phaser.Scene {
     const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
     // on a recessed ledge the skater is back against the wall with it: behind any rail on the street's line (his yes to the
     // mockup, 2026-12-18), still in front of the ledge and the shops. Everywhere else in front of every deck, as always
-    const back = !!s.grind && recessed(s.grind);
+    // …and they stay behind it for as long as they are alongside it (his word after playing 0.35.2: "keep the skater behind
+    // those rails altogether"): in the air off the ledge too, until they are past the rail's end, down on the street, or on
+    // another deck (the rail itself included); a slam off the ledge falls behind it too. Coming forward the frame they left the ledge read as a flicker
+    const g0 = s.grind;
+    if (g0) {
+      if (g0 !== this.backOn) {
+        this.backOn = g0;
+        this.backTo = recessed(g0) ? this.railEndBeside(g0) : -1;
+      }
+    } else if ((s.mode !== 'air' && s.mode !== 'bail') || s.x > this.backTo) {
+      this.backOn = null;
+      this.backTo = -1;
+    }
+    const back = this.backTo >= 0;
     this.bg.setDepth(this.player, back ? 7.5 : 20);
     this.bg.setDepth(this.shadow, back ? 7 : 15);
     this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1); // on a rail the shadow sits under the skates (hiding it there never worked, and this is the look that was approved)
@@ -1464,7 +1539,7 @@ export class GameScene extends Phaser.Scene {
     this.comboNames.y = V.gh - 44;
     this.fitWidth(this.comboNames);
     this.comboTotal.setPosition(AW / 2, V.gh - 24);
-    if (this.tut) {
+    if (this.tut || this.coach) {
       this.tutStep.x = this.tutTitle.x = this.tutHow.x = AW / 2;
       this.tutStep.y = 54 + t;
       this.tutTitle.y = 64 + t;
@@ -1485,6 +1560,16 @@ export class GameScene extends Phaser.Scene {
     this.placeHud();
     this.ctl.relayout();
     if (AH > AW !== wasTall && !this.bot) this.pauseRun(); // turned the phone: stop until they have a grip on it again
+  }
+
+  /** World x where the last deck standing in front of this recessed ledge ends (the ledge's own end when none does). */
+  private railEndBeside(f: Feature): number {
+    let end = f.x + f.w;
+    for (const o of this.sim.level.features) {
+      if (o.x > f.x + f.w) break; // sorted by x
+      if (o !== f && isGrindable(o) && !recessed(o) && o.x + o.w > f.x) end = Math.max(end, o.x + o.w);
+    }
+    return end;
   }
 
   /** How many lower rails or ledges this one overlaps (0–2): that many decks stand in front of it. */
@@ -1610,6 +1695,12 @@ export class GameScene extends Phaser.Scene {
   private finish(): void {
     if (this.finished) return;
     this.finished = true;
+    if (this.coach) {
+      // the results are next: no tip over them
+      this.tutTitle.setText('');
+      this.tutHow.setText('');
+      this.ctl.hint(-1);
+    }
     bindFlag(null);
     bindPause(null);
     this.ctl.hidePads();
@@ -1643,13 +1734,15 @@ export class GameScene extends Phaser.Scene {
     const after = levelForXp(mine.xp);
     // couldn't hold 60fps for a good part of a real run → one zoom step lower from the next launch; a few clean runs → back up (quality.ts)
     const cap = loadZCap(),
-      capNow = zCapAfterRun(cap, { runMs: this.runMs, slowMs: this.slowMs, z: Z, bot: !real });
+      frames = uiPerf.frames - this.cpuF0,
+      perf = { runMs: this.runMs, slowMs: this.slowMs, z: Z, bot: !real, codeMs: frames ? (uiPerf.cpuMs - this.cpu0) / frames : undefined },
+      capNow = zCapAfterRun(cap, perf);
     if (capNow !== cap) saveZCap(capNow);
 
     const st = this.sim.stage,
       cleared = !!st && this.sim.s.finished;
     // T-34: upright, the results sit in the middle of the game picture and the buttons go down on the deck, under the thumbs
-    const oy = V.portrait ? Math.max(0, Math.round((V.gh - 290) / 2)) : 0,
+    const oy = V.portrait ? Math.max(0, Math.round((V.gh - 300) / 2)) : 0,
       fit = (g: Graf): Graf => {
         this.fitWidth(g);
         return g;
@@ -1659,8 +1752,10 @@ export class GameScene extends Phaser.Scene {
     const ink = { fill: PAL.ink, outlineWidth: 0, ephemeral: true } as const,
       soft = { fill: 0x54406a, outlineWidth: 0, ephemeral: true } as const,
       commas = (n: number): string => Math.round(n).toLocaleString('en-US'),
-      pw = Math.min(AW - V.safeL - V.safeR - 16, 372),
-      px = AW / 2 - pw / 2;
+      // UI-10 (his note: "more space and padding around items"): the sheet stands 14 clear of the screen's edges, and what is on it 16 clear of the paper's
+      pw = Math.min(AW - V.safeL - V.safeR - 28, 372),
+      px = AW / 2 - pw / 2,
+      IN = 16;
     const paper = (y: number, h: number, tilt: number): Phaser.GameObjects.Graphics => {
       const g = this.add.graphics().setDepth(95);
       g.fillStyle(PAL.ink, 0.45).fillRoundedRect(px + 3, y + 4, pw, h, 6);
@@ -1681,16 +1776,16 @@ export class GameScene extends Phaser.Scene {
         to = full ? from : xpForLevel(after + 1),
         part = full ? 1 : (mine.xp - from) / (to - from),
         start = up || full ? 0 : Math.max(0, (mine.xp - gained - from) / (to - from));
-      const who = graf(this, px + 10, y, `${this.skater.name}  LVL ${after}`, {
+      const who = graf(this, px + IN, y, `${this.skater.name}  LVL ${after}`, {
         font: 'spray',
         size: 14,
         fill: up ? 0x18a860 : PAL.magenta,
         outlineWidth: 0,
         ephemeral: true,
       });
-      const plus = graf(this, px + pw - 10, y + 2, `+${gained} xp`, { size: 11, ...ink }).setOrigin(1, 0);
-      const bx = px + 16 + who.textWidth,
-        bw = px + pw - 16 - plus.textWidth - bx,
+      const plus = graf(this, px + pw - IN, y + 2, `+${gained} xp`, { size: 11, ...ink }).setOrigin(1, 0);
+      const bx = px + IN + 8 + who.textWidth,
+        bw = px + pw - IN - 8 - plus.textWidth - bx,
         by = y + 5;
       g.fillStyle(0xcfc6b0, 1).fillRoundedRect(bx, by, bw, 8, 3);
       const fill = this.add.graphics().setDepth(96),
@@ -1716,8 +1811,8 @@ export class GameScene extends Phaser.Scene {
         }
         next = `${commas(to - mine.xp)} xp to level ${after + 1}${what}`;
       }
-      const n = graf(this, px + 10, y + 19, next, { size: up ? 11 : 9, ...(up ? { ...ink, fill: 0x18a860 } : soft) });
-      n.setScale(Math.min(1, (pw - 20) / n.textWidth));
+      const n = graf(this, px + IN, y + 20, next, { size: up ? 11 : 9, ...(up ? { ...ink, fill: 0x18a860 } : soft) });
+      n.setScale(Math.min(1, (pw - 2 * IN) / n.textWidth));
       if (up) {
         n.alpha = 0;
         this.tweens.add({ targets: n, alpha: 1, duration: 200, delay: 1500 });
@@ -1786,14 +1881,14 @@ export class GameScene extends Phaser.Scene {
           outlineWidth: 8,
         }).setOrigin(0.5),
       );
-      const top = 80 + oy,
-        g = paper(top, 170, -8);
+      const top = 78 + oy,
+        g = paper(top, 188, -8);
       // the three stars land one after another, each over what it is for. One already earned on an earlier run and missed on
       // this one stays on the save, and is drawn here as a faint outline of itself so it is not taken for lost
-      const gap = (pw - 16) / 3;
+      const gap = (pw - 2 * IN) / 3;
       stars.forEach((on, i) => {
         const cx = AW / 2 + (i - 1) * gap,
-          cy = top + 25;
+          cy = top + 33;
         star(g, cx, cy, 17, false, 0xcfc6b0);
         if (!on && had[i]) g.lineStyle(1.5, PAL.orange, 0.9).strokeCircle(cx, cy, 20);
         if (on) {
@@ -1809,22 +1904,22 @@ export class GameScene extends Phaser.Scene {
             onStart: () => sfx.play('pickup', 1 + i * 0.5),
           });
         }
-        const lab = graf(this, cx, cy + 19, wrap2(String(labels[i] ?? '') + (!on && had[i] ? ' (got before)' : ''), 16), {
+        const lab = graf(this, cx, cy + 21, wrap2(String(labels[i] ?? '') + (!on && had[i] ? ' (got before)' : ''), 16), {
           size: 10,
           ...(on ? ink : soft),
           align: 'center',
         }).setOrigin(0.5, 0);
         lab.setScale(Math.min(1, (gap - 8) / lab.textWidth));
       });
-      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + 10, top + 72, px + pw - 10, top + 72);
+      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + IN, top + 84, px + pw - IN, top + 84);
       // the score, and how it stands against this skater's best here
       const sx = px + pw * 0.3;
-      score(sx, top + 92 - oy, 1.05, PAL.ink);
+      score(sx, top + 104 - oy, 1.05, PAL.ink);
       const record = real && total > oldBest && oldBest > 0;
       const under = graf(
         this,
         sx,
-        top + 108,
+        top + 120,
         record ? `new best!  was ${commas(oldBest)}` : oldBest > total ? `your best here: ${commas(oldBest)}` : 'points',
         { size: 10, ...(record ? { ...ink, fill: PAL.magenta } : soft) },
       ).setOrigin(0.5, 0);
@@ -1837,12 +1932,12 @@ export class GameScene extends Phaser.Scene {
       ];
       const fx = px + pw * 0.62;
       figures.forEach(([lab, val], i) => {
-        const y = top + 78 + i * 14;
+        const y = top + 91 + i * 15;
         graf(this, fx, y, lab, { size: 10, ...soft });
-        graf(this, px + pw - 10, y, val, { size: 11, ...ink }).setOrigin(1, 0);
+        graf(this, px + pw - IN, y, val, { size: 11, ...ink }).setOrigin(1, 0);
       });
-      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + 10, top + 125, px + pw - 10, top + 125);
-      xpRow(g, top + 129);
+      g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + IN, top + 140, px + pw - IN, top + 140);
+      xpRow(g, top + 148);
     } else {
       fit(
         graf(this, AW / 2, 62 + oy, 'SLAMMED', {
@@ -1861,10 +1956,10 @@ export class GameScene extends Phaser.Scene {
           ephemeral: true,
         }).setOrigin(0.5),
       );
-      xpRow(paper(188 + oy, 46, -6), 193 + oy);
+      xpRow(paper(184 + oy, 58, -6), 196 + oy);
     }
     this.time.delayedCall(500, () => {
-      const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 276;
+      const by = V.portrait ? V.gh + (V.deck - V.safeB) / 2 : 292;
       // after a stage is cleared, the stage after it is one tap away (the last one has none); a stage named on the URL (tools) stays put
       const next = cleared && real && !new URLSearchParams(location.search).has('stage') ? STAGES[STAGES.indexOf(st) + 1] : undefined;
       if (next) {

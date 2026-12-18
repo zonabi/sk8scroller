@@ -19,6 +19,8 @@ export interface ZCap {
   clean: number;
   /** How many times this device has been stepped down. Each one doubles the clean runs asked before the next try. */
   fails: number;
+  /** Runs in a row that the device itself held back (see `deviceHeld`). Absent in records written before 0.36.0: none. */
+  held?: number;
 }
 export interface RunPerf {
   /** Length of the run in ms, and how much of that was spent in frames longer than 22 ms. */
@@ -28,6 +30,8 @@ export interface RunPerf {
   z: number;
   /** An autoplayed run says nothing about the device in a player's hands. */
   bot: boolean;
+  /** Our own code per frame in ms, when it was measured (the budget is 3). */
+  codeMs?: number;
 }
 
 /** A run shorter than this is not evidence either way. */
@@ -35,6 +39,23 @@ const MIN_RUN_MS = 8000;
 /** More than this share of the run in slow frames: step down. Less than CLEAN: counts toward stepping back up. */
 const SLOW = 0.3,
   CLEAN = 0.05;
+
+/**
+ * A run the device held back, not the picture (ER-P4a). An iPhone in Low Power Mode is held to 30 frames a second in Safari
+ * with a slowed processor: every frame of the run is a slow one while our own code stays inside its budget. A softer picture
+ * gains nothing there, and each step down doubled the clean runs asked to climb back, so a phone that is often in Low Power
+ * Mode stayed soft for longer every time (his iPhone, 2026-12-16: five such runs in two days, Z3 to Z2). A device that is
+ * merely too slow for its sharpness still draws some frames on time, and is stepped down as before.
+ */
+const HELD = 0.97,
+  CODE_BUDGET_MS = 3;
+export const deviceHeld = (run: RunPerf): boolean =>
+  run.runMs > 0 && run.slowMs / run.runMs >= HELD && run.codeMs !== undefined && run.codeMs < CODE_BUDGET_MS;
+/**
+ * …but a device that is held run after run may simply never reach the screen's rate at this sharpness. After this many in a
+ * row it is stepped down once, gently: `fails` is not raised, so three clean runs bring it back.
+ */
+export const HELD_RUNS = 5;
 
 /** Clean runs in a row needed before the cap is raised: 3, then 6, 12, 24 as the device keeps failing. */
 export const cleanRunsNeeded = (fails: number): number => Math.min(24, 3 * 2 ** Math.max(0, fails - 1));
@@ -51,12 +72,27 @@ export function parseZCap(raw: string | null): ZCap | null {
   if (typeof v === 'number') return v >= Z_MIN && v < Z_MAX ? { z: Math.floor(v), clean: 0, fails: 1 } : null;
   const c = v as Partial<ZCap> | null;
   if (!c || typeof c.z !== 'number' || !(c.z >= Z_MIN && c.z <= Z_MAX)) return null;
-  return { z: Math.floor(c.z), clean: Math.max(0, Math.floor(Number(c.clean) || 0)), fails: Math.max(0, Math.floor(Number(c.fails) || 0)) };
+  const cap: ZCap = {
+    z: Math.floor(c.z),
+    clean: Math.max(0, Math.floor(Number(c.clean) || 0)),
+    fails: Math.max(0, Math.floor(Number(c.fails) || 0)),
+  };
+  const held = Math.max(0, Math.floor(Number(c.held) || 0));
+  if (held) cap.held = held;
+  return cap;
 }
 
 /** The cap after a run. Returns the same object when nothing changes, so the caller can skip the write. */
 export function zCapAfterRun(cap: ZCap | null, run: RunPerf): ZCap | null {
   if (run.bot || run.runMs < MIN_RUN_MS) return cap;
+  if (deviceHeld(run)) {
+    // not evidence about the picture either way: nothing is stepped, and the clean runs already counted are kept
+    const held = (cap?.held ?? 0) + 1,
+      base = cap ?? { z: Z_MAX, clean: 0, fails: 0 };
+    if (held < HELD_RUNS) return { ...base, held };
+    return run.z > Z_MIN ? { z: run.z - 1, clean: 0, fails: base.fails } : { z: base.z, clean: base.clean, fails: base.fails };
+  }
+  if (cap?.held) cap = { z: cap.z, clean: cap.clean, fails: cap.fails }; // the streak is over
   const share = run.slowMs / run.runMs;
   if (share > SLOW) return run.z > Z_MIN ? { z: run.z - 1, clean: 0, fails: (cap?.fails ?? 0) + 1 } : cap;
   if (!cap || cap.z >= Z_MAX) return cap;

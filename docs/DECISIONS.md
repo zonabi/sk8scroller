@@ -2,6 +2,39 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — A new player is coached in the run itself, by tips, not by easier rules (UI-11, 0.36.0)
+The first tester new to the game (S18) slammed 24 times before AUSTIN 1's first checkpoint: off rails in 0.8–1.8 s, half
+the time with no balance input at all. The card and the tutorial both teach it and both can be skipped. Chosen: say it when it
+happens (`game/coach.ts`) — how to balance at each lock-on until three rails are stayed on, the cause after a slam a few times
+each — in the tutorial's own lettering and words. A tip stays 3.2 s because a new player's grind is over before it can be
+read. Kept per device beside the save (`sk8scroller.coach`), not in it: no save migration, and it is about the hands, not the
+skater. Not chosen: an easier first rail or easier balance at level 1 — rules he has called settled, on one player's evidence.
+Would change our mind: the next new testers still losing a dozen lives on the first rails with the tips on screen.
+
+## 2026-12-18 — A run the device held back is not evidence about the picture (ER-P4a, 0.36.0)
+His iPhone, 12-16 and 12-17: five runs at 23–25 fps, 100% slow, our code 2.1–2.7 ms (Low Power Mode's signature), and the
+picture went Z3 → Z2 on the first of them. Worse than the soft runs: each step down doubles the clean runs asked to climb
+back, so a phone often in Low Power Mode stays soft longer every time. Now a run with 97% or more of its time in slow frames
+and our code under 3 ms changes nothing (`deviceHeld`), and the clean runs already counted are kept. A device that is merely
+too slow still draws some frames on time and steps down as before; one that is held five runs running steps down once
+without the count rising. Settings says "Running slow?" after a held run. The 97% is a guess from six runs of one phone:
+would change it if a tester's weak device reads as held, or a Low Power run reads as slow (`npm run replay -- --perf`).
+
+## 2026-12-18 — The skater stays behind the rail from the recessed ledge until past it (0.36.0)
+His word after playing 0.35.2: "they should stay behind the rail". `GameScene.draw` now keeps the skater at the back depth
+from locking on to a recessed ledge until they are past the end of the last deck that stands in front of it
+(`railEndBeside`), on the street, or on another deck — the rail itself included, which is the front deck. A slam off the
+ledge falls behind the rail too. Looks only. Would change our mind: the step forward at the rail's end reading as a pop.
+
+## 2026-12-18 — Room on the sheets; pause and settings as paper stickers (UI-10, UI-05, 0.36.0)
+His note of 12-16 ("many of the UI screens need more space and padding around items"), taken to the screens the menu pass
+left: the results sheet is 14 art px clear of the screen and its contents 16 clear of the paper, with its buttons 16 lower
+sideways; the HTML sheets are 18 px clear of the edges. Pause and settings were dark full-screen sheets with their titles in
+the corner; padding them meant drawing them as cards, so they took the how-to card's look (UI-05, on his list). On a phone
+held sideways the pause sheet's four lesser buttons sit two by two so nothing scrolls. A sheet under another is hidden
+(`.panel:has(~ .panel)`) now that the top one is not opaque. A first launch's how-to card is the short one: the pads and the
+basics, the tutorial offered in a line; the whole card is the menu's.
+
 ## 2026-12-18 — On a recessed ledge the skater is behind the rail too (0.35.2)
 0.35.1 put the recessed ledge behind the rail in front of it but left the skater grinding it in front of that rail: he asked
 how it looked, saw both as stills and chose the consistent one ("it looks fine for them to be behind it"). While

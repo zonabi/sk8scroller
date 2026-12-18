@@ -1,4 +1,5 @@
 import type { LessonId } from '../core/tutorial';
+import type { TipId } from './coach';
 import { PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from './pads';
 
 /** Which controls the player is holding: the tutorial words its prompts for them. */
@@ -68,3 +69,20 @@ export function lessonHint(id: LessonId): number {
       return -1;
   }
 }
+
+/**
+ * [title, what to do] for a tip shown in a real run (game/coach.ts). The balance and jump tips say what their tutorial lessons
+ * say, so a player who meets both reads the same words.
+ */
+export function tipText(id: TipId, kind: ControlKind, lefty: boolean): [string, string] {
+  switch (id) {
+    case 'balance':
+      return lessonText('balance', kind, lefty);
+    case 'land':
+      return ['LAND IT CLEAN', 'start a trick early in the jump · let go before you land'];
+    case 'jump':
+      return ['JUMP IT!', lessonText('jump', kind, lefty)[1]];
+  }
+}
+/** The pad button to light up for a tip (-1 = none). */
+export const tipHint = (id: TipId): number => (id === 'jump' ? PAD_UP : -1);

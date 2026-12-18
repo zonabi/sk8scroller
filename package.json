@@ -1,7 +1,7 @@
 {
   "name": "sk8scroller",
   "private": true,
-  "version": "0.35.2",
+  "version": "0.36.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -38,6 +38,7 @@
     "phone": "npm run build && node tools/phone.mjs",
     "menu": "npm run build && node tools/menu.mjs",
     "results": "npm run build && node tools/results.mjs",
+    "panels": "npm run build && node tools/panels.mjs",
     "perf": "npm run build && node tools/perf.mjs",
     "qa": "npm run build && node tools/qa.mjs"
   },

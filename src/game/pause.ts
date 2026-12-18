@@ -102,6 +102,7 @@ export function openSettings(onClose: (reset: boolean) => void, midRun = false):
       ${row('sound', 'Sound', 'M on a keyboard', !s.mute)}
       ${row('lefty', 'Left-handed pads', `tricks under the left thumb, jump and steer under the right${midRun ? ' · from your next run' : ''}`, s.lefty)}
       ${row('tilt', 'Tilt to balance', `tip the phone to lean on rails${midRun ? ' · from your next run' : ''}`, s.tilt)}
+      ${cap?.held ? `<div class="set"><div><b>Running slow?</b><small>the last run was held to about half speed by this device · a phone in Low Power Mode does that: turn it off for a smooth game</small></div></div>` : ''}
       ${soft ? `<div class="set"><div><b>Picture</b><small>drawn softer after slow runs, to keep it smooth · sharpens again by itself after a few smooth ones</small></div><button data-a="sharp">sharpen now</button></div>` : sharpened ? `<div class="set"><div><b>Picture</b><small>full sharpness the next time the game loads</small></div></div>` : ''}
       ${
         midRun
