@@ -126,8 +126,8 @@ describe('tuning is passed into the sim (ER-A3)', () => {
       CFG.gravity = was;
     }
     const run = { finished: true, score: 1, bails: 0, continues: 0, seconds: 1, pickups: 5, pickupsTotal: 6 };
-    expect(stageStars(STAGES[0], run)[2]).toBe(true);
-    expect(stageStars(STAGES[0], run, tuningOf({ starPickupsNeed: 0 }))[2]).toBe(false);
+    expect(stageStars(STAGES[0], run)[1]).toBe(true);
+    expect(stageStars(STAGES[0], run, tuningOf({ starPickupsNeed: 0 }))[1]).toBe(false);
   });
 });
 

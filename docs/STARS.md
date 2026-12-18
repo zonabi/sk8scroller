@@ -4,6 +4,11 @@ Drafted 2026-12-18 on his ask ("draft up a list of potential star options so we 
 built. The stars today, where they live in the code, what the recordings say about them, a list of candidates, and three
 sets that could go on trial behind a switch.
 
+> **2026-12-18: he picked T1, "Ladder", and it is built (0.38.0, T-27f, switch `starSet`).** "I like the concept of 'no restarts' and
+> flawless being an extra crown." The stars are now no restarts · five pick-ups · the score, with a crown for a run without a
+> slam. Stars already earned moved to their goal's new place and a flawless run already made kept its crown (save v4). What
+> follows is the draft as he read it; "Today" below describes the stars before that day.
+
 ## Today
 
 | Star | Asks | Earned (37 stage runs to 2026-12-18, S18) |

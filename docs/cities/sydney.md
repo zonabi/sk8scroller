@@ -68,6 +68,8 @@ Its own star, if stars go that way (`docs/STARS.md`, set T2): **stay on one rail
 | Look (`CityLook`) | Bright steel rails, sandstone and white copings, timber boardwalk in place of concrete, teal and cream shops |
 | Title card | Harbour blue → white; yellow and orange lettering |
 
+**Time of day (2026-12-18, T-40, built for New York and Austin):** the city is painted once, at dusk, and supplies `hours` — a grade and a sky for its day and its night — like the other two (`art/cities.ts`, `art/daytime.ts`). The three stages above run day, dusk, night.
+
 ## Order of work
 
 1. **A test course for long rails** (`?course=rails`): three lengths, three ways of keeping them fair. He plays; one is kept.

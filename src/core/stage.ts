@@ -19,6 +19,8 @@ export interface StageDef {
   name: string;
   /** Which city's streets these are. */
   city: City;
+  /** T-40: the hour the stage is skated at — a city's three stages run day, dusk, night. Looks only, like the city: the rules never read it (absent: dusk). */
+  time?: 'day' | 'dusk' | 'night';
   /** Seed the layout was generated from (the same for every attempt, so it can be learned). A shipped stage is baked from it (core/stages). */
   layoutSeed: number;
   /** World x of the finish line. About 170 world px are skated per second early on. */
@@ -117,12 +119,12 @@ const ATX3_ACTS: readonly Act[] = [
 ];
 // prettier-ignore
 export const STAGES: readonly StageDef[] = [
-  { id: 'stage1', name: 'NEW YORK 1', city: 'nyc', layoutSeed: 98, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, scoreTarget: 22500, acts: NYC1_ACTS, finale: ['double-decker', 'apartment-tall'], pickups: 6, blurb: 'shops · stacked rails · fire-escape finale' },
-  { id: 'nyc2', name: 'NEW YORK 2', city: 'nyc', layoutSeed: 67, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 26000, acts: NYC2_ACTS, finale: ['steps-up', 'apartment', 'cones', 'apartment-tower'], pickups: 7, blurb: 'three-storey blocks · rails over cones' },
-  { id: 'nyc3', name: 'NEW YORK 3', city: 'nyc', layoutSeed: 257, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 34500, acts: NYC3_ACTS, finale: ['triple-decker', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], pickups: 8, blurb: 'three decks · barriers under rails · tight' },
-  { id: 'atx1', name: 'AUSTIN 1', city: 'atx', layoutSeed: 213, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, scoreTarget: 17500, acts: ATX1_ACTS, finale: ['triple-decker', 'apartment-tower'], hillTops: [24, 36], pickups: 6, blurb: 'long ledges · low hills · a triple line' },
-  { id: 'atx2', name: 'AUSTIN 2', city: 'atx', layoutSeed: 805, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 23000, acts: ATX2_ACTS, finale: ['ledge-rail-above', 'cones', 'apartment-tall', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 7, blurb: 'rolling hills · planters · fire escapes' },
-  { id: 'atx3', name: 'AUSTIN 3', city: 'atx', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 29000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' },
+  { id: 'stage1', name: 'NEW YORK 1', city: 'nyc', time: 'day', layoutSeed: 98, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, scoreTarget: 22500, acts: NYC1_ACTS, finale: ['double-decker', 'apartment-tall'], pickups: 6, blurb: 'shops · stacked rails · fire-escape finale' },
+  { id: 'nyc2', name: 'NEW YORK 2', city: 'nyc', time: 'dusk', layoutSeed: 67, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 26000, acts: NYC2_ACTS, finale: ['steps-up', 'apartment', 'cones', 'apartment-tower'], pickups: 7, blurb: 'three-storey blocks · rails over cones' },
+  { id: 'nyc3', name: 'NEW YORK 3', city: 'nyc', time: 'night', layoutSeed: 257, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 34500, acts: NYC3_ACTS, finale: ['triple-decker', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], pickups: 8, blurb: 'three decks · barriers under rails · tight' },
+  { id: 'atx1', name: 'AUSTIN 1', city: 'atx', time: 'day', layoutSeed: 213, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, scoreTarget: 17500, acts: ATX1_ACTS, finale: ['triple-decker', 'apartment-tower'], hillTops: [24, 36], pickups: 6, blurb: 'long ledges · low hills · a triple line' },
+  { id: 'atx2', name: 'AUSTIN 2', city: 'atx', time: 'dusk', layoutSeed: 805, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 23000, acts: ATX2_ACTS, finale: ['ledge-rail-above', 'cones', 'apartment-tall', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 7, blurb: 'rolling hills · planters · fire escapes' },
+  { id: 'atx3', name: 'AUSTIN 3', city: 'atx', time: 'night', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 29000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' },
 ];
 /** The stages, as a function (kept for the callers that had to ask which set was in play before the ruleset epoch). */
 export const stages = (): readonly StageDef[] => STAGES;
@@ -166,22 +168,41 @@ export const starPickups = (def: StageDef, total?: number, cfg: Tuning = CFG): n
  */
 export const starCombo = (def: StageDef): number => def.multGoal ?? 3 + Math.max(1, stageNumber(def));
 /**
- * The three stars, each only for a run that reaches the finish:
- *  1. no bails at all (T-27e, his pick 2026-12-11);
- *  2. beat the score target;
- *  3. collect five pick-ups, or all of them on a stage with fewer (on a stage with none: no restarts).
+ * The three stars, each only for a run that reaches the finish. Since T-27f (his pick 2026-12-18, "Ladder": the flawless
+ * first star was earned on 2 of 37 runs while the third was nearly free, so the order read backwards) they climb:
+ *  1. no restarts: never out of lives;
+ *  2. collect five pick-ups, or all of them on a stage with fewer (on a stage with none: three bails or fewer);
+ *  3. beat the score target.
+ * A run without a single bail is no longer a star: it earns the crown beside them (`stageCrown`).
+ * With `starSet` 0 they are what they were: no bails · the score · the pick-ups.
  */
 export const stageStars = (def: StageDef, r: StageResult, cfg: Tuning = CFG): [boolean, boolean, boolean] => {
   const need = starPickups(def, r.pickupsTotal, cfg);
+  if (cfg.starSet)
+    return [
+      r.finished && r.continues === 0,
+      r.finished && (need ? (r.pickups ?? 0) >= need : r.bails <= 3),
+      r.finished && r.score >= def.scoreTarget,
+    ];
   return [
     r.finished && r.bails === 0,
     r.finished && r.score >= def.scoreTarget,
     r.finished && (need ? (r.pickups ?? 0) >= need : r.continues === 0),
   ];
 };
+/** T-27f: the crown, beside the stars — the whole stage without a bail (his "flawless run", the first star until then). Always false with `starSet` 0, where that is a star. */
+export const stageCrown = (r: StageResult, cfg: Tuning = CFG): boolean => !!cfg.starSet && r.finished && r.bails === 0;
+/** What the crown is for, as the view prints it. */
+export const CROWN_LABEL = 'flawless: no slams';
 /** What each star is for, as the view prints it. `total`: the stage's real pick-up count when a level is at hand (otherwise the stage's own number). */
-export const STAR_LABELS = (def: StageDef, total?: number): [string, string, string] => {
+export const STAR_LABELS = (def: StageDef, total?: number, cfg: Tuning = CFG): [string, string, string] => {
   const all = pickupsOf(def, total),
-    need = starPickups(def, total);
+    need = starPickups(def, total, cfg);
+  if (cfg.starSet)
+    return [
+      'no restarts',
+      need ? (need < all ? `${need} pick-ups` : `all ${all} pick-ups`) : '3 slams or fewer',
+      `${def.scoreTarget} points`,
+    ];
   return ['no bails', `${def.scoreTarget} points`, need ? (need < all ? `${need} pick-ups` : `all ${all} pick-ups`) : 'no restarts'];
 };

@@ -4,7 +4,19 @@ import { botInput, climberInput, collectorInput } from '../src/core/bot';
 import { Recorder, analyse } from '../src/core/replay';
 import { SKATERS } from '../src/core/skaters';
 import { CFG, withTuning } from '../src/core/config';
-import { CITIES, STAGES, STAR_LABELS, stageById, stageNumber, stageStars, stagesOf, starCombo, starPickups } from '../src/core/stage';
+import {
+  CITIES,
+  CROWN_LABEL,
+  STAGES,
+  STAR_LABELS,
+  stageById,
+  stageCrown,
+  stageNumber,
+  stageStars,
+  stagesOf,
+  starCombo,
+  starPickups,
+} from '../src/core/stage';
 import {
   BODY_H,
   FLOOR3_H,
@@ -950,47 +962,78 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     expect(a.s.x).toBe(b.s.x);
     expect(a.s.score).toBe(b.s.score);
   });
-  it('the third star (T-27d): five pick-ups by the finish, or all of them where there are fewer; the label names the number; a stage with none falls back to "no restarts"', () => {
+  it('the ladder (T-27f): no restarts · five pick-ups · the score, each only at the finish, and a flawless run earns the crown', () => {
     for (const def of STAGES) {
       const total = level(def.id).pickups.length,
-        r = { finished: true, score: 0, bails: 0, continues: 2, seconds: 90, mult: 8 };
-      expect(total).toBeGreaterThan(5);
-      expect(starPickups(def)).toBe(5);
-      expect(STAR_LABELS(def)).toEqual(['no bails', `${def.scoreTarget} points`, '5 pick-ups']);
-      for (const l of STAR_LABELS(def, total)) expect(l.length, l).toBeLessThanOrEqual(14);
-      expect(stageStars(def, { ...r, pickups: 5, pickupsTotal: total })).toEqual([true, false, true]); // sent back twice, still got five
-      expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })).toEqual([true, false, true]);
-      expect(stageStars(def, { ...r, continues: 0, pickups: 4, pickupsTotal: total })).toEqual([true, false, false]);
-      expect(stageStars(def, { ...r, continues: 0 })).toEqual([true, false, false]); // a view that does not say how many: never given away
-      expect(stageStars(def, { ...r, finished: false, pickups: total, pickupsTotal: total })).toEqual([false, false, false]);
-      // a level that came out with fewer than five asks for all of its own
-      expect(starPickups(def, 3)).toBe(3);
-      expect(STAR_LABELS(def, 3)[2]).toBe('all 3 pick-ups');
-      expect(stageStars(def, { ...r, pickups: 3, pickupsTotal: 3 })[2]).toBe(true);
-      expect(stageStars(def, { ...r, pickups: 2, pickupsTotal: 3 })[2]).toBe(false);
-      // the number is a knob: at 0 it is every one of them
-      withTuning({ ...CFG, starPickupsNeed: 0 }, () => {
-        expect(starPickups(def)).toBe(total);
-        expect(STAR_LABELS(def)[2]).toBe(`all ${total} pick-ups`);
-        expect(STAR_LABELS(def, total)[2].length).toBeLessThanOrEqual(15);
-        expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })[2]).toBe(true);
-        expect(stageStars(def, { ...r, continues: 0, pickups: total - 1, pickupsTotal: total })[2]).toBe(false);
-      });
-      // a level with none of its own (nothing to hang them on) falls back
-      expect(stageStars(def, { ...r, continues: 0, pickups: 0, pickupsTotal: 0 })[2]).toBe(true);
-      expect(stageStars(def, { ...r, pickups: 0, pickupsTotal: 0 })[2]).toBe(false);
-      expect(STAR_LABELS(def, 0)[2]).toBe('no restarts');
+        r = { finished: true, score: 0, bails: 4, continues: 0, seconds: 90, pickups: 0, pickupsTotal: total };
+      expect(STAR_LABELS(def)).toEqual(['no restarts', '5 pick-ups', `${def.scoreTarget} points`]);
+      for (const l of [...STAR_LABELS(def, total), CROWN_LABEL]) expect(l.length, l).toBeLessThanOrEqual(18);
+      expect(stageStars(def, r)).toEqual([true, false, false]); // four slams and never out of lives: the first star
+      expect(stageStars(def, { ...r, continues: 1 })).toEqual([false, false, false]);
+      expect(stageStars(def, { ...r, continues: 2, pickups: 5 })).toEqual([false, true, false]);
+      expect(stageStars(def, { ...r, pickups: 4, score: def.scoreTarget })).toEqual([true, false, true]);
+      expect(stageStars(def, { ...r, finished: false, pickups: total, score: def.scoreTarget * 2 })).toEqual([false, false, false]);
+      // a level with no pick-ups of its own asks for a clean run in their place
+      expect(STAR_LABELS(def, 0)[1]).toBe('3 slams or fewer');
+      expect(stageStars(def, { ...r, bails: 3, pickupsTotal: 0 })[1]).toBe(true);
+      expect(stageStars(def, { ...r, bails: 4, pickupsTotal: 0 })[1]).toBe(false);
+      // the crown: no bails at all, and only at the finish
+      expect(stageCrown({ ...r, bails: 0 })).toBe(true);
+      expect(stageCrown({ ...r, bails: 1 })).toBe(false);
+      expect(stageCrown({ ...r, bails: 0, finished: false })).toBe(false);
+      // whoever earns the crown has the first star too
+      expect(stageStars(def, { ...r, bails: 0 })[0]).toBe(true);
     }
+    // before the ladder no bails was a star, so there was no crown to give
+    withTuning({ ...CFG, starSet: 0 }, () =>
+      expect(stageCrown({ finished: true, score: 0, bails: 0, continues: 0, seconds: 1 })).toBe(false),
+    );
   });
-  it('the first star (T-27e): a flawless run — the finish with no bails at all, whatever else happened', () => {
-    for (const def of STAGES) {
-      const r = { finished: true, score: 0, bails: 0, continues: 0, seconds: 90, pickups: 0, pickupsTotal: 6 };
-      expect(STAR_LABELS(def)[0]).toBe('no bails');
-      expect(stageStars(def, r)[0]).toBe(true);
-      expect(stageStars(def, { ...r, mult: 1 })[0]).toBe(true); // no combo is asked for
-      expect(stageStars(def, { ...r, bails: 1 })[0]).toBe(false);
-      expect(stageStars(def, { ...r, finished: false })[0]).toBe(false);
-    }
+  it('before the ladder (starSet 0), the third star (T-27d): five pick-ups by the finish, or all of them where there are fewer; the label names the number; a stage with none falls back to "no restarts"', () => {
+    withTuning({ ...CFG, starSet: 0 }, () => {
+      for (const def of STAGES) {
+        const total = level(def.id).pickups.length,
+          r = { finished: true, score: 0, bails: 0, continues: 2, seconds: 90, mult: 8 };
+        expect(total).toBeGreaterThan(5);
+        expect(starPickups(def)).toBe(5);
+        expect(STAR_LABELS(def)).toEqual(['no bails', `${def.scoreTarget} points`, '5 pick-ups']);
+        for (const l of STAR_LABELS(def, total)) expect(l.length, l).toBeLessThanOrEqual(14);
+        expect(stageStars(def, { ...r, pickups: 5, pickupsTotal: total })).toEqual([true, false, true]); // sent back twice, still got five
+        expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })).toEqual([true, false, true]);
+        expect(stageStars(def, { ...r, continues: 0, pickups: 4, pickupsTotal: total })).toEqual([true, false, false]);
+        expect(stageStars(def, { ...r, continues: 0 })).toEqual([true, false, false]); // a view that does not say how many: never given away
+        expect(stageStars(def, { ...r, finished: false, pickups: total, pickupsTotal: total })).toEqual([false, false, false]);
+        // a level that came out with fewer than five asks for all of its own
+        expect(starPickups(def, 3)).toBe(3);
+        expect(STAR_LABELS(def, 3)[2]).toBe('all 3 pick-ups');
+        expect(stageStars(def, { ...r, pickups: 3, pickupsTotal: 3 })[2]).toBe(true);
+        expect(stageStars(def, { ...r, pickups: 2, pickupsTotal: 3 })[2]).toBe(false);
+        // the number is a knob: at 0 it is every one of them
+        withTuning({ ...CFG, starPickupsNeed: 0 }, () => {
+          expect(starPickups(def)).toBe(total);
+          expect(STAR_LABELS(def)[2]).toBe(`all ${total} pick-ups`);
+          expect(STAR_LABELS(def, total)[2].length).toBeLessThanOrEqual(15);
+          expect(stageStars(def, { ...r, pickups: total, pickupsTotal: total })[2]).toBe(true);
+          expect(stageStars(def, { ...r, continues: 0, pickups: total - 1, pickupsTotal: total })[2]).toBe(false);
+        });
+        // a level with none of its own (nothing to hang them on) falls back
+        expect(stageStars(def, { ...r, continues: 0, pickups: 0, pickupsTotal: 0 })[2]).toBe(true);
+        expect(stageStars(def, { ...r, pickups: 0, pickupsTotal: 0 })[2]).toBe(false);
+        expect(STAR_LABELS(def, 0)[2]).toBe('no restarts');
+      }
+    });
+  });
+  it('before the ladder (starSet 0), the first star (T-27e): a flawless run — the finish with no bails at all, whatever else happened', () => {
+    withTuning({ ...CFG, starSet: 0 }, () => {
+      for (const def of STAGES) {
+        const r = { finished: true, score: 0, bails: 0, continues: 0, seconds: 90, pickups: 0, pickupsTotal: 6 };
+        expect(STAR_LABELS(def)[0]).toBe('no bails');
+        expect(stageStars(def, r)[0]).toBe(true);
+        expect(stageStars(def, { ...r, mult: 1 })[0]).toBe(true); // no combo is asked for
+        expect(stageStars(def, { ...r, bails: 1 })[0]).toBe(false);
+        expect(stageStars(def, { ...r, finished: false })[0]).toBe(false);
+      }
+    });
   });
   it('the combo goal (T-27d) is a measure for the reports now: ×4, ×5, ×6 by stage number; the sim still keeps the best multiplier banked, checkpoints included', () => {
     expect(STAGES.map(d => starCombo(d))).toEqual([4, 5, 6, 4, 5, 6]);

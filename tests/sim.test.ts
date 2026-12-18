@@ -7,7 +7,7 @@ import { MAX_LEVEL, legacyLevelForXp, levelForXp, xpForLevel, xpFromRun } from '
 import { TRICKS, trickForSlot } from '../src/core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../src/core/tutorial';
 import { CFG, withTuning } from '../src/core/config';
-import { STAGES, stageStars } from '../src/core/stage';
+import { STAGES, stageCrown, stageStars } from '../src/core/stage';
 import { AWNING_H, BLOCK_EDGE, FLOOR2_H, FLOOR3_H, SLOPE_RISE, SLOPE_RUN, railY } from '../src/core/level';
 
 const mk = (seed = 1, playerLevel = 1) => {
@@ -689,10 +689,11 @@ describe('stages (T-23)', () => {
     expect(types(sim, 300, press({ jumpPressed: true }))).toEqual([]); // rolling on past the line: no input, no events
     expect(sim.totalScore).toBe(score);
     expect(sim.s.mode).toBe('ground');
-    // the first star is a flawless run, and a bot that never slams earns it
+    // the first star is a run that never ran out of lives, and a bot that finishes like this earns it; a flawless one, the crown
     const r = { finished: true, score, bails: sim.s.bails, continues: sim.s.continues, seconds: sim.s.t };
-    expect(stageStars(STAGES[0], r)[0]).toBe(sim.s.bails === 0);
-    expect(stageStars(STAGES[0], { ...r, bails: 1 })[0]).toBe(false);
+    expect(stageStars(STAGES[0], r)[0]).toBe(sim.s.continues === 0);
+    expect(stageStars(STAGES[0], { ...r, continues: 1 })[0]).toBe(false);
+    expect(stageCrown(r)).toBe(sim.s.bails === 0);
   });
   it('out of lives before any checkpoint: back to the start with every life, not game over', () => {
     const sim = stage();

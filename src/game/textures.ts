@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SLOPE_RISE, SLOPE_RUN, type Feature, type PickupKind, type Slope } from '../core/level';
 import { Rng } from '../core/rng';
 import { logo, type LogoSize } from './art/logo';
+import { gradePix } from './art/daytime';
 import { INK, Pix, mix } from './art/pixel';
 import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie, drawSkater, drawSpin, type PoseName } from './art/skater';
 import { skaterById } from '../core/skaters';
@@ -105,6 +106,9 @@ export function cityKey(name: string, city: CityArt = NYC): string {
  */
 export function textureSteps(scene: Phaser.Scene, city: CityArt = NYC): [label: string, run: () => void][] {
   const has = (k: string) => scene.textures.exists(cityKey(k, city)),
+    // T-40: at an hour other than dusk, everything but the sky (which is painted for the hour) is the dusk art re-lit
+    lit = (p: Pix): Pix => (city.relight ? gradePix(p, city.relight) : p),
+    far = (p: Pix): Pix => (city.relightFar ? gradePix(p, city.relightFar) : p),
     put = (k: string, p: Pix) => pixTex(scene, cityKey(k, city), p);
   return [
     [
@@ -117,21 +121,21 @@ export function textureSteps(scene: Phaser.Scene, city: CityArt = NYC): [label: 
       'raising the skyline',
       () => {
         if (!has('city-far')) {
-          put('city-far', city.far(AW, 150, FAR_BELOW));
-          put('city-mid', city.mid(AW, 190, MID_BELOW));
+          put('city-far', far(city.far(AW, 150, FAR_BELOW)));
+          put('city-mid', far(city.mid(AW, 190, MID_BELOW)));
         }
       },
     ],
     [
       'building the block behind',
       () => {
-        if (!has('city-near')) put('city-near', city.near(NEAR_W, NEAR_H, NEAR_ROOFS));
+        if (!has('city-near')) put('city-near', far(city.near(NEAR_W, NEAR_H, NEAR_ROOFS)));
       },
     ],
     [
       'pouring concrete',
       () => {
-        if (!has('street')) put('street', street(256, AH - STREET_TOP, city.look.street));
+        if (!has('street')) put('street', lit(street(256, AH - STREET_TOP, city.look.street)));
         if (!scene.textures.exists('wheel')) {
           pixTex(scene, 'wheel', wheelIcon());
           pixTex(scene, 'shadow', shadow());
@@ -157,8 +161,13 @@ export const cityReady = (scene: Phaser.Scene, city: CityArt): boolean =>
 /** Each city's wall tile as painted, kept so slopes can cut tilted pieces of it (T-24a). */
 const wallArt = new Map<string, Pix>();
 function wallOf(city: CityArt): Pix {
-  let p = wallArt.get(city.id);
-  if (!p) wallArt.set(city.id, (p = graffitiWall(city)));
+  // keyed by city and hour: the pieces are sprayed on the wall as painted, then the whole wall is re-lit with them
+  const k = city.id + (city.time ?? '');
+  let p = wallArt.get(k);
+  if (!p) {
+    p = graffitiWall(city);
+    wallArt.set(k, city.relight ? gradePix(p, city.relight) : p);
+  }
   return p;
 }
 function graffitiWall(city: CityArt): Pix {
@@ -250,8 +259,12 @@ const slopeArts = new WeakMap<Slope, SlopeArt>(),
 /** Texture key of the raised street tile (the street with road enough under it for any height the ground reaches). */
 export const streetHighKey = (city: CityArt = NYC): string => cityKey('street-high', city);
 function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
-  let p = streetDeep.get(city.id);
-  if (!p) streetDeep.set(city.id, (p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street)));
+  const k = city.id + (city.time ?? '');
+  let p = streetDeep.get(k);
+  if (!p) {
+    p = streetRaised(256, STREET_H, GROUND_MAX_PX, city.look.street);
+    streetDeep.set(k, city.relight ? gradePix(p, city.relight) : p);
+  }
   if (!scene.textures.exists(streetHighKey(city))) pixTex(scene, streetHighKey(city), p);
   return p;
 }
@@ -356,7 +369,7 @@ export function featureTexture(
   let a = featCache.get(key);
   if (!scene.textures.exists(key) || !a) {
     const s = featureSpriteIn(f, city.look);
-    pixTex(scene, key, s.pix);
+    pixTex(scene, key, city.relight ? gradePix(s.pix, city.relight) : s.pix);
     if (shared) stageKeys.add(key);
     featCache.set(key, (a = { ox: s.ox, oy: s.oy }));
   }

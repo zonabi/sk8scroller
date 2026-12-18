@@ -86,7 +86,9 @@ const tips = (): [title: string, lines: string[]][] => [
     'STAGES',
     [
       `Skate to the <b>finish line</b>. You start with ${CFG.lives} lives; a crew pal waits at each <b>checkpoint</b>${CFG.checkpointLives ? ' and hands one back' : ''}. Out of lives, you start again from the last one you passed.`,
-      `Every stage has three <b>stars</b>: finish without a bail, beat its score, and ${CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up'}.`,
+      CFG.starSet
+        ? `Every stage has three <b>stars</b>: finish without running out of lives, ${CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up'}, and beat its score. Finish without a single slam for the <b>crown</b>.`
+        : `Every stage has three <b>stars</b>: finish without a bail, beat its score, and ${CFG.starPickupsNeed ? `collect ${CFG.starPickupsNeed} pick-ups` : 'collect every pick-up'}.`,
       '<b>Pick-ups</b> float over the harder lines: steadier balance, a bigger jump or an extra life. They last until the stage ends.',
     ],
   ],

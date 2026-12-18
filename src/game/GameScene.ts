@@ -6,12 +6,12 @@ import { MAX_LEVEL, levelForXp, unlocksAt, xpForLevel, xpFromRun } from '../core
 import { Recorder, inputsOf, replayable, simFor } from '../core/replay';
 import { Sim, comboMult, comboValue, type Input, type SimEvent } from '../core/sim';
 import { SKATERS, skaterById, type SkaterDef } from '../core/skaters';
-import { STAGES, stageStars } from '../core/stage';
+import { STAGES, stageCrown, stageStars } from '../core/stage';
 import { TRICKS, TRICK_LIST } from '../core/tricks';
 import { LESSONS, Tutorial, type TutorialEvent } from '../core/tutorial';
 import { FAKIE_FRAMES, SPIN_FRAMES, type PoseName } from './art/skater';
 import { cityArt, type CityArt } from './art/cities';
-import { CARD_MIN_MS, CARD_TURN_MS, StageCard, goalLabels, stageOf, star, wrap2 } from './card';
+import { CARD_MIN_MS, CARD_TURN_MS, StageCard, crown, goalLabels, stageOf, star, wrap2 } from './card';
 import { PICKUP_COLOR, checkpointFlag, finishGate } from './art/world';
 import { sfx } from './audio';
 import { tape } from './map';
@@ -264,7 +264,7 @@ export class GameScene extends Phaser.Scene {
         this.cardBack = true;
         this.scene.start('menu');
       };
-      this.card = new StageCard(this, st, this.city, starsGot(got), got?.best ?? 0, fresh, back);
+      this.card = new StageCard(this, st, this.city, starsGot(got), got?.best ?? 0, !!got?.crown, fresh, back);
       this.events.once('shutdown', () => {
         this.card?.destroy();
         this.card = null;
@@ -411,7 +411,8 @@ export class GameScene extends Phaser.Scene {
     const hill = (window as unknown as { __sk8terrain?: Slope[] }).__sk8terrain;
     if (hill) this.sim.level.terrain = hill;
     // the stage's city decides the art; ?city=atx (tools) dresses any course in a city's art
-    this.city = cityArt(q.get('city') ?? this.sim.stage?.city);
+    // …and the stage's hour decides how it is lit (T-40); ?time=night lights any course for a tool
+    this.city = cityArt(q.get('city') ?? this.sim.stage?.city, q.get('time') ?? this.sim.stage?.time);
     this.camFix = -1;
   }
 
@@ -1938,11 +1939,15 @@ export class GameScene extends Phaser.Scene {
         labels = goalLabels(st);
       const old = mine.stages[st.id],
         had = starsGot(old),
-        oldBest = old?.best ?? 0;
+        oldBest = old?.best ?? 0,
+        // T-27f: a run without a slam earns the crown, beside the stars
+        crowned = stageCrown(r),
+        hadCrown = !!old?.crown;
       if (real) {
         // each star stays earned once it has been: the title card and the skater's screen show which ones you have
         const got = stars.map((on, i) => on || had[i]);
         mine.stages[st.id] = { stars: Math.max(old?.stars ?? 0, got.filter(Boolean).length), best: Math.max(oldBest, total), got };
+        if (crowned || hadCrown) mine.stages[st.id].crown = true;
         writeSave(save);
       }
       // which stage this was, on its own strip of tape clear of the piece under it
@@ -2008,6 +2013,37 @@ export class GameScene extends Phaser.Scene {
         lab.setScale(Math.min(1, (gap - 8) / lab.textWidth));
       });
       g.lineStyle(1, 0xcfc6b0, 1).lineBetween(px + IN, top + 84, px + pw - IN, top + 84);
+      if (CFG.starSet) {
+        // the crown: a badge on the sheet's top corner — gold as it lands after the stars, a ring where an earlier run earned it, a faint one to say it is there
+        const bx = px + pw - 6,
+          by0 = top + 4,
+          badge = this.add.graphics().setDepth(98).setPosition(bx, by0).setAngle(10);
+        badge.fillStyle(PAL.ink, 0.4).fillCircle(1.5, 2, 17);
+        badge.fillStyle(crowned ? PAL.magenta : PAL.paper, 1).fillCircle(0, 0, 17);
+        badge.lineStyle(1.5, hadCrown && !crowned ? PAL.orange : PAL.ink, 1).strokeCircle(0, 0, 17);
+        crown(badge, 0, 0, 20, crowned, 0xcfc6b0);
+        if (crowned) {
+          badge.setScale(0);
+          this.tweens.add({
+            targets: badge,
+            scale: 1,
+            duration: 280,
+            delay: 350 + 3 * 280,
+            ease: 'Back.easeOut',
+            onStart: () => sfx.play('pickup', 2.6),
+          });
+          const lab = graf(this, bx - 22, by0 - 13, 'FLAWLESS!', {
+            font: 'spray',
+            size: 12,
+            fill: [PAL.yellow, PAL.orange],
+            block: PAL.ink,
+            angle: -4,
+            outlineWidth: 4,
+          }).setOrigin(1, 0.5);
+          lab.alpha = 0;
+          this.tweens.add({ targets: lab, alpha: 1, duration: 160, delay: 350 + 3 * 280 + 200 });
+        }
+      }
       // the score, and how it stands against this skater's best here
       const sx = px + pw * 0.3;
       score(sx, top + 104 - oy, 1.05, PAL.ink);

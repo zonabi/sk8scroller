@@ -8,7 +8,7 @@ import { cityArt } from './art/cities';
 import { logoSize } from './art/logo';
 import { sfx } from './audio';
 import { World, setupCamera } from './backdrop';
-import { star, wrap2 } from './card';
+import { crown, star, wrap2 } from './card';
 import { showFullscreenButton } from './fullscreen';
 import { howToIsDue, openHowTo } from './howto';
 import { bootMark, firstDraw, loading } from './loading';
@@ -592,6 +592,7 @@ export class MenuScene extends Phaser.Scene {
           const sx = -cw / 2 + 12 + n.textWidth,
             sr = Math.min(big ? 9 : 8, (cw - (sx + cw / 2) - 8) / 6.6);
           for (let k = 0; k < 3; k++) star(g, sx + sr + k * sr * 2.2, -chipH / 2 + 9 + sr, sr, lit[k], 0xcfc6b0);
+          if (got?.crown) crown(g, cw / 2 - 2, -chipH / 2 + 1, big ? 15 : 13, true); // T-27f: skated flawless — a crown on the ticket's corner
           const b = chips
             .text(
               sx,

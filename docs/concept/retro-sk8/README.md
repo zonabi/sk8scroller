@@ -152,3 +152,12 @@ logo was then pasted on. None of that clone was kept.
 
 Seen in passing: `tools/board.ts` has merge-conflict markers (`<<<<<<< Updated upstream` …) inside its header comment on main.
 Harmless where it sits, but it should be tidied.
+
+## A smooth version, to compare (2026-12-18)
+
+His note after living with it: the logo "looks too pixelated, can we make a regular resolution version and try that".
+`smooth/` holds the same lockup drawn smooth from his source drawing (`final/tools/smooth.py`): the logo itself
+(`retro-sk8-logo-smooth.png`), the two side by side at the sizes the game shows (`pixel-vs-smooth.png`) and three menu
+screenshots with the pixel logo on the left and the smooth one on the right (`in-game-*.png`). A mockup: the game still
+paints the pixel logo. RETRO is in Bungee, the typeface the pixel capitals were first taken from.
+

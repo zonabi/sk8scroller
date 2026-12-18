@@ -11,7 +11,7 @@ export interface SkaterProgress {
   /** T-23: best result per stage id */ stages: Record<string, StageBest>;
 }
 export interface Save {
-  /** 3 = progress kept per skater (2 = one XP and best for everyone, on the P-11 curve) */ v: number;
+  /** 4 = stars are the ladder and a crown (T-27f); 3 = progress kept per skater (2 = one XP and best for everyone, on the P-11 curve) */ v: number;
   /** which set of stage layouts the stage results were earned on (T-27b): stars and bests from an older set are dropped, the streets are not the same */ stageSet?: number;
   /** progress per skater id; a skater with no entry has none yet (read it with `progressOf`) */ skaters: Record<string, SkaterProgress>;
   skaterId: string;
@@ -27,12 +27,14 @@ export interface StageBest {
   stars: number;
   best: number;
   got?: boolean[];
+  /** T-27f: the stage has been skated without a bail. */
+  crown?: boolean;
 }
 const KEY = 'sk8scroller.save.v1';
 /** The stage layouts stars are kept for. Raise it when the stages are laid out afresh. */
 const STAGE_SET = 2;
 const DEFAULT: Save = {
-  v: 3,
+  v: 4,
   skaters: {},
   skaterId: 'cruz',
   tilt: false,
@@ -52,9 +54,13 @@ const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) && v >
  *   almost always the one who earned them; the other three start fresh.
  * - skater ids from before the crew was renamed (rio, dex, nova, tank) are carried over.
  * - stage results from an older stage set are dropped: the streets are not the same.
+ * - before v4 (T-27f) the stars were no bails · the score · the pick-ups. Now they are no restarts · the pick-ups · the score,
+ *   and no bails is the crown: each star earned moves to where its goal now sits, and a flawless run already made keeps its
+ *   crown and counts as the first star too (no bails is no restarts).
  */
 export function migrateSave(raw: Record<string, unknown>): Save {
-  const sameSet = raw.stageSet === STAGE_SET;
+  const sameSet = raw.stageSet === STAGE_SET,
+    ladder = raw.v === 4;
   // ER-D3: every stage result is read field by field — whatever else was stored under it (a string, a negative, four stars) never reaches the menu
   const stagesOf = (v: unknown): Record<string, StageBest> => {
     const out: Record<string, StageBest> = {};
@@ -63,8 +69,10 @@ export function migrateSave(raw: Record<string, unknown>): Save {
       if (!b || typeof b !== 'object') continue;
       const best: StageBest = { stars: Math.min(3, Math.floor(num(b.stars))), best: num(b.best) };
       if (Array.isArray(b.got) && b.got.length === 3) {
-        best.got = b.got.map(g => !!g);
+        const g = b.got.map(g => !!g);
+        best.got = ladder ? g : [g[0], g[2], g[1]];
         best.stars = best.got.filter(Boolean).length; // which stars says how many, never the other way round
+        if (ladder ? b.crown === true : g[0]) best.crown = true;
       }
       out[id] = best;
     }
@@ -72,7 +80,7 @@ export function migrateSave(raw: Record<string, unknown>): Save {
   };
   const skaterId = skaterIdNow(typeof raw.skaterId === 'string' ? raw.skaterId : DEFAULT.skaterId);
   const skaters: Record<string, SkaterProgress> = {};
-  if (raw.v === 3 && raw.skaters && typeof raw.skaters === 'object') {
+  if ((raw.v === 3 || raw.v === 4) && raw.skaters && typeof raw.skaters === 'object') {
     for (const [id, p] of Object.entries(raw.skaters as Record<string, Partial<SkaterProgress> | null>))
       if (p && typeof p === 'object') skaters[skaterIdNow(id)] = { xp: num(p.xp), best: num(p.best), stages: stagesOf(p.stages) };
   } else {
@@ -92,7 +100,7 @@ export function migrateSave(raw: Record<string, unknown>): Save {
     skaterId,
     skaters,
     stageSet: STAGE_SET,
-    v: 3,
+    v: 4,
   };
 }
 /** A skater's progress, made (empty) on first use so it can be written to. Default: the skater the save has picked. */

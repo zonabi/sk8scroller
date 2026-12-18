@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CFG } from '../core/config';
 import { STAGES, STAR_LABELS, type StageDef } from '../core/stage';
 import type { CityArt } from './art/cities';
 import { Graf, drips, graf } from './ui';
@@ -35,6 +36,23 @@ export function wrap2(t: string, max: number): string {
   return at < 0 ? t : t.slice(0, at).replace(/\s*·\s*$/, '') + '\n' + t.slice(at + 1).replace(/^·\s*/, '');
 }
 /** A five-pointed star, lit or not, as on the results screen. */
+/** T-27f: the crown for a flawless run, `w` wide: gold when earned, the `off` colour when not yet. */
+export function crown(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, on: boolean, off: number = PAL.plum): void {
+  const h = w * 0.72;
+  g.fillStyle(on ? PAL.yellow : off, 1).lineStyle(Math.max(1, w * 0.07), on ? PAL.orange : PAL.ink, 1);
+  g.beginPath();
+  g.moveTo(cx - w / 2, cy + h / 2);
+  g.lineTo(cx - w / 2, cy - h * 0.28);
+  g.lineTo(cx - w / 4, cy + h * 0.08);
+  g.lineTo(cx, cy - h / 2);
+  g.lineTo(cx + w / 4, cy + h * 0.08);
+  g.lineTo(cx + w / 2, cy - h * 0.28);
+  g.lineTo(cx + w / 2, cy + h / 2);
+  g.closePath();
+  g.fillPath();
+  g.strokePath();
+  if (on) g.fillStyle(PAL.magenta, 1).fillCircle(cx, cy + h * 0.2, w * 0.07);
+}
 export function star(g: Phaser.GameObjects.Graphics, cx: number, cy: number, R: number, on: boolean, off: number = PAL.plum): void {
   g.fillStyle(on ? PAL.yellow : off, 1).lineStyle(R * 0.14, on ? PAL.orange : PAL.ink, 1);
   g.beginPath();
@@ -92,6 +110,7 @@ export class StageCard {
     private city: CityArt,
     private lit: readonly boolean[],
     private best: number,
+    /** T-27f: the stage has been skated without a slam */ private crowned: boolean,
     private fresh: boolean,
     private onBack: () => void = () => {},
   ) {
@@ -230,6 +249,8 @@ export class StageCard {
     head.setScale(Math.min(1, (SW - 24) / head.textWidth));
     this.grafs.push(head);
     st.add(head.parts);
+    // the crown for a flawless run sits in the sticker's head, lit once it is earned (a faint one says it is there to be had)
+    if (CFG.starSet) crown(g, SW / 2 - 22, -SH / 2 + 16, 20, this.crowned, 0x4a4460);
     const labels = goalLabels(def);
     for (let i = 0; i < 3; i++) {
       const y = -SH / 2 + 56 + i * 42,

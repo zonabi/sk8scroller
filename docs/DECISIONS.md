@@ -2,6 +2,33 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — Stars are a ladder, flawless is a crown (T-27f, 0.38.0)
+His pick from `docs/STARS.md` ("let's start with the first proposed set 'Ladder'. I like the concept of 'no restarts' and
+flawless being an extra crown"). The flawless first star was earned on 2 of 37 runs while the third was nearly free. Now:
+no restarts · five pick-ups · the score, and no bails earns a crown shown on the results sheet, the title card and the
+stage's ticket. Behind `starSet` (on trial; scoring only, a run's path is the same). Saves are v4: a star already earned
+moves to where its goal now sits, and a flawless run already made keeps its crown and counts as the first star. Not
+re-based: the score targets, on his standing word. Would change our mind: the first star now being given away (nearly
+every finisher), or the crown going unnoticed — `npm run stagestats` will say after a week of runs.
+
+## 2026-12-18 — Time of day: one city painted at dusk, re-lit for day and night (T-40, 0.38.0)
+His call ("incorporate the time of day into the existing cities and all new ones"): a city's three stages run day, dusk,
+night. Repainting 2,200 lines of city art twice over was not on; every colour in it is written into its painter. So a city
+stays one set of painters (dusk, as both were) and `cityArt(id, time)` re-lights it: a sky painted for the hour, and one
+colour grade over the skylines, the block behind, the wall with its pieces, the street and every feature
+(`art/daytime.ts`). Warm bright pixels are kept at night (lit windows) and turned to glass by day in the backdrop only:
+on the street they are lane paint and signs. The skater, pick-ups and HUD are not re-lit. Cost: a second and third set
+of a city's textures, painted the first time a stage at that hour starts (behind its title card). What a grade cannot do:
+new lamps at night, long shadows by day. New York 1 and Austin 1, the stages he knows best, are now daytime: his eye
+decides. Each city's two grades and skies are data (`hours` in `art/cities.ts`).
+
+## 2026-12-18 — A smooth logo, as a mockup first (0.38.0, nothing in the game)
+He finds the pixel logo "too pixelated" and asked to try a regular-resolution one. Drawn from his own source drawing in the
+same lockup (`docs/concept/retro-sk8/smooth/`, `final/tools/smooth.py`), shown beside the pixel one and over three menu
+screenshots. Not in the game: his rule that designs are reviewed before they are built, and a smooth logo in a pixel
+world is a look he should see first. Building it means a picture file in place of `art/logo.ts`'s pixel rows (the menu,
+the intro's title, the loading screen).
+
 ## 2026-12-18 — The first rail holds still and shows the meter working (UI-12, 0.37.0)
 His idea after 0.36.0: "sort of pause the player when they first land a rail, and animate the balance meter left and right
 to show how it works". The tips alone ran past a new player at speed. Now the run holds on a new player's first lock-on: the

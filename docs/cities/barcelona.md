@@ -78,6 +78,8 @@ different ledges in one combo** on stage 1.
 Also: a pin on the menu's map (it is drawn as "soon" today), the city in `City` and `CITIES` (`core/stage.ts`), words for
 the how-to card if the stair rule lands.
 
+**Time of day (2026-12-18, T-40, built for New York and Austin):** the city is painted once, at dusk, and supplies `hours` — a grade and a sky for its day and its night — like the other two (`art/cities.ts`, `art/daytime.ts`). The three stages above run day, dusk, night.
+
 ## Order of work
 
 1. **Art and three stages with no new rule** (stage 2 on hills in place of plazas): `barcelona.ts`, three `StageDef`s,

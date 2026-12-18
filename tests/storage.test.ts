@@ -15,7 +15,7 @@ import {
 describe('the save (0.29.0): progress belongs to the skater', () => {
   it('a new player has no progress, the first skater and the first Austin stage', () => {
     const s = migrateSave({});
-    expect(s.v).toBe(3);
+    expect(s.v).toBe(4);
     expect(s.skaterId).toBe('cruz');
     expect(s.skaters).toEqual({});
     expect([s.course, s.stage]).toEqual(['stage', 'atx1']);
@@ -40,7 +40,10 @@ describe('the save (0.29.0): progress belongs to the skater', () => {
     };
     const s = migrateSave(old);
     expect(s.skaterId).toBe('maria');
-    expect(s.skaters).toEqual({ maria: { xp: 1234, best: 22305, stages: old.stages } });
+    // T-27f: no bails · score · pick-ups become no restarts · pick-ups · score, and the flawless run is a crown (and the first star)
+    expect(s.skaters).toEqual({
+      maria: { xp: 1234, best: 22305, stages: { atx1: { stars: 2, best: 9000, got: [true, true, false], crown: true } } },
+    });
     expect([s.mute, s.lefty, s.seenHow, s.tilt, s.course, s.stage]).toEqual([true, true, true, false, 'stage', 'nyc2']);
     expect('xp' in s || 'best' in s || 'stages' in s).toBe(false);
     expect(crewBest(s)).toEqual({ best: 22305, id: 'maria' });
@@ -169,8 +172,18 @@ describe('the save through the versions (ER-D3)', () => {
     });
     expect(s.skaters.cruz.stages).toEqual({
       a: { stars: 3, best: 0 },
-      d: { stars: 2, best: 50, got: [true, false, true] },
+      d: { stars: 2, best: 50, got: [true, true, false], crown: true }, // a v3 save: its stars move to the ladder's places
       e: { stars: 2, best: 0 },
+    });
+    // a v4 save is read as it stands, and its crown only when it is plainly there
+    const v4 = migrateSave({
+      v: 4,
+      stageSet: 2,
+      skaters: { cruz: { stages: { a: { got: [true, false, true], crown: 1 }, b: { got: [false, true, false], crown: true } } } },
+    });
+    expect(v4.skaters.cruz.stages).toEqual({
+      a: { stars: 2, best: 0, got: [true, false, true] },
+      b: { stars: 1, best: 0, got: [false, true, false], crown: true },
     });
     expect(migrateSave({ v: 3, stageSet: 2, skaters: { cruz: { stages: [1, 2] } } }).skaters.cruz.stages).toEqual({});
   });
