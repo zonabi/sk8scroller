@@ -42,6 +42,8 @@ export interface StageDef {
   finale?: readonly string[];
   /** T-27b: how high this stage's raised stretches may be, world px (each from 24, 36, 48, 60). Default 36 and 48. */
   hillTops?: readonly number[];
+  /** T-41c: the share of this stage's raised stretches that are plazas (48 up, a stair down). Absent: none, and no dice thrown for it. */
+  plazas?: number;
   /** T-27d, a measure for the reports and no longer a star: the combo multiplier worth reaching here. Default: 3 + the stage's number in its city. */
   multGoal?: number;
 }
@@ -132,10 +134,10 @@ const BCN1_ACTS: readonly Act[] = [
 ];
 // prettier-ignore
 const BCN2_ACTS: readonly Act[] = [
-  { to: 0.12, d: 0.2, gap: 25, hills: 0.6, pool: [['long-ledge', 3], ['ledge', 2], ['kicker-to-ledge', 2.5], ['ledge-to-rail', 2], ['rail', 1.5], ['kicker', 2], ['cone', 2], ['store', 3], ['downrail', 1.5]] },
-  { to: 0.38, d: 0.35, gap: 20, hills: 0.6, pool: [['long-ledge', 2], ['kicker-to-ledge', 2], ['ledge-to-rail', 2], ['ledge-rail-above', 2], ['ledge-under-rail', 2], ['steps-up', 2], ['steps-down', 1.5], ['downrail', 1.5], ['uprail', 1.5], ['cones', 2], ['barrier', 2], ['store', 2.5], ['shop-tubs', 1], ['apartment', 2], ['kicker-over-barrier', 1.5], ['double-decker', 1.5]] },
-  { to: 0.66, d: 0.55, gap: 10, hills: 0.6, pool: [['kicker-over-barrier', 2], ['ledge-rail-above', 2], ['steps-down', 2.5], ['steps-up', 2], ['triple-decker', 2], ['rail-over-cones', 2], ['cones', 2.5], ['barrier', 2.5], ['s-line', 1.5], ['long-ledge', 1.5], ['ledge-to-rail', 1.5], ['store', 1.5], ['ledge-under-rail', 1.5], ['apartment', 1.5], ['apartment-tall', 1.2], ['kicker-to-high-rail', 1.5]] },
-  { to: 1, d: 0.7, gap: 5, hills: 0.35, pool: [['cones', 4], ['barrier', 4], ['rail-over-cones', 2], ['rail-over-barriers', 2], ['kicker-over-barrier', 2], ['triple-decker', 2], ['steps-down', 2], ['steps-up', 1.5], ['ledge-rail-above', 1.5], ['kicker-to-high-rail', 1.5], ['store', 3], ['ledge-under-rail', 2], ['apartment', 2.5], ['apartment-tall', 2.5], ['apartment-tower', 2.5], ['row-houses', 2.5]] },
+  { to: 0.12, d: 0.2, gap: 25, hills: 0.85, pool: [['long-ledge', 3], ['ledge', 2], ['kicker-to-ledge', 2.5], ['ledge-to-rail', 2], ['rail', 1.5], ['kicker', 2], ['cone', 2], ['store', 3], ['downrail', 1.5]] },
+  { to: 0.38, d: 0.35, gap: 20, hills: 0.85, pool: [['long-ledge', 2], ['kicker-to-ledge', 2], ['ledge-to-rail', 2], ['ledge-rail-above', 2], ['ledge-under-rail', 2], ['steps-up', 2], ['steps-down', 1.5], ['downrail', 1.5], ['uprail', 1.5], ['cones', 2], ['barrier', 2], ['store', 2.5], ['shop-tubs', 1], ['apartment', 2], ['kicker-over-barrier', 1.5], ['double-decker', 1.5]] },
+  { to: 0.66, d: 0.55, gap: 10, hills: 0.85, pool: [['kicker-over-barrier', 2], ['ledge-rail-above', 2], ['steps-down', 2.5], ['steps-up', 2], ['triple-decker', 2], ['rail-over-cones', 2], ['cones', 2.5], ['barrier', 2.5], ['s-line', 1.5], ['long-ledge', 1.5], ['ledge-to-rail', 1.5], ['store', 1.5], ['ledge-under-rail', 1.5], ['apartment', 1.5], ['apartment-tall', 1.2], ['kicker-to-high-rail', 1.5]] },
+  { to: 1, d: 0.7, gap: 5, hills: 0.6, pool: [['cones', 4], ['barrier', 4], ['rail-over-cones', 2], ['rail-over-barriers', 2], ['kicker-over-barrier', 2], ['triple-decker', 2], ['steps-down', 2], ['steps-up', 1.5], ['ledge-rail-above', 1.5], ['kicker-to-high-rail', 1.5], ['store', 3], ['ledge-under-rail', 2], ['apartment', 2.5], ['apartment-tall', 2.5], ['apartment-tower', 2.5], ['row-houses', 2.5]] },
 ];
 // no rows of tubs on Barcelona 3, as on Austin 3 (at its speeds a jump over the first tub comes down between two of them)
 // prettier-ignore
@@ -154,8 +156,8 @@ export const STAGES: readonly StageDef[] = [
   { id: 'atx2', name: 'AUSTIN 2', city: 'atx', time: 'dusk', layoutSeed: 805, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 23000, acts: ATX2_ACTS, finale: ['ledge-rail-above', 'cones', 'apartment-tall', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 7, blurb: 'rolling hills · planters · fire escapes' },
   { id: 'atx3', name: 'AUSTIN 3', city: 'atx', time: 'night', layoutSeed: 22, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 29000, acts: ATX3_ACTS, finale: ['kicker-over-barrier', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [36, 48, 60], pickups: 8, blurb: 'big hills · towers · barriers · tight' },
   { id: 'bcn1', name: 'BARCELONA 1', city: 'bcn', time: 'day', layoutSeed: 212, length: 14500, checkpoints: [4800, 9600], minD: 0, maxD: 0.35, scoreTarget: 21000, acts: BCN1_ACTS, finale: ['ledge-rail-above', 'apartment-tall'], hillTops: [24, 36], pickups: 6, blurb: 'marble ledges · kickers · a balcony block' },
-  { id: 'bcn2', name: 'BARCELONA 2', city: 'bcn', time: 'dusk', layoutSeed: 286, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 24000, acts: BCN2_ACTS, finale: ['steps-down', 'cones', 'apartment-tower', 'ledge-rail-above'], hillTops: [24, 36, 48], pickups: 7, blurb: 'raised streets · rails like stairs · shops' },
-  { id: 'bcn3', name: 'BARCELONA 3', city: 'bcn', time: 'night', layoutSeed: 54, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 31500, acts: BCN3_ACTS, finale: ['ledge-under-rail', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [24, 36, 48], pickups: 8, blurb: 'balcony blocks · ledges under rails · tight' },
+  { id: 'bcn2', name: 'BARCELONA 2', city: 'bcn', time: 'dusk', layoutSeed: 306, length: 19500, checkpoints: [4900, 9800, 14700], minD: 0.15, maxD: 0.7, scoreTarget: 25000, acts: BCN2_ACTS, finale: ['steps-down', 'cones', 'apartment-tower', 'ledge-rail-above'], hillTops: [24, 36, 48], plazas: 1, pickups: 7, blurb: 'plazas · stairs and handrails · cafés' },
+  { id: 'bcn3', name: 'BARCELONA 3', city: 'bcn', time: 'night', layoutSeed: 116, length: 25500, checkpoints: [5100, 10200, 15300, 20400], minD: 0.35, maxD: 1, scoreTarget: 28000, acts: BCN3_ACTS, finale: ['ledge-under-rail', 'row-houses', 'barrier', 'apartment-tower', 'kicker-to-high-rail'], hillTops: [24, 36, 48], plazas: 0.6, pickups: 8, blurb: 'balcony blocks · plazas and stairs · tight' },
 ];
 /** The stages, as a function (kept for the callers that had to ask which set was in play before the ruleset epoch). */
 export const stages = (): readonly StageDef[] => STAGES;

@@ -75,6 +75,11 @@ export interface Slope {
    * (`Level.slopeAt` is 0 on it) — and rolling on it past that first tread is what `stairSlam` is about (core/sim.ts).
    */
   stair?: number;
+  /**
+   * T-41c, looks only: this stretch is part of a plaza — the ramp up to one, or its stair. The view draws a plaza as a stone
+   * platform standing over a level road, and the flat that follows a ramp marked so as the plaza's deck. The rules never read it.
+   */
+  plaza?: boolean;
 }
 /**
  * Every slope is one size for now, and starts on a multiple of its own length: the art is one street tile sheared
@@ -710,7 +715,9 @@ export const PLAZA_H = 48,
   STAIR_RUN = 96,
   STAIR_STEPS = 8,
   STAIR_RAIL_H = 26,
-  STAIR_LEAD = 144;
+  STAIR_LEAD = 144,
+  /** T-41c: the share of a stage's stairs that have a handrail (the rest must be jumped). */
+  STAIR_RAILED = 0.6;
 /**
  * The course is three plazas in a fixed order, round and round — no dice, so every seed is the same street and he meets each
  * case equally often (as STEPS does for its two ledges): a ledge and a stair with a handrail · a rail, a ledge and a stair
@@ -753,11 +760,11 @@ export function plazaLap(): Slope[] {
     let x = PLAZA_START + i * PLAZA_SPAN + PLAZA_RAMP_AT,
       y = 0;
     for (const [w, dy] of d.up) {
-      out.push({ x, w, y0: y, y1: y + dy });
+      out.push({ x, w, y0: y, y1: y + dy, plaza: true });
       x += w;
       y += dy;
     }
-    out.push({ x: x + d.len, w: STAIR_RUN, y0: y, y1: 0, stair: STAIR_STEPS });
+    out.push({ x: x + d.len, w: STAIR_RUN, y0: y, y1: 0, stair: STAIR_STEPS, plaza: true });
   });
   return out;
 }
@@ -997,9 +1004,12 @@ export class Level {
       last = '',
       bare = 500,
       onTop = 0,
-      stay = 1;
+      stay = 1,
+      plaza = false, // T-41c: the raised stretch being laid is a plaza, and its way down is a stair
+      lastEnd = 0;
     const put = (name: string, at: number, n0: number): void => {
       const end = ends(n0);
+      lastEnd = Math.max(lastEnd, end);
       this.pieces.push({ name, x: at, end });
       count.set(name, (count.get(name) ?? 0) + 1);
       laid++;
@@ -1031,6 +1041,26 @@ export class Level {
       const d = d0 + (act.d - d0) * Math.min(1, (frac - from) / Math.max(1e-6, act.to - from));
       const hills = act.hills ?? 0;
       // hills: down again once the raised stretch has had its patterns, or when the finale is near
+      if (plaza && this.elev > 0 && (!hills || onTop >= stay || this.genX > finaleAt - 1500)) {
+        // T-41c: a plaza ends in a stair — with a handrail (a level lead-in along the plaza's edge, clear of the last pattern) or bare
+        const rail = this.rng.next() < STAIR_RAILED,
+          sx = Math.ceil(Math.max(this.genX - 100, rail ? lastEnd + 48 + STAIR_LEAD : 0) / HILL_GRID) * HILL_GRID,
+          a = sx - (rail ? STAIR_LEAD : 0),
+          hit = zone(a - 60, sx + STAIR_RUN + 60);
+        if (hit === undefined && sx + STAIR_RUN + 260 < finaleAt) {
+          this.genX = this.stair(sx, rail) + 240;
+          this.pieces.push({ name: rail ? 'stair-rail' : 'stair-gap', x: a, end: sx + STAIR_RUN });
+          plaza = false;
+          bare = Math.max(bare, this.genX - 240);
+          this.sinceSlope = 0;
+          continue;
+        }
+        if (hit === undefined) break;
+        if (hit - 250 - bare > BARE_MAX) filler(hit - 250 - 20);
+        this.genX = Math.max(this.genX, hit + 140);
+        bare = Math.max(bare, hit + 140);
+        continue;
+      }
       if (this.elev > 0 && (!hills || onTop >= stay || this.genX > finaleAt - 1500)) {
         const top = this.elev,
           step = HILL2_STEP[top],
@@ -1064,22 +1094,27 @@ export class Level {
       if (hills && this.elev === 0 && this.sinceSlope >= 1 && this.rng.next() < hills) {
         const sx = Math.ceil((this.genX - 100) / HILL_GRID) * HILL_GRID,
           kind = this.rng.next(),
-          top = this.rng.pick(tops),
-          up = this.rng.pick(HILL2_UP[top]),
+          roll0 = this.rng.pick(tops),
+          up0 = this.rng.pick(HILL2_UP[roll0]),
           roll = this.rng.pick(HILL2_ROLL),
-          want = this.rng.int(1, 3);
+          want = this.rng.int(1, 3),
+          // T-41c: on a stage with plazas, this share of its raised stretches are plazas (always PLAZA_H up); no dice otherwise
+          pz = st.plazas !== undefined && this.rng.next() < st.plazas,
+          top = pz ? PLAZA_H : roll0,
+          up = pz ? this.rng.pick(HILL2_UP[PLAZA_H]) : up0;
         const next = st.checkpoints.find(c => c - 250 > sx),
           limit = Math.min(next !== undefined ? next - 310 : Infinity, finaleAt - 300);
         const step = HILL2_STEP[top],
           down = Math.max(step[0][0] + step[1] + step[2][0], ...HILL2_DOWN[top].map(runOf)) + 280;
         const room = limit - sx - runOf(up) - 110 - down; // what is left for patterns on top once the way up and the longest way down are counted
         const rollRun = runOf(roll[0]) + roll[1] + runOf(roll[2]);
-        if (kind >= 0.35 && room >= 650 && zone(sx - 60, sx + runOf(up) + 60) === undefined) {
-          this.genX = this.slopes(sx, up) + 110;
+        if ((pz || kind >= 0.35) && room >= 650 && zone(sx - 60, sx + runOf(up) + 60) === undefined) {
+          this.genX = this.slopes(sx, up, pz) + 110;
+          plaza = pz;
           bare = Math.max(bare, this.genX - 110);
           this.sinceSlope = 0;
           onTop = 0;
-          stay = Math.max(1, Math.min(want, Math.floor(room / 750)));
+          stay = Math.max(1, Math.min(pz ? Math.max(3, want) : want, Math.floor(room / 750)));
           continue;
         }
         if (sx + rollRun + 240 < limit && zone(sx - 60, sx + rollRun + 60) === undefined) {
@@ -1152,7 +1187,12 @@ export class Level {
     let fx = finaleAt; // every pattern before it was only laid if it ends its full lead short of here
     if (this.elev > 0) {
       const sx = Math.ceil(this.genX / HILL_GRID) * HILL_GRID;
-      fx = Math.max(fx, this.slopes(sx, HILL2_DOWN[this.elev][0]) + 240);
+      fx = Math.max(
+        fx,
+        (plaza
+          ? this.stair(Math.ceil(Math.max(sx, lastEnd + 48 + STAIR_LEAD) / HILL_GRID) * HILL_GRID, true)
+          : this.slopes(sx, HILL2_DOWN[this.elev][0])) + 240,
+      );
     }
     if (fin.length) {
       const n0 = this.features.length,
@@ -1257,9 +1297,9 @@ export class Level {
   }
 
   /** T-24d: lays straight stretches end to end from `x` and returns where they end. `elev` follows. */
-  private slopes(x: number, segs: readonly Seg[]): number {
+  private slopes(x: number, segs: readonly Seg[], plaza = false): number {
     for (const [w, dy] of segs) {
-      this.terrain.push({ x, w, y0: this.elev, y1: this.elev + dy });
+      this.terrain.push(plaza ? { x, w, y0: this.elev, y1: this.elev + dy, plaza } : { x, w, y0: this.elev, y1: this.elev + dy });
       this.elev += dy;
       x += w;
     }
@@ -1403,7 +1443,7 @@ export class Level {
     const reach = (from: number, h: number): number =>
       from + v * (this.cfg.jumpV / this.cfg.gravity + Math.sqrt((2 * (h + up)) / this.cfg.gravity) + this.cfg.dropClear);
     if (rail) this.add('rail', x - STAIR_LEAD, STAIR_LEAD, STAIR_RAIL_H);
-    this.terrain.push({ x, w: STAIR_RUN, y0: top, y1: 0, stair: STAIR_STEPS });
+    this.terrain.push({ x, w: STAIR_RUN, y0: top, y1: 0, stair: STAIR_STEPS, plaza: true });
     this.elev = 0;
     let clear = reach(x + STAIR_RUN / STAIR_STEPS, top);
     if (rail) {
@@ -1425,7 +1465,7 @@ export class Level {
         this.clearLanding(n0);
       }
     };
-    const x0 = this.slopes(from + PLAZA_RAMP_AT, d.up);
+    const x0 = this.slopes(from + PLAZA_RAMP_AT, d.up, true);
     lay(d.on, x0);
     lay(d.after, this.stair(x0 + d.len, d.rail));
     this.genX = from + PLAZA_SPAN;

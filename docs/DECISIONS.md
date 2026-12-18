@@ -2,6 +2,24 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — Full plazas on the Barcelona stages (T-41c, 0.41.0)
+His words after opening PLAZA: "I don't really see full plazas like the mockups", then "let's build out the full plazas on
+the Barca stages", and of the stair: the back wall "steps instead of smooth ramp like we fixed on street slopes". He was
+right on both: 0.40.0's plaza was a hill with different paving. Now a plaza is drawn as the mock-up has it — a stone
+platform with a tiled band, standing over a road that stays level; its ramp is a wedge of the same stone, its stair the
+platform's end; lamp strings and orange trees along its back — and the wall comes down a stair on the slant.
+- *Looks only, by a mark.* `Slope.plaza` says which ramps are a plaza's; the rules never read it. Hills stay sheared street.
+- *On the stages through the hills' own code.* A stage's `plazas` turns that share of its raised stretches into plazas
+  (48 up, three patterns on top where there is room, a stair down: 60% with a handrail). No dice are thrown on a stage
+  without it, so New York and Austin are untouched (bake: "as generated").
+- *BARCELONA 2 and 3 were laid out afresh* (new seeds 306 and 116, searched with `tools/seedsearch.ts` against the review
+  and the stage tests; re-baked, targets 25000 and 28000, golden runs replayed). Stage 2: three plazas, 1600–2350 long,
+  two handrails and one bare stair; hills there went from 0.6 to 0.85 so that plazas are a third of the stage. Stage 3:
+  four, two of each. Buildings cannot stand on a plaza, so the last third of each (no plaza: the finale) carries them.
+- *Decided without him:* rolling down a stair is still a slam on the stages (`stairSlam` 1, his answer pending); the first
+  stair a player ever meets on BARCELONA 2 has a handrail, the bare one is the second.
+Would change our mind: his play — a bare stair mid-stage may be too much before he has said slam or rough ride.
+
 ## 2026-12-18 — Plazas and stairs, as a rule on a test course (T-41 step 2, 0.40.0)
 His go ("proceed w steps 1 and 2"). TERRAIN.md's pieces 2 and 3 in their cheapest honest form: a plaza is raised ground
 (48, by the ramps that exist), not a second road beside the first; a stair is a `Slope` marked `stair`, 96 long in 8

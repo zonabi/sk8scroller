@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SLOPE_RISE, SLOPE_RUN, type Feature, type PickupKind, type Slope } from '../core/level';
+import { PLAZA_H, SLOPE_RISE, SLOPE_RUN, type Feature, type PickupKind, type Slope } from '../core/level';
 import { Rng } from '../core/rng';
 import { logo, type LogoSize } from './art/logo';
 import { gradePix } from './art/daytime';
@@ -8,7 +8,7 @@ import { FAKIE_FRAMES, FRAME, GY, OX, POSES, POSE_NAMES, SPIN_FRAMES, drawFakie,
 import { skaterById } from '../core/skaters';
 import { CITY_ART, type CityArt } from './art/cities';
 import { PICKUP_FRAMES, featureSpriteIn, pickupIcon, shadow, slopeLift, street, streetOnSlope, streetRaised, wheelIcon } from './art/world';
-import { plazaDeck, stairLift, standOnStair, streetOnStair } from './art/plaza';
+import { plazaDeck, plazaGround, stairLift, standOnStair } from './art/plaza';
 import { AH, ART_H, AW, FONT, GROUND, K, STREET_TOP } from './view';
 
 const NYC = CITY_ART.nyc;
@@ -279,6 +279,14 @@ function deepStreet(scene: Phaser.Scene, city: CityArt): Pix {
 /** T-41: texture key of a plaza's deck — the raised street tile with the plaza's paving (`plazaDeck`). Made by `terrainTextures` when the ground has a stair. */
 export const plazaKey = (city: CityArt = NYC): string => cityKey('plaza-deck', city);
 const lit = (p: Pix, city: CityArt): Pix => (city.relight ? gradePix(p, city.relight) : p);
+const deckPlain = new Map<string, Pix>();
+/** T-41c: the plaza's deck tile in the city's own paints (not yet re-lit), for the painters that build on it. */
+function plazaDeckOf(city: CityArt): Pix {
+  const k = city.id + (city.time ?? '');
+  let p = deckPlain.get(k);
+  if (!p) deckPlain.set(k, (p = plazaDeck(streetPlain.get(k)!, city.look.street)));
+  return p;
+}
 /**
  * The art for one slope, of any length and gradient (T-24d). The street is the street tile sheared column by column, cut from
  * where the slope starts along the tile, so joints and lane markings run straight through every bend; the wall is the piece
@@ -293,24 +301,38 @@ export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): S
     x0 = Math.round(sl.x * K),
     hi = Math.round(K * Math.max(sl.y0, sl.y1)),
     lo = Math.round(K * Math.min(sl.y0, sl.y1));
-  const shape = `${w}-${sl.y0}-${sl.y1}${sl.stair ? `-s${sl.stair}` : ''}`,
+  const shape = `${w}-${sl.y0}-${sl.y1}${sl.stair ? `-s${sl.stair}` : ''}${sl.plaza ? '-p' : ''}`,
     ph = ((x0 % 256) + 256) % 256,
     wph = ((x0 % WALL_W) + WALL_W) % WALL_W;
   a = { street: `slope${city.sfx}-${ph}-${shape}`, wall: `wall-slope${city.sfx}-${wph}-${shape}`, hi, w };
-  // T-41: a stair is the pavement in steps beside a sloping road, and the wall behind it comes down step by step with it
+  // T-41c: a plaza's ramp and its stair are a stone platform over a level road (`plazaGround`); a hill is the whole street sheared
   if (!scene.textures.exists(a.street)) {
     const deep = deepStreet(scene, city);
     pixTex(
       scene,
       a.street,
-      sl.stair
-        ? lit(streetOnStair(streetPlain.get(city.id + (city.time ?? ''))!, w, sl.y0, sl.y1, sl.stair, ph, city.look.street), city)
+      sl.plaza
+        ? lit(
+            plazaGround(
+              plazaDeckOf(city),
+              streetPlain.get(city.id + (city.time ?? ''))!,
+              w,
+              sl.stair ? stairLift(w, sl.y0, sl.y1, sl.stair) : slopeLift(w, sl.y0, sl.y1),
+              hi,
+              ph,
+              city.look.street,
+              !!sl.stair,
+            ),
+            city,
+          )
         : streetOnSlope(deep, w, sl.y0, sl.y1, ph),
     );
   }
   if (!scene.textures.exists(a.wall)) {
+    // the wall comes down a stair on the slant, as it does a hill (his note, 2026-12-18: stepped, it had "a weird edge");
+    // the steps stand at or above that line all the way, so the wall's foot is always behind them
     const art = wallOf(city),
-      lift = sl.stair ? stairLift(w, sl.y0, sl.y1, sl.stair) : slopeLift(w, sl.y0, sl.y1),
+      lift = slopeLift(w, sl.y0, sl.y1),
       p = new Pix(w, WALL_H + hi - lo);
     for (let x = 0; x < w; x++) {
       const top = hi - lift(x),
@@ -330,13 +352,37 @@ export function slopeArt(scene: Phaser.Scene, sl: Slope, city: CityArt = NYC): S
  */
 export function terrainTextures(scene: Phaser.Scene, terrain: readonly Slope[], city: CityArt = NYC, endless = false): void {
   deepStreet(scene, city);
-  if (terrain.some(sl => sl.stair) && !scene.textures.exists(plazaKey(city)))
-    pixTex(scene, plazaKey(city), lit(plazaDeck(streetPlain.get(city.id + (city.time ?? ''))!, city.look.street), city));
+  // T-41c: a plaza's deck, PLAZA_H up: the platform's whole height in one tile (deck, face, kerb, level road)
+  if (terrain.some(sl => sl.plaza) && !scene.textures.exists(plazaKey(city))) {
+    const up = Math.round(PLAZA_H * K);
+    pixTex(
+      scene,
+      plazaKey(city),
+      lit(
+        plazaGround(plazaDeckOf(city), streetPlain.get(city.id + (city.time ?? ''))!, 256, () => up, up, 0, city.look.street),
+        city,
+      ),
+    );
+  }
   for (const sl of terrain) slopeArt(scene, sl, city);
   if (endless)
     for (let x = 0, n = 0; n < WALL_W / gcd(WALL_W, 256); n++, x += SLOPE_RUN)
       for (const up of [true, false]) slopeArt(scene, { x, w: SLOPE_RUN, y0: up ? 0 : SLOPE_RISE, y1: up ? SLOPE_RISE : 0 }, city);
 }
+/** T-41c: the picture that dresses a plaza in this city (`CityLook.plazaDecor`), re-lit for the hour; null where a city has none. */
+export function plazaDecorTexture(scene: Phaser.Scene, city: CityArt = NYC): { key: string; ox: number; oy: number; unit: number } | null {
+  const look = city.look;
+  if (!look.plazaDecor || !look.plazaUnit) return null;
+  const key = cityKey('plaza-decor', city);
+  let m = plazaDecors.get(key);
+  if (!m || !scene.textures.exists(key)) {
+    const s = look.plazaDecor(look);
+    pixTex(scene, key, lit(s.pix, city));
+    plazaDecors.set(key, (m = { key, ox: s.ox, oy: s.oy, unit: look.plazaUnit }));
+  }
+  return m;
+}
+const plazaDecors = new Map<string, { key: string; ox: number; oy: number; unit: number }>();
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 // ---- pick-ups (T-26) ----------------------------------------------------------

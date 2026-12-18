@@ -8,13 +8,12 @@
  * `docs/concept/terrain-stairs.png`): eight small steps with a concrete front, lane markings running down the slope.
  */
 import { INK, Pix, mix } from './pixel';
-import { slopeLift, type StreetPal } from './world';
+import type { StreetPal } from './world';
 
 const K = 4 / 3; // world units → art pixels (kept in sync with view.ts)
 /** Rows of a street tile (`street()` in world.ts): the wall's line, twelve of paving, two of kerb lip, five of kerb face, ink — then road. */
 const PAVING = 13,
-  LIP = 15,
-  ROAD = 21;
+  LIP = 15;
 
 /**
  * How many art px the ground is lifted at each column of a stair `w` art px wide that goes from height y0 down to y1 (world px)
@@ -26,35 +25,64 @@ export const stairLift =
   (x: number): number =>
     Math.round(K * (y0 + ((y1 - y0) * Math.min(steps - 1, Math.max(0, Math.floor((x * steps) / w)))) / steps));
 
+/** Rows of a plaza's deck: the paving and the two rows of its coping (`plazaDeck`). Under them is the platform's face. */
+const DECK = LIP;
 /**
- * A stair's stretch of street. `src` is the city's street tile with road enough under it (`streetRaised`), `phase` where along
- * that tile the stair starts, so the paving joints and the lane markings carry on from the plaza before it. The pavement comes
- * down a step at a time; the road comes down beside it on the slope (sheared like any hill's, `slopeLift`); and between the two
- * the kerb's face is the stair's concrete front, taller under the higher steps. Each step's first column is in shadow — the
- * riser above it — and the face is scored there, so the set reads as steps and not as a ramp with a pattern on it.
- * Row 0 is the pavement's top at the stair's top.
+ * T-41c: the face of a plaza's platform at art column `ax` (along the street, so the stone runs on from one piece to the
+ * next), `fy` rows under the coping, where the face is `L` rows tall there. Stone in level courses — counted up from the
+ * road, so they stay level along a ramp — with the city's tiled band under the coping where there is one (`StreetPal.band`)
+ * and the face is tall enough to carry it. Everything repeats every 256 px, like the street tile.
  */
-export function streetOnStair(src: Pix, w: number, y0: number, y1: number, steps: number, phase: number, c: StreetPal): Pix {
+function face(ax: number, fy: number, L: number, c: StreetPal, banded: boolean): number {
+  const stone = mix(c.slab, c.face, 0.4),
+    joint = mix(c.face, INK, 0.25);
+  if (fy === 0) return mix(c.face, INK, 0.45); // the coping's shadow
+  if (banded && c.band && L >= 14 && fy <= 6) {
+    if (fy === 6) return joint;
+    const t = ax >> 2;
+    return (ax & 3) === 0 ? mix(c.line, INK, 0.25) : c.band[(t * 7 + ((t * t) >> 3)) % c.band.length];
+  }
+  const g = L - 1 - fy, // rows above the kerb
+    course = Math.floor(g / 10),
+    bx = (ax + (course & 1) * 16) & 31;
+  if (g % 10 === 9 || bx === 0) return joint;
+  if (g % 10 === 8) return mix(stone, c.line, 0.35); // each block's top edge catches the light
+  return (ax * 13 + g * 7) % 23 === 0 ? mix(stone, c.face, 0.5) : stone;
+}
+/**
+ * T-41c (his word, 2026-12-18: "I don't really see full plazas like the mockups"): a stretch of plaza ground as the mock-up
+ * has it — a stone platform standing over a road that stays level. `deck` is the plaza's own tile (`plazaDeck`), `src` the
+ * city's street tile with road enough under it, `lift` how many art px the platform stands above the street at each column
+ * (a ramp's `slopeLift`, a stair's `stairLift`, or one height all along for the deck itself), `hi` the most it is. At each
+ * column: the deck's paving and coping at the platform's height, its face down to the street's line, and from there the
+ * street's own kerb and road, exactly where they are on a level street — so the road, the kerb and the lane markings run
+ * straight through under a plaza. `steps`: it is a stair — each step's first column is its riser, in shadow, and the last of
+ * each tread its nosing. Row 0 is the deck's top where the platform is highest.
+ */
+export function plazaGround(
+  deck: Pix,
+  src: Pix,
+  w: number,
+  lift: (x: number) => number,
+  hi: number,
+  phase: number,
+  c: StreetPal,
+  steps = false,
+): Pix {
   const p = new Pix(w, src.h),
-    step = stairLift(w, y0, y1, steps),
-    road = slopeLift(w, y0, y1),
-    hi = Math.round(K * Math.max(y0, y1)),
-    faceDk = mix(c.face, INK, 0.4),
     riser = mix(c.slab, c.joint, 0.75);
   for (let x = 0; x < w; x++) {
-    const top = hi - step(x),
-      rt = hi - road(x) + ROAD, // where the road's first row is on the slope
-      sx = (((phase + x) % src.w) + src.w) % src.w,
-      edge = x > 0 && step(x - 1) !== step(x), // the first column of a step below the top one
-      nose = x + 1 < w && step(x + 1) !== step(x); // the last column of a tread: its nosing catches the light
+    const L = lift(x),
+      top = hi - L,
+      ax = (((phase + x) % src.w) + src.w) % src.w,
+      edge = steps && x > 0 && lift(x - 1) !== L,
+      nose = steps && x + 1 < w && lift(x + 1) !== L;
     for (let y = top; y < src.h; y++) {
       const r = y - top;
       let col: number;
-      if (r < PAVING) col = r === 0 ? src.get(sx, 0) : edge ? riser : nose ? c.lip : src.get(sx, r);
-      else if (r < LIP) col = c.lip;
-      else if (y < rt - 1) col = edge ? faceDk : c.face;
-      else if (y === rt - 1) col = INK;
-      else col = src.get(sx, y - rt + ROAD);
+      if (r < DECK) col = r > 0 && r < PAVING && edge ? riser : r > 0 && r < PAVING && nose ? c.lip : deck.get(ax, r);
+      else if (r < DECK + L) col = edge && r < DECK + 9 ? mix(face(ax, r - DECK, L, c, false), INK, 0.3) : face(ax, r - DECK, L, c, !steps);
+      else col = src.get(ax, r - L);
       p.set(x, y, col);
     }
   }

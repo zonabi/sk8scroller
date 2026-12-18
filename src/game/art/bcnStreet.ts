@@ -497,3 +497,71 @@ export function bcnDress(f: Feature, w: number, look: CityLook): Sprite | null {
   if (f.kind === 'barrier') return menuBoard(f, w);
   return null;
 }
+
+/** T-41c: how far apart a plaza's lamp poles stand, art px (240 world px): one `bcnPlaza` picture is one such stretch. */
+export const PLAZA_UNIT = 320;
+/**
+ * T-41c: what dresses a plaza, as the stage 2 mock-up has it: a string of bulbs sagging from one iron pole to the next, and
+ * an orange tree in a terracotta tub between them. Scenery only — it stands at the back of the plaza, against the wall,
+ * behind everything that can be skated — and the game lays as many of these end to end as a plaza is long (the poles at
+ * the two ends of the picture are the same pole as the next picture's). The bulbs are the one thing here over the lamp
+ * line, on purpose: they stay lit at night. The oranges are kept under it.
+ */
+export function bcnPlaza(look: CityLook): Sprite {
+  const W = PLAZA_UNIT + 3,
+    H = 84,
+    p = new Pix(W, H),
+    iron = ironOf(look),
+    wire = mix(INK, 0x8a8a9a, 0.3);
+  // the string first, so the poles and the tree's crown stand in front of it
+  for (let x = 2; x <= PLAZA_UNIT; x++) {
+    const t = (x - 1) / PLAZA_UNIT,
+      y = Math.round(5 + Math.sin(t * Math.PI) * 13);
+    p.set(x, y, wire);
+    if (x % 16 === 8) {
+      p.rect(x - 1, y + 1, 3, 4, INK);
+      p.rect(x, y + 1, 1, 1, wire);
+      p.rect(x - 1, y + 2, 2, 2, LANTERN);
+      p.set(x, y + 3, 0xf6cc78);
+    }
+  }
+  for (const x of [0, PLAZA_UNIT])
+    p.part(q => {
+      q.rect(x, 3, 3, H - 4, iron[1]);
+      q.rect(x, 3, 1, H - 4, iron[2]);
+      q.rect(x - 1 < 0 ? 0 : x - 1, H - 3, x - 1 < 0 || x + 4 > W ? 3 : 5, 2, iron[0]);
+      q.rect(x, 2, 3, 2, iron[2]);
+    });
+  // the tree: a tub, a thin trunk, a round crown with fruit
+  const cx = PLAZA_UNIT >> 1,
+    tub = [0x7a3a2c, 0xb05a3a, 0xc47a52],
+    leaf = [0x1f5a3c, 0x2f7f4e, 0x58a868];
+  p.part(q => {
+    q.rect(cx - 1, H - 36, 3, 24, 0x5a3a2a);
+    q.rect(cx - 1, H - 36, 1, 24, 0x7a543a);
+  });
+  p.part(q => {
+    q.rect(cx - 7, H - 13, 15, 12, tub[1]);
+    q.rect(cx - 7, H - 13, 15, 2, tub[2]);
+    q.rect(cx - 7, H - 4, 15, 3, tub[0]);
+    q.rect(cx + 5, H - 11, 3, 10, tub[0]);
+  });
+  p.part(q => {
+    q.disc(cx, H - 46, 15, 13, leaf[1]);
+    q.disc(cx - 4, H - 50, 8, 6, leaf[2]);
+    q.disc(cx + 5, H - 41, 8, 6, leaf[0]);
+    for (const [dx, dy] of [
+      [-8, -3],
+      [4, -8],
+      [9, 1],
+      [-2, 5],
+      [-10, 4],
+      [1, -1],
+      [6, 7],
+    ]) {
+      q.rect(cx + dx, H - 46 + dy, 2, 2, 0xc47a20);
+      q.set(cx + dx, H - 46 + dy, 0xc4a04a);
+    }
+  });
+  return { pix: p, ox: 1, oy: H - 1 };
+}

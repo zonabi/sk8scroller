@@ -1,6 +1,6 @@
 import { Rng } from '../../core/rng';
 import { INK, Pix, bayer, mix } from './pixel';
-import { BCN_BLOCK, bcnDress } from './bcnStreet';
+import { BCN_BLOCK, bcnDress, PLAZA_UNIT, bcnPlaza } from './bcnStreet';
 import type { CityLook, StreetPal, WallSeg } from './world';
 
 /**
@@ -799,6 +799,7 @@ export const BCN_STREET: StreetPal = {
   lane: 0xf0d060,
   laneDk: 0xb0903a,
   tile: 20,
+  band: [0x2a8a86, 0x2a5a9a, 0xb88a40, 0xf0e8d8, 0xc05a3a, 0x2a8a86, 0xf0e8d8],
 };
 
 export const BCN_LOOK: CityLook = {
@@ -821,5 +822,7 @@ export const BCN_LOOK: CityLook = {
   iron: 0x3a3442,
   // T-41b: its own apartment block (stucco, shutters, iron balconies), and the bench, café table and menu board (art/bcnStreet.ts)
   block: BCN_BLOCK,
+  plazaDecor: bcnPlaza,
+  plazaUnit: PLAZA_UNIT,
   dress: bcnDress,
 };

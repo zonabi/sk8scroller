@@ -69,7 +69,7 @@ describe('the ground of a stair', () => {
     expect((tread * 4) / 3).toBe(16);
     expect((riser * 4) / 3).toBe(8);
   });
-  it('no other course and no stage has a stair, so the rule and the bots` stair jump have nothing to act on there', () => {
+  it('only the stages that ask for plazas have a stair (T-41c: Barcelona 2 and 3), and no other course does, so the rule and the bots` stair jump act nowhere else', () => {
     for (const course of ['street', 'stacks', 'slopes', 'steps'] as const) {
       const lv = new Level(3, { course });
       lv.ensure(30000);
@@ -81,7 +81,31 @@ describe('the ground of a stair', () => {
       expect(
         lv.terrain.some(s => s.stair),
         def.id,
-      ).toBe(false);
+      ).toBe(def.plazas !== undefined);
+      expect(
+        lv.terrain.some(s => s.plaza),
+        def.id,
+      ).toBe(def.plazas !== undefined);
+    }
+    expect(STAGES.filter(d => d.plazas !== undefined).map(d => d.id)).toEqual(['bcn2', 'bcn3']);
+  });
+  it('a plaza on a stage (T-41c): PLAZA_H up by a ramp marked as its own, level, and down by a stair to the street — some with a handrail, some bare', () => {
+    for (const id of ['bcn2', 'bcn3']) {
+      const lv = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: id }).level,
+        stairs = lv.terrain.filter(s => s.stair);
+      expect(stairs.length, id).toBeGreaterThanOrEqual(3);
+      const railed = stairs.filter(s => lv.features.some(f => f.kind === 'rail' && f.x === s.x && f.w === s.w && f.h2 !== undefined));
+      expect(railed.length, id).toBeGreaterThan(0);
+      expect(railed.length, id).toBeLessThan(stairs.length);
+      for (const s of stairs) {
+        expect([s.y0, s.y1, s.w, s.plaza], `${id} ${s.x}`).toEqual([PLAZA_H, 0, STAIR_RUN, true]);
+        // the ramp that climbed to it is the plaza's own too, and nothing but level ground lies between them
+        const i = lv.terrain.indexOf(s);
+        expect(lv.terrain[i - 1].plaza, `${id} ${s.x}`).toBe(true);
+        expect(lv.terrain[i - 1].y1, `${id} ${s.x}`).toBe(PLAZA_H);
+      }
+      // a hill's slopes are never marked: they stay sheared street
+      for (const s of lv.terrain) if (!s.plaza) expect(s.stair, `${id} ${s.x}`).toBe(undefined);
     }
   });
 });

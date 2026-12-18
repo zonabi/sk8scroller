@@ -9,6 +9,7 @@
  *   npm run golden -- --add <tag>  when a change on trial moves the stages or the rules: play the stage runs again under today's
  *                              defaults and keep them beside the others as `bot-…-<tag>.json` (the others carry the tuning from
  *                              before the change, so they go on checking that its switch turns it off)
+ *   npm run golden -- --stage <id>  a stage laid out afresh (re-baked on purpose): its bot runs are played again over the old ones
  *
  * Human runs belong here too: copy a recording of this ruleset from runs/ in, once it is worth keeping.
  */
@@ -78,11 +79,21 @@ function play(p: Plan): Recording {
 // `--course <c>`: play and add that course's runs only, leaving every other golden run as it is (a new test course, T-41)
 const onlyAt = process.argv.indexOf('--course'),
   only = onlyAt >= 0 ? process.argv[onlyAt + 1] : '';
-if (process.argv.includes('--write') || tag || only) {
+// `--stage <id>`: play that stage's bot runs again over the ones there, for a stage that has been laid out afresh (T-41c)
+const stAt = process.argv.indexOf('--stage'),
+  one = stAt >= 0 ? process.argv[stAt + 1] : '';
+if (process.argv.includes('--write') || tag || only || one) {
   fs.mkdirSync(dir, { recursive: true });
-  if (!tag && !only) for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
+  if (!tag && !only && !one)
+    for (const f of fs.readdirSync(dir)) if (f.startsWith('bot-') && f.endsWith('.json')) fs.unlinkSync(path.join(dir, f));
   let bytes = 0;
-  const todo = only ? plans.filter(p => !p.stage && p.course === only) : tag ? plans.filter(p => p.stage) : plans;
+  const todo = one
+    ? plans.filter(p => p.stage === one)
+    : only
+      ? plans.filter(p => !p.stage && p.course === only)
+      : tag
+        ? plans.filter(p => p.stage)
+        : plans;
   for (const p of todo) {
     const rec = play(p),
       text = JSON.stringify(rec);

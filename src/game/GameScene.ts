@@ -34,6 +34,7 @@ import {
   pickupTextures,
   skaterTex,
   slopeArt,
+  plazaDecorTexture,
   plazaKey,
   streetHighKey,
   terrainTextures,
@@ -94,6 +95,8 @@ const CALL: Record<'grind' | 'air' | 'bank' | 'bail', GrafStyle> = {
 };
 /** T-41: how far before a stair the camera starts down to the street at its foot, world px (about a second at speed). */
 const STAIR_LOOK = 260;
+/** T-41c: how far in from a plaza's ends its scenery keeps, art px (clear of the ramp's top and of the stair). */
+const PLAZA_EDGE = 40;
 const BAIL_TEXT = { balance: 'LOST IT!', sketchy: 'SKETCHY!', obstacle: 'SLAM!', stairs: 'SLAM!' } as const;
 /** T-26: what a pick-up calls out when it is collected. */
 const PICKUP_TEXT: Record<PickupKind, string> = { balance: 'STEADY!', air: 'BIG AIR!', life: 'EXTRA LIFE!' };
@@ -194,6 +197,10 @@ export class GameScene extends Phaser.Scene {
   private deckKey = '';
   private nHigh = 0;
   private nWall = 0;
+  /** T-41c: the scenery along a plaza's back (lamp strings, trees): a few sprites, placed each frame like the ground. */
+  private decorImgs: Phaser.GameObjects.Image[] = [];
+  private decor: { key: string; ox: number; oy: number; unit: number } | null = null;
+  private nDecor = 0;
   /** T-18: the city whose art this run is drawn in. */
   private city!: CityArt;
   /** T-26: the sprites that show pick-ups, the pick-up each one is showing this frame, and the HUD's count of boosts held. */
@@ -412,6 +419,8 @@ export class GameScene extends Phaser.Scene {
     this.pickAt = [];
     this.slopeImgs = [];
     this.highTiles = [];
+    this.decorImgs = [];
+    this.decor = null;
     this.wallTiles = [];
     this.wallSlopes = [];
 
@@ -420,7 +429,10 @@ export class GameScene extends Phaser.Scene {
     if (hill) this.sim.level.terrain = hill;
     // the stage's city decides the art; ?city=atx (tools) dresses any course in a city's art
     // …and the stage's hour decides how it is lit (T-40); ?time=night lights any course for a tool
-    this.city = cityArt(q.get('city') ?? this.sim.stage?.city, q.get('time') ?? this.sim.stage?.time);
+    this.city = cityArt(
+      q.get('city') ?? this.sim.stage?.city ?? (this.sim.level.course === 'plaza' ? 'bcn' : undefined), // T-41c: the plaza test course is Barcelona's
+      q.get('time') ?? this.sim.stage?.time,
+    );
     this.camFix = -1;
   }
 
@@ -542,6 +554,10 @@ export class GameScene extends Phaser.Scene {
       const wallKey = cityKey('wall', this.city),
         highKey = (this.highKey = streetHighKey(this.city));
       this.deckKey = plazaKey(this.city);
+      this.decor = ter.some(sl => sl.plaza) ? plazaDecorTexture(this, this.city) : null;
+      if (this.decor)
+        for (let i = 0, n = Math.ceil(MAX_W / this.decor.unit) + 2; i < n; i++)
+          this.decorImgs.push(this.bg.add(this.add.image(0, 0, this.decor.key).setOrigin(0).setDepth(1).setVisible(false)));
       for (let i = 0; i < most + 1; i++) {
         this.wallTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, WALL_H, wallKey).setOrigin(0).setDepth(-2).setVisible(false)));
         this.highTiles.push(this.bg.add(this.add.tileSprite(0, 0, MAX_W, STREET_H, highKey).setOrigin(0).setDepth(-0.5).setVisible(false)));
@@ -805,15 +821,18 @@ export class GameScene extends Phaser.Scene {
       sy = STREET_TOP + this.cy;
     let elev = lv.elevBehind,
       from = -1e9,
-      open = true;
+      open = true,
+      pz = ter.length > 0 && !!ter[0].stair; // T-41c: the flat being drawn follows a plaza's ramp, so it is the plaza's deck
     this.nSlope = 0;
     this.nHigh = 0;
     this.nWall = 0;
+    this.nDecor = 0;
     // T-24d: any run of slopes, of any lengths and gradients, one after another or with flats between: a flat is a strip of
     // wall and (when raised) of street at its height; a slope is its own sheared street and the piece of wall standing on it
     for (let i = 0; i < ter.length; i++) {
       const sl = ter[i];
-      if (sl.x > from) this.drawFlat(camW, from, sl.x, elev, !!sl.stair); // T-41: the flat a stair leaves is a plaza
+      if (sl.x > from) this.drawFlat(camW, from, sl.x, elev, pz && elev > 0);
+      pz = !!sl.plaza;
       const x = Math.floor((sl.x - camW) * K);
       if (x >= V.ww) {
         open = false;
@@ -837,6 +856,7 @@ export class GameScene extends Phaser.Scene {
       this.wallSlopes[i].setVisible(false);
     }
     for (let i = this.nHigh; i < this.highTiles.length; i++) this.highTiles[i].setVisible(false);
+    for (let i = this.nDecor; i < this.decorImgs.length; i++) this.decorImgs[i].setVisible(false);
     for (let i = this.nWall; i < this.wallTiles.length; i++) this.wallTiles[i].setVisible(false);
   }
   /**
@@ -869,6 +889,19 @@ export class GameScene extends Phaser.Scene {
         .setSize(x1 - x0, STREET_H + up)
         .setVisible(true);
       high.tilePositionX = scroll;
+    }
+    // T-41c: a plaza's scenery stands along its back, whole pictures only, the same distance in from each end
+    const dec = this.decor;
+    if (plaza && dec && a > -1e8 && b < 1e8) {
+      const a0 = Math.round(a * K),
+        n = Math.floor((Math.round(b * K) - a0 - 2 * PLAZA_EDGE) / dec.unit),
+        first = a0 + ((Math.round(b * K) - a0 - n * dec.unit) >> 1),
+        cam = Math.floor(camW * K);
+      for (let i = 0; i < n && this.nDecor < this.decorImgs.length; i++) {
+        const x = first + i * dec.unit - cam;
+        if (x > V.ww || x + dec.unit + 4 < 0) continue;
+        this.decorImgs[this.nDecor++].setPosition(x - dec.ox, sy + 3 - up - dec.oy).setVisible(true);
+      }
     }
   }
 

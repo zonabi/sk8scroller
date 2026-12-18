@@ -295,6 +295,8 @@ export interface StreetPal {
   laneDk: number;
   /** How wide a paving slab is, art px (absent: 40). Under 40 the pavement is small tiles, with a joint along its middle too (Barcelona). */
   tile?: number;
+  /** T-41c: the colours of the tiled band along the top of a plaza's face (absent: plain stone). Keep them under the lamp line (art/daytime.ts). */
+  band?: number[];
 }
 export const NYC_STREET: StreetPal = {
   line: 0xd8d8e8,
@@ -418,6 +420,9 @@ export interface CityLook {
    * its height and its grind line, and may read nothing but the feature itself.
    */
   dress?: (f: Feature, w: number, look: CityLook) => Sprite | null;
+  /** T-41c: what dresses a plaza in this city: one picture `plazaUnit` art px long, laid end to end along a plaza's back (absent: a bare plaza). Scenery only. */
+  plazaDecor?: (look: CityLook) => Sprite;
+  plazaUnit?: number;
 }
 /** A feature's picture: `ox` art px from its left edge to the feature's x, `oy` rows from its top to the street's line. */
 export type Sprite = { pix: Pix; ox: number; oy: number };
