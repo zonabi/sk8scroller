@@ -117,6 +117,12 @@ export class World {
     this.dirty = true;
     return o;
   }
+  /** Change where an object in the world layer stands in the draw order (setting `depth` alone does nothing until the layer sorts again). */
+  setDepth(o: Drawable & { setDepth(d: number): unknown }, depth: number): void {
+    if (o.depth === depth) return;
+    o.setDepth(depth);
+    this.dirty = true;
+  }
   remove(o: Drawable): void {
     const i = this.items.indexOf(o);
     if (i >= 0) this.items.splice(i, 1);

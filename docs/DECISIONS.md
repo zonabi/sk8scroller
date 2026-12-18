@@ -2,6 +2,16 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — On a recessed ledge the skater is behind the rail too (0.35.2)
+0.35.1 put the recessed ledge behind the rail in front of it but left the skater grinding it in front of that rail: he asked
+how it looked, saw both as stills and chose the consistent one ("it looks fine for them to be behind it"). While
+`s.grind` is a recessed ledge the skater is drawn at depth 7.5 and the shadow at 7 — above the ledge (6.5) and the shops,
+under every deck on the street's line — and back at 20 / 15 the frame they leave it, so hopping off the ledge's end they come
+forward onto the street. Sparks stay in front (one graphics for all of them). Looks only. A depth changed mid-run needs the
+world layer to sort again: `World.setDepth` (setting `depth` on the object alone does nothing — that is how the first mockup
+of this came out identical to the game). The rail's bar crosses the skater at the neck for that stretch; would change our
+mind: if on a phone at speed that reads as losing the skater, the other fix is not to lay a rail in front of a recessed ledge.
+
 ## 2026-12-16 — A recessed ledge is drawn behind the rail in front of it; room on the menu; the app icon (0.35.1)
 - **Depth.** His note: a recessed ledge "renders in front of the rail, when clearly the rail is in front". The stacked-deck
   rule (the higher of two overlapping decks is further back and a shade darker) was written before ledges could be set back

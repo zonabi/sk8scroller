@@ -1392,6 +1392,11 @@ export class GameScene extends Phaser.Scene {
       .setPosition(PLAYER_X + (flip ? 0 : Math.sin(rot) * BODY), feetY - (flip ? BODY : Math.cos(rot) * BODY));
     this.player.setAlpha(this.reviewing ? 0.5 : s.invuln > 0 && s.mode !== 'bail' && Math.floor(s.t * 14) % 2 ? 0.4 : 1);
     const floor = s.mode === 'grind' ? feetY : GROUND_Y - Math.floor(this.sim.level.groundY(s.x) * K);
+    // on a recessed ledge the skater is back against the wall with it: behind any rail on the street's line (his yes to the
+    // mockup, 2026-12-18), still in front of the ledge and the shops. Everywhere else in front of every deck, as always
+    const back = !!s.grind && recessed(s.grind);
+    this.bg.setDepth(this.player, back ? 7.5 : 20);
+    this.bg.setDepth(this.shadow, back ? 7 : 15);
     this.shadow.setPosition(PLAYER_X, floor + 2).setScale(Phaser.Math.Clamp(1 - (floor - feetY) / 160, 0.4, 1), 1); // on a rail the shadow sits under the skates (hiding it there never worked, and this is the look that was approved)
 
     g.clear();
