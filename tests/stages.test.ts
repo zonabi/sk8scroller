@@ -224,7 +224,7 @@ describe('the stages', () => {
     it1(
       'every stage has 4 to 7 (set 2: exactly the 6 / 7 / 8 it names), in order of x, one of them an extra life, a mix of the others',
       () => {
-        expect(STAGES.map(d => d.pickups)).toEqual([6, 7, 8, 6, 7, 8]);
+        expect(STAGES.map(d => d.pickups)).toEqual([6, 7, 8, 6, 7, 8, 6, 7, 8]);
         for (const def of STAGES) {
           const ps = stage(def.id).level.pickups;
           expect(ps.length, def.id).toBe(def.pickups);
@@ -313,13 +313,14 @@ describe('the stages', () => {
     });
   });
 
-  describe('T-18: six stages, two cities', () => {
-    it1('New York then Austin, three each, with stage1 still the first', () => {
-      expect(STAGES.map(s => s.id)).toEqual(['stage1', 'nyc2', 'nyc3', 'atx1', 'atx2', 'atx3']);
-      expect(CITIES.map(c => c.id)).toEqual(['nyc', 'atx']);
+  describe('T-18, T-41: nine stages, three cities', () => {
+    it1('New York, Austin, then Barcelona, three each, with stage1 still the first', () => {
+      expect(STAGES.map(s => s.id)).toEqual(['stage1', 'nyc2', 'nyc3', 'atx1', 'atx2', 'atx3', 'bcn1', 'bcn2', 'bcn3']);
+      expect(CITIES.map(c => c.id)).toEqual(['nyc', 'atx', 'bcn']);
+      expect(stagesOf('bcn').map(s => s.name)).toEqual(['BARCELONA 1', 'BARCELONA 2', 'BARCELONA 3']);
       expect(stagesOf('nyc').map(s => s.name)).toEqual(['NEW YORK 1', 'NEW YORK 2', 'NEW YORK 3']);
       expect(stagesOf('atx').map(s => s.name)).toEqual(['AUSTIN 1', 'AUSTIN 2', 'AUSTIN 3']);
-      expect(STAGES.map(d => stageNumber(d))).toEqual([1, 2, 3, 1, 2, 3]);
+      expect(STAGES.map(d => stageNumber(d))).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3]);
       expect(stageById(undefined).id).toBe('stage1');
       expect(stageById('nope').id).toBe('stage1');
       expect(stageById('atx2').city).toBe('atx');
@@ -869,7 +870,8 @@ describe('T-27b: the second set', () => {
     };
     const sum = (fs: Feature[]) => fs.reduce((k, f) => k + f.id * 7 + f.x + f.w * 3 + f.h * 5, 0),
       pk = (lv: Level) => lv.pickups.map(p => `${p.x}:${p.y}`).join(',');
-    for (const def of STAGES) {
+    // (Barcelona's stages were laid after T-32d: there is no before to hold them to)
+    for (const def of STAGES.filter(d => was[d.id])) {
       const on = level(def.id),
         rest = on.features.filter(f => f.look !== 'planter-tub');
       expect([rest.length, pk(on)], def.id).toEqual([was[def.id][0], was[def.id][2]]);
@@ -1036,7 +1038,7 @@ describe('T-27c: all pick-ups is a star, so every skater has to be able to colle
     });
   });
   it('the combo goal (T-27d) is a measure for the reports now: ×4, ×5, ×6 by stage number; the sim still keeps the best multiplier banked, checkpoints included', () => {
-    expect(STAGES.map(d => starCombo(d))).toEqual([4, 5, 6, 4, 5, 6]);
+    expect(STAGES.map(d => starCombo(d))).toEqual([4, 5, 6, 4, 5, 6, 4, 5, 6]);
     expect(starCombo({ ...STAGES[0], multGoal: 7 })).toBe(7);
     // the rule in the sim: the biggest multiplier banked; a checkpoint remembers it; a restart goes back to what the checkpoint remembered
     const sim = bare(),

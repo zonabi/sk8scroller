@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { SH, SW, duration, renderFrame, shotAt, warmShot } from '../cine/engine';
+import { SH, SW, duration, renderFrame, shotAt, warmShot, type Sprite } from '../cine/engine';
 import { cuesOf, introScore } from '../cine/score';
 import { intro, streetMoves } from '../cine/scenes/intro';
 import { Pix } from './art/pixel';
 import { sfx } from './audio';
 import { setupCamera } from './backdrop';
 import { firstDraw } from './loading';
+import { LOGO_KEY } from './textures';
 import { graf, uiPerf } from './ui';
 import { AH, AW, PAL, V } from './view';
 
@@ -38,6 +39,9 @@ export function introSteps(): [string, () => void][] {
 /** Plays the intro cutscene, then hands over to the menu. Skippable at any moment by tap or key. */
 export class IntroScene extends Phaser.Scene {
   private pix = new Pix(SW, SH);
+  private readonly over: Sprite[] = [];
+  private logoPic: Phaser.GameObjects.Image | null = null;
+  private filmK = 1;
   private tex!: Phaser.Textures.CanvasTexture;
   private img!: ImageData;
   private px!: Uint32Array;
@@ -67,6 +71,9 @@ export class IntroScene extends Phaser.Scene {
     // the film is 16:9: as large as fits, centred (T-33: the screen may be wider, or taller, than that)
     const k = Math.min(AW / SW, AH / SH);
     this.add.image(AW / 2, AH / 2, KEY).setDisplaySize(SW * k, SH * k);
+    // UI-13: the title's logo is drawn over the film at the screen's own sharpness, where and as big as the film's sprite says
+    this.filmK = k;
+    this.logoPic = this.textures.exists(LOGO_KEY) ? this.add.image(0, 0, LOGO_KEY).setVisible(false) : null;
     this.paint(0);
 
     // skip: small and out of the way, but a thumb-sized target
@@ -105,7 +112,17 @@ export class IntroScene extends Phaser.Scene {
   }
 
   private paint(t: number): void {
-    renderFrame(intro, t, this.pix);
+    renderFrame(intro, t, this.pix, this.logoPic ? this.over : undefined);
+    if (this.logoPic) {
+      const S = this.over.length ? this.over[this.over.length - 1] : null;
+      this.logoPic.setVisible(!!S);
+      if (S) {
+        const k = this.filmK * (S.scale ?? 1);
+        this.logoPic
+          .setPosition(AW / 2 + (S.x - SW / 2) * this.filmK, AH / 2 + (S.y - SH / 2) * this.filmK)
+          .setDisplaySize(S.pix.w * k, S.pix.h * k);
+      }
+    }
     const d = this.pix.d,
       px = this.px;
     for (let i = 0; i < d.length; i++) {

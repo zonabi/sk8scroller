@@ -292,6 +292,8 @@ export interface StreetPal {
   roadDk: number;
   lane: number;
   laneDk: number;
+  /** How wide a paving slab is, art px (absent: 40). Under 40 the pavement is small tiles, with a joint along its middle too (Barcelona). */
+  tile?: number;
 }
 export const NYC_STREET: StreetPal = {
   line: 0xd8d8e8,
@@ -312,7 +314,7 @@ export function street(w: number, h: number, c: StreetPal = NYC_STREET): Pix {
     r = new Rng(5);
   p.each((x, y) => {
     if (y === 0) return c.line;
-    if (y < 13) return x % 40 === 0 ? c.joint : r.next() < 0.05 ? c.speck : c.slab; // pavement slabs
+    if (y < 13) return x % (c.tile ?? 40) === 0 || (c.tile && y === 6) ? c.joint : r.next() < 0.05 ? c.speck : c.slab; // pavement slabs
     if (y < 15) return c.lip; // curb lip
     if (y < 20) return c.face; // curb face
     if (y === 20) return INK;
@@ -401,7 +403,9 @@ export interface CityLook {
   bricks: number[];
   street: StreetPal;
   /** T-32f: the design cut into the face of a stepped-up pavement (absent: New York's diamond). */
-  etch?: 'deco' | 'star';
+  etch?: 'deco' | 'star' | 'tile';
+  /** T-41: what a plain rail's posts and feet are made of (absent: the same steel as its bar). The bar you grind is bright steel in every city. */
+  iron?: number;
 }
 
 /** 5×7 capitals for shop signs (only the letters the shop names use). */
@@ -427,6 +431,7 @@ const SIGN_FONT: Record<string, string[]> = {
   U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
   Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
   V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
 };
 const SHOPS: Shop[] = [
   { name: 'PIZZA', paint: 0x8a3a30, stripe: 0xd62839, neon: 0xffd23f },
@@ -1135,7 +1140,7 @@ export function pickupIcon(kind: PickupKind, frame: number): Pix {
 }
 
 /** The designs cut into the face of a stepped-up pavement (T-32f): one per city, eleven columns wide. */
-const ETCH: Record<'deco' | 'star', string[]> = {
+const ETCH: Record<'deco' | 'star' | 'tile', string[]> = {
   // New York: a diamond inside a diamond, as on a deco spandrel
   deco: [
     '.....#.....',
@@ -1163,6 +1168,20 @@ const ETCH: Record<'deco' | 'star', string[]> = {
     '..###.###..',
     '.##.....##.',
   ],
+  // Barcelona: a paving tile, four petals round a boss
+  tile: [
+    '....###....',
+    '...#...#...',
+    '...#...#...',
+    '.##.#.#.##.',
+    '#...###...#',
+    '#..##.##..#',
+    '#...###...#',
+    '.##.#.#.##.',
+    '...#...#...',
+    '...#...#...',
+    '....###....',
+  ],
 };
 /**
  * T-32f (his note, 2026-12-15: the blocking ledge was "just a concrete slab"): a design etched into the face of a stepped-up
@@ -1171,7 +1190,7 @@ const ETCH: Record<'deco' | 'star', string[]> = {
  * upper left), so it reads as stone and stays quiet. `top` is the face's first row, `rows` how many it has; `x0` keeps the
  * motifs in step with the pavement's joints along the street.
  */
-function etchFace(p: Pix, x0: number, top: number, rows: number, face: number, kind: 'deco' | 'star'): void {
+function etchFace(p: Pix, x0: number, top: number, rows: number, face: number, kind: 'deco' | 'star' | 'tile'): void {
   const cut = mix(face, INK, 0.34),
     lit = mix(face, 0xffffff, 0.16),
     m = ETCH[kind],
@@ -1236,17 +1255,19 @@ export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: num
       h2 = Math.round((f.h2 ?? f.h) * K),
       H = Math.max(h1, h2) + 4;
     const p = new Pix(w + 4, H + 2),
-      yAt = (x: number) => H - (h1 + ((h2 - h1) * x) / w);
+      yAt = (x: number) => H - (h1 + ((h2 - h1) * x) / w),
+      iron = look.iron === undefined ? null : ramp(look.iron),
+      POST = iron ? [STEEL[0], iron[2], iron[1], iron[0]] : STEEL;
     p.part(q => {
       for (let x = 2; x < w + 2; x += 1) {
         const post = (x - 6) % 60 === 0 || x === w - 4;
         if (post && x > 2) {
           for (let y = Math.round(yAt(x)) + 2; y < H; y++) {
-            q.set(x, y, STEEL[1]);
-            q.set(x + 1, y, STEEL[2]);
-            q.set(x + 2, y, STEEL[3]);
+            q.set(x, y, POST[1]);
+            q.set(x + 1, y, POST[2]);
+            q.set(x + 2, y, POST[3]);
           }
-          q.rect(x - 2, H - 2, 7, 2, STEEL[3]);
+          q.rect(x - 2, H - 2, 7, 2, POST[3]);
         }
       }
       for (let x = 2; x < w + 2; x++) {
@@ -1267,7 +1288,7 @@ export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: num
       st = look.street;
     p.each((x, y) => {
       if (y === 0) return st.line;
-      if (y < 13) return (x0 + x) % 40 === 0 ? st.joint : r.next() < 0.05 ? st.speck : st.slab;
+      if (y < 13) return (x0 + x) % (st.tile ?? 40) === 0 || (st.tile && y === 6) ? st.joint : r.next() < 0.05 ? st.speck : st.slab;
       if (y < 16) return STEEL[y - 13];
       if (y < h + 20) return st.face;
       return INK;

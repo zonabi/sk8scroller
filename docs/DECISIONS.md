@@ -2,6 +2,26 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — Barcelona, step 1: its art and three stages on today's rules (T-41, 0.39.0)
+His go ("let's build Barcelona and Sydney as proposed… each city needs its own flavor"), in the plan's order. Built by a
+second agent against the time-of-day contract and checked here: `art/barcelona.ts` (sky, hill and spires, shuttered
+blocks, an ochre arcade wall with a tile band and a mosaic panel, palms; marble ledges, small-tile pavement, dark iron
+rail posts), `hours` for its day and night, and BARCELONA 1–3 (day · dusk · night; 14,500 / 19,500 / 25,500) laid from
+patterns that exist, weighted to ledges, baked, with targets from `retarget` (21,000 / 24,000 / 31,500). The review is 0
+errors and 0 warnings on all nine stages and the six shipped ones are untouched. **Not yet Barcelona's own:** the balcony
+blocks are New York's fire escapes in stucco colours, there is no tiled bench or café, and no plaza or stair — step 2,
+on a test course, behind a switch. Until then it plays as a ledge city on Austin-style hills, as the plan said it would.
+Learned for the next city: paint under the re-lighting's lamp line (CLAUDE.md, Cities), or the walls glow at night.
+
+## 2026-12-18 — The smooth logo is in the game (UI-13, 0.39.0)
+His yes to the mockup ("I like the smooth logo so implement that"). One picture, 428 × 480, 19 KB after cutting it to 200
+colours, written into the page for the loading screen; the game takes its texture from that image and does not fetch a
+second copy. The menu shows it at the pixel logo's size and place. The intro is a 640 × 360 film shown with hard pixels, so
+the title's logo is not in the film any more: the scene marks its sprite `over: 'logo'`, the engine leaves it unpainted when
+the player asks for such sprites, and `IntroScene` lays the picture over the film at the screen's own sharpness, following
+the slam. The pixel logo stays as the fallback and for the offline film tools. Not changed: the app icon (the pixel mark),
+which he has not mentioned.
+
 ## 2026-12-18 — Stars are a ladder, flawless is a crown (T-27f, 0.38.0)
 His pick from `docs/STARS.md` ("let's start with the first proposed set 'Ladder'. I like the concept of 'no restarts' and
 flawless being an extra crown"). The flawless first star was earned on 2 of 37 runs while the third was nearly free. Now:

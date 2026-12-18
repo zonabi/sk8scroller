@@ -1,5 +1,6 @@
 import type { City } from '../../core/stage';
 import { ATX_LOOK, atxFar, atxMid, atxNear, atxSky, atxWall } from './austin';
+import { BCN_LOOK, bcnFar, bcnMid, bcnNear, bcnSky, bcnWall } from './barcelona';
 import { timeSky, grader, type DayTime, type Grade, type SkyAt } from './daytime';
 import type { Pix } from './pixel';
 import { NYC_LOOK, backstreet, sky, skyline, wall, type CityLook, type WallSeg } from './world';
@@ -138,7 +139,56 @@ const ATX: CityArt = {
   },
 };
 
-export const CITY_ART: Record<City, CityArt> = { nyc: NYC, atx: ATX };
+const BCN: CityArt = {
+  id: 'bcn',
+  name: 'BARCELONA',
+  sfx: '-bcn',
+  horizon: 0xffe0b0,
+  card: { sky: [0x5a3f92, 0xf0806e, 0xffc890], title: [0xffd23f, 0xe63946], block: 0x1c4a9a },
+  sky: bcnSky,
+  far: bcnFar,
+  mid: bcnMid,
+  near: (w, h, roofs) => bcnNear(w, h, roofs, 59),
+  wall: bcnWall,
+  // plain capitals only: the spray fonts have no cedilla
+  tags: { words: ['VINGA', 'HOLA', 'ROLL', 'PLACA', 'SOUL', 'BCN', 'GRIND'], every: 1, knock: [0x7a4a72, 0.12, 0.1] },
+  look: BCN_LOOK,
+  // Barcelona is painted warm and bright, like Austin: its day loses dusk's rose for a Mediterranean blue, its night keeps the arches lit
+  hours: {
+    day: {
+      grade: { desat: 0.18, gain: [1.08, 1.1, 1.18], lift: [10, 14, 22], lights: 'glass' },
+      sky: {
+        stops: [
+          [0, 0x1c78e0],
+          [0.4, 0x4eaef4],
+          [0.72, 0x9ed8fc],
+          [1, 0xfff0dc],
+        ],
+        clouds: 3,
+        sun: [0.24, 0.15, 13, 0xfffbe0],
+        horizon: 0xfff0dc,
+        card: [0x1c78e0, 0x6ebcf6, 0xffd8b0],
+      },
+    },
+    night: {
+      grade: { desat: 0.15, gain: [0.42, 0.45, 0.66], lift: [6, 8, 32], lights: 'keep' },
+      sky: {
+        stops: [
+          [0, 0x040618],
+          [0.35, 0x0c1240],
+          [0.7, 0x1c2060],
+          [1, 0x3a2c6e],
+        ],
+        stars: 240,
+        moon: [0.7, 0.15, 12],
+        horizon: 0x3a2c6e,
+        card: [0x040618, 0x141a50, 0x3a2c6e],
+      },
+    },
+  },
+};
+
+export const CITY_ART: Record<City, CityArt> = { nyc: NYC, atx: ATX, bcn: BCN };
 /** A city's art; New York's for anything unknown (an endless course, a stage from a newer build). */
 const AT_HOUR = new Map<string, CityArt>();
 export function cityArt(id: string | undefined | null, time?: string | null): CityArt {

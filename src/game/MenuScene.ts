@@ -16,7 +16,7 @@ import { PLACES, mapSpot, paintWorld, tape } from './map';
 import { openSettings } from './pause';
 import { allPicks, citiesWithStages, type Pick } from './stages';
 import { crewBest, loadSave, peekProgress, starCount, starsGot, writeSave, type Save } from './storage';
-import { SPRITE, logoTex, skaterTex } from './textures';
+import { LOGO_KEY, SPRITE, logoTex, skaterTex } from './textures';
 import { Graf, graf, uiPerf, type GrafStyle } from './ui';
 import { AH, AW, IS_PHONE, PAL, V, viewStale } from './view';
 
@@ -200,7 +200,9 @@ export class MenuScene extends Phaser.Scene {
     };
 
     // ---------- the pieces ----------
-    this.add.image(logoX, logoY, logoTex(this, logoN)).setOrigin(0).setDepth(100);
+    // UI-13: the smooth logo, at the size and place the pixel one had (which it falls back to if the page's picture is missing)
+    if (this.textures.exists(LOGO_KEY)) this.add.image(logoX, logoY, LOGO_KEY).setOrigin(0).setDisplaySize(logoW, logoH).setDepth(100);
+    else this.add.image(logoX, logoY, logoTex(this, logoN)).setOrigin(0).setDepth(100);
 
     // the top bar: the crew's best score and whose it is beside the logo, settings and the intro at the right
     const sheetOpen = (open: (done: () => void) => void) => {

@@ -28,9 +28,9 @@
       repeating-linear-gradient(90deg, #4a2740 0 62px, #241430 62px 65px),
       #4a2740; }
   #loading.done { opacity: 0; pointer-events: none; }
-  /* UI-09: the logo, a pixel picture written into the page at build time (vite.config.ts, from src/game/art/logo.ts). Shown at whole
-     device pixels per logo pixel: 2 CSS px on a big screen; on a phone 3 device px at 2x and 4 at 3x (about a third of an upright screen). */
-  #loading .logo { width: 208px; height: auto; image-rendering: pixelated; transform: scale(.6); opacity: 0;
+  /* UI-13: the logo, a smooth picture written into the page at build time (vite.config.ts, from src/game/art/logo-smooth.png).
+     The game takes its own copy of the logo from this image (BootScene), so it stays in the page after the loading screen has gone. */
+  #loading .logo { width: 208px; height: auto; transform: scale(.6); opacity: 0;
     animation: slap .28s cubic-bezier(.2,1.6,.4,1) .05s forwards; }
   @media (max-width: 600px), (max-height: 500px) { #loading .logo { width: 156px; } }
   @media (max-width: 600px) and (-webkit-min-device-pixel-ratio: 3), (max-height: 500px) and (-webkit-min-device-pixel-ratio: 3) { #loading .logo { width: calc(416px / 3); } }
@@ -174,7 +174,7 @@
 <body>
 <div id="game"></div>
 <div id="loading">
-  <img class="logo" alt="Retro SK8" width="104" height="117" src="%LOGO96%" />
+  <img class="logo" alt="Retro SK8" width="107" height="120" src="%LOGO%" />
   <div class="can"><i></i><b></b></div>
   <div class="row"><div class="wheel"></div><span class="stage">shaking the cans…</span></div>
   <div class="tape" id="tip"></div>

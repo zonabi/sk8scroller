@@ -32,7 +32,9 @@ function pixTex(scene: Phaser.Scene, key: string, pix: Pix): void {
   t.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
-/** The logo as a texture, painted the first time a size is asked for (UI-09). Returns its key. Show it at whole multiples of a pixel. */
+/** UI-13: the smooth logo's texture, made at boot from the picture in the page (BootScene). Not there in a tool that never showed the page's image: check before using it. */
+export const LOGO_KEY = 'logo-smooth';
+/** The pixel logo as a texture (the fallback since UI-13), painted the first time a size is asked for (UI-09). Returns its key. Show it at whole multiples of a pixel. */
 export function logoTex(scene: Phaser.Scene, size: LogoSize): string {
   const key = `logo-${size}`;
   pixTex(scene, key, logo(size));

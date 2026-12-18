@@ -57,6 +57,11 @@ export interface Sprite {
   flip?: boolean;
   /** 'screen' ignores the camera: for HUD-style overlays (x, y are then screen pixels). */
   space?: 'world' | 'screen';
+  /**
+   * A name for a sprite the player may draw itself, sharper than the film's grid allows (UI-13: the title's logo). When
+   * `renderFrame` is handed a list for them, such sprites are put on it and not painted; without one they are painted as any other.
+   */
+  over?: string;
   /** Solid colour override (silhouettes, shadows). */
   tint?: number;
   /** Turn the sprite about its anchor, degrees clockwise. */
@@ -252,16 +257,25 @@ function renderShot(shot: Shot, s: number, time: number, out: Pix): void {
     out.rect(0, 0, SW, 26, INK);
     out.rect(0, SH - 26, SW, 26, INK);
   }
-  for (const S of sprites) if (S.space === 'screen') drawSprite(out, S, cam);
+  for (const S of sprites)
+    if (S.space === 'screen') {
+      if (S.over && overSink) overSink.push(S);
+      else drawSprite(out, S, cam);
+    }
 }
+/** Where `renderFrame` collects the sprites its caller draws itself (`Sprite.over`), for the length of one call. */
+let overSink: Sprite[] | null = null;
 
 const WIPE = 0.22;
 let scratch: Pix | undefined;
 /** Paint the scene at `time` seconds into `out` (must be SW×SH). */
-export function renderFrame(sc: Scene, time: number, out: Pix): void {
+export function renderFrame(sc: Scene, time: number, out: Pix, over?: Sprite[]): void {
   const { shot, index, start } = shotAt(sc, time),
     s = time - start;
+  if (over) over.length = 0;
+  overSink = over ?? null;
   renderShot(shot, s, time, out);
+  overSink = null; // the shot being wiped away below is painted whole
   // diagonal ink wipe: the previous shot's last frame is pushed off to the left
   if (shot.in === 'wipe' && index > 0 && s < WIPE) {
     const prev = sc.shots[index - 1];

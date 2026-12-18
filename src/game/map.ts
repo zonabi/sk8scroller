@@ -48,8 +48,8 @@ export interface Place {
   /** its name moved down by this share of the map's height (a name that would otherwise sit on something) */ drop?: number;
 }
 /**
- * Where each city is, in the order the tour visits them. The three after Austin are the ones planned in docs/CITIES.md:
- * they are on the map as "soon" until `core/stage.ts` has stages for them. Mexico City sits a little south of where it is,
+ * Where each city is, in the order the tour visits them. Barcelona has its stages since T-41; Mexico City and Sydney are
+ * planned in docs/CITIES.md and are on the map as "soon" until `core/stage.ts` has stages for them. Mexico City sits a little south of where it is,
  * so its dot is clear of Austin's pin.
  */
 // prettier-ignore

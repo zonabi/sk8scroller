@@ -113,6 +113,9 @@ for (const [name, [width, height, dsf, touch]] of Object.entries(SIZES)) {
   await tap('pin:atx');
   await tap('chip:3');
   await expect("Austin's pin, then its third ticket", { course: 'stage', stage: 'atx3' });
+  await tap('pin:bcn');
+  await tap('chip:2');
+  await expect("Barcelona's pin, then its second ticket", { course: 'stage', stage: 'bcn2' });
   await tap('pin:lab');
   await tap('chip:2');
   await expect("the lab's cone, then its second ticket", { course: 'stacks' });
