@@ -262,6 +262,8 @@ export const AWNING_H = 64,
   ALLEY = 44;
 /** T-37: a rail that ends this high or higher above the ground is a drop you cannot see the street from. */
 export const DROP_FROM = 60;
+/** T-37b: a rail this high or more is a storey above the high ones (a third-floor balcony is 216): its clear street is `dropHigh` times as long in seconds. */
+export const DROP_HIGH = 150;
 /** How far a block of flats stands out past its fire escape at each end, world px. */
 export const BLOCK_EDGE = 10.5;
 /**
@@ -1502,7 +1504,7 @@ export class Level {
       const air =
         this.cfg.jumpV / this.cfg.gravity +
         Math.sqrt((2 * (h + (this.cfg.jumpV * this.cfg.jumpV) / (2 * this.cfg.gravity))) / this.cfg.gravity);
-      this.clearTo = Math.max(this.clearTo, f.x + f.w + v * (air + this.cfg.dropClear));
+      this.clearTo = Math.max(this.clearTo, f.x + f.w + v * (air + this.cfg.dropClear * (h >= DROP_HIGH ? this.cfg.dropHigh : 1)));
     }
     return move;
   }

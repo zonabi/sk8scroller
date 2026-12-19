@@ -106,6 +106,8 @@ How feel changes are made on this project, and the record of each one.
 - *Time:* grinding 13–28%, in the air 33–45%, on the street 31–54% (Austin more street).
 - One sample per stage: enough to say the stars are too low, not enough to set them.
 
+**T-37b (2026-12-18, 0.42.0, on trial): a longer clear street after a third floor.** Switch `dropHigh` (2 = after a rail 150 or more up the clear seconds are twice `dropClear`; 1 = the same as any high rail, as before). His note: off a third floor on BARCELONA 2 and onto an obstacle; the layout had exactly T-37's half second there. Not yet counted in recordings (his runs are on his Mac: `npm run pull`, then look for bails within a second of a landing from 150 or more up, before and after). A layout switch: a recording without it replays on the generator's layout.
+
 **T-41a (2026-12-18, 0.40.0, on trial, unplayed): stairs.** Switch `stairSlam` (1 = coming onto a stair's steps with skates down is a slam; 0 = a rough ride: speed × `stairRough` 0.6, the combo dropped, no life). Acts only where the terrain has a stair, which is the test course `plaza` and, since 0.41.0 (T-41c), the plazas of BARCELONA 2 and 3 (laid out afresh that day: no earlier recording of another stage can meet one). Evidence so far is the bots': every skater finishes 200 of 200 on PLAZA taking each stair by its handrail or by a jump. Status: trial, waiting on his play.
 
 **S18 (2026-12-16 → 12-18, 0.32.0 – 0.35.2; read 2026-12-18, 11 runs pulled, 36 on the collector; not kept as golden runs).** 37 stage runs of this ruleset in all now. New browsers: an iPhone (`60fzuh`, one run) and a second iPad (`x0l036`, one run).

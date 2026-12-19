@@ -121,14 +121,14 @@ export class MenuScene extends Phaser.Scene {
       CH = 132;
     // UI-09: the logo, top left on both screens. One logo pixel is one art unit (Z canvas pixels: a whole number), and each
     // layout has the size drawn for it: 72 upright, 56 on a phone held sideways, 64 on a desktop or a tablet sideways.
-    const logoN = tall ? 72 : wide ? 56 : 64,
+    const logoN = tall ? 64 : wide ? 56 : 64, // upright: 72 until 2026-12-18 (his note from the phone: "a tad smaller")
       [logoW, logoH] = logoSize(logoN),
       logoX = L + (tall ? 13 : wide ? 11 : 12),
       logoY = top + (tall ? 12 : wide ? 7 : 9),
       barX = logoX + logoW + (tall ? 9 : wide ? 8 : 15); // where the best score starts, beside the logo
 
     // the crew screen
-    const rowsTop = top + 186,
+    const rowsTop = top + 148, // 186 until 2026-12-18: on a phone held upright there was room on top and the buttons rode the bottom edge
       rowH = CH * cardK + 18,
       under = rowsTop + 2 * rowH,
       slack = tall && big ? Math.max(0, room - (under - top) - 110) : 0;
@@ -142,12 +142,12 @@ export class MenuScene extends Phaser.Scene {
             ? [cx + (i - 1.5) * (CW * cardK + 30), 182]
             : [cx + (i - 1.5) * 150, 190],
       // sideways, HOW TO PLAY is to the left of SKATE! (his note) and the pair is centred; upright it is under it
-      skate: (tall ? [cx, big ? under + 34 + slack * 0.4 : top + 486 + sp * 0.5, 1] : [cx + (wide ? 84 : 70), wide ? 308 : 300, 1]) as [
+      skate: (tall ? [cx, big ? under + 34 + slack * 0.28 : top + 486 + sp * 0.5, 1] : [cx + (wide ? 84 : 70), wide ? 308 : 300, 1]) as [
         number,
         number,
         number,
       ],
-      how: (tall ? [cx, big ? under + 92 + slack * 0.75 : top + 552 + sp * 0.68] : [cx - (wide ? 146 : 120), wide ? 310 : 302]) as [
+      how: (tall ? [cx, big ? under + 92 + slack * 0.5 : top + 552 + sp * 0.68] : [cx - (wide ? 146 : 120), wide ? 310 : 302]) as [
         number,
         number,
       ],
@@ -244,9 +244,8 @@ export class MenuScene extends Phaser.Scene {
       fill: [PAL.yellow, PAL.orange],
     });
     const heldY = logoY + (big ? 26 : 20);
-    const held = top1.id
-      ? graf(this, barX + 1, heldY, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, { size: fl(9), fill: PAL.white })
-      : null;
+    if (top1.id)
+      graf(this, barX + 1, heldY, `held by ${SKATERS.find(s => s.id === top1.id)?.name ?? ''}`, { size: fl(9), fill: PAL.white });
 
     // skaters as name-tag stickers. Each carries its own best score; the crew's best wears the number one
     const cards: Phaser.GameObjects.Container[] = [];
@@ -314,7 +313,7 @@ export class MenuScene extends Phaser.Scene {
       }
       c.setSize(w, h)
         .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => pick(sk.id));
+        .on('pointerdown', () => (mode === 'skater' ? toCrew() : pick(sk.id)));
       c.setAngle(TILT[i]);
       cards.push(c);
     });
@@ -357,15 +356,12 @@ export class MenuScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => how(false));
 
-    // back to the row of four, from a skater's screen
-    // under "held by"; on a phone held sideways there is no room under it (the number one's star reaches up there), so beside it
-    const back = graf(
-      this,
-      barX + 1 + (wide && held ? held.textWidth + 10 : 0),
-      wide ? heldY - 2 : heldY + fl(9) + (big ? 12 : 11),
-      '< crew',
-      { size: fl(11), fill: PAL.white },
-    ).button(() => setMode('crew', true));
+    // back to the row of four, from a skater's screen: tap the tags (his note, 2026-12-18: no "< crew" link — "tapping the fanned
+    // out cards goes back"). Any of the four does it and none of them changes who is picked; the arrow keys still swap, ESC goes back
+    const toCrew = (): void => {
+      sfx.play('tap');
+      setMode('crew', true);
+    };
 
     // ---------- the skater's sheet: what this skater has earned ----------
     const stats = new Bundle(this, 70);
@@ -658,7 +654,6 @@ export class MenuScene extends Phaser.Scene {
 
     // ---------- the two screens, and the move between them ----------
     let mode: Mode = (this.screen = lastMode);
-    this.spots.back = [back.x + 16, back.y + 8];
     const second = [stats.c, mapC, chips.c]; // what only the skater's screen shows
     const place2 = (o: { x: number; y: number }, x: number, y: number, anim: boolean, more: object = {}, delay = 0): void => {
       this.tweens.killTweensOf(o);
@@ -687,6 +682,7 @@ export class MenuScene extends Phaser.Scene {
           // the strip of it that shows past the tag in front
           const a = (fanA[k] * Math.PI) / 180;
           this.spots[`card:${SKATERS[i].id}`] = [pX + fanX[k] + Math.cos(a) * 54 * fk, pY + fanY[k] + Math.sin(a) * 54 * fk];
+          if (k === 2) this.spots.back = this.spots[`card:${SKATERS[i].id}`]; // for tools: the way back is the fan
         }
       });
     };
@@ -704,7 +700,6 @@ export class MenuScene extends Phaser.Scene {
       place2(howC, to.how[0], to.how[1], anim);
       // the sheet comes in from the side the tag went to, the map from the other, the tickets once the map is there
       this.tweens.killTweensOf(second);
-      this.tweens.killTweensOf(back.img);
       if (s && anim) {
         stats.c.setPosition(sheet.x - (tall ? 0 : 40), sheet.y - (tall ? 16 : 0)).setAlpha(0);
         mapC.setPosition(mapX + 60, mapY).setAlpha(0);
@@ -712,21 +707,15 @@ export class MenuScene extends Phaser.Scene {
         this.tweens.add({ targets: stats.c, x: sheet.x, y: sheet.y, alpha: 1, duration: 300, delay: 200, ease: 'Cubic.easeOut' });
         this.tweens.add({ targets: mapC, x: mapX, alpha: 1, duration: 340, delay: 160, ease: 'Cubic.easeOut' });
         this.tweens.add({ targets: chips.c, alpha: 1, duration: 140, delay: 340 });
-        this.tweens.add({ targets: back.img, alpha: 1, duration: 200, delay: 260 });
       } else if (s) {
         stats.c.setPosition(sheet.x, sheet.y).setAlpha(1);
         mapC.setPosition(mapX, mapY).setAlpha(1);
         chips.c.setAlpha(1);
-        back.alpha = 1;
       } else if (anim) {
         this.tweens.add({ targets: second, alpha: 0, duration: 160 });
-        this.tweens.add({ targets: back.img, alpha: 0, duration: 120 });
       } else {
         for (const o of second) o.setAlpha(0);
-        back.alpha = 0;
       }
-      // the way back cannot be tapped while it is not shown
-      back.img.input!.enabled = s;
     };
     const setMode = (m: Mode, anim: boolean): void => {
       if (m === mode && anim) return;

@@ -8,9 +8,10 @@ import { setupCamera } from './backdrop';
 import { firstDraw } from './loading';
 import { LOGO_KEY } from './textures';
 import { graf, uiPerf } from './ui';
-import { AH, AW, PAL, V } from './view';
+import { AH, AW, IS_PHONE, PAL, V } from './view';
 
 const KEY = 'intro-frame';
+const BAND = 'intro-band';
 /** The cutscene is painted in software (src/cine), so it runs at a film-like 30 pictures a second, not 60. */
 const STEP = 1 / 30;
 const TOTAL = duration(intro);
@@ -41,6 +42,8 @@ export class IntroScene extends Phaser.Scene {
   private pix = new Pix(SW, SH);
   private readonly over: Sprite[] = [];
   private logoPic: Phaser.GameObjects.Image | null = null;
+  /** UI-14: the logo over an upright screen's film, in the band above it (hidden while the film's own title logo is up). */
+  private topLogo: Phaser.GameObjects.Image | null = null;
   private filmK = 1;
   private tex!: Phaser.Textures.CanvasTexture;
   private img!: ImageData;
@@ -70,6 +73,64 @@ export class IntroScene extends Phaser.Scene {
     this.px = new Uint32Array(this.img.data.buffer);
     // the film is 16:9: as large as fits, centred (T-33: the screen may be wider, or taller, than that)
     const k = Math.min(AW / SW, AH / SH);
+    // UI-14 (his note from the phone, 2026-12-18): upright, the film is a strip across the middle. The bands above and below it are
+    // not left black: a street-art pattern fills them, a taped edge runs along the film, and the logo stands in the top band
+    const filmH = SH * k,
+      bandH = (AH - filmH) / 2;
+    this.topLogo = null;
+    if (bandH >= 48) {
+      if (!this.textures.exists(BAND)) {
+        const c = this.textures.createCanvas(BAND, 48, 48)!,
+          g = c.getContext(),
+          hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+        g.fillStyle = hex(PAL.ink);
+        g.fillRect(0, 0, 48, 48);
+        // slanted stripes, then a scatter of spray dots and one small star to a tile
+        g.fillStyle = hex(PAL.night);
+        for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if ((x + y) % 24 < 9) g.fillRect(x, y, 1, 1);
+        g.fillStyle = '#3a2470';
+        for (const [x, y] of [
+          [5, 9],
+          [30, 4],
+          [41, 27],
+          [17, 33],
+          [9, 44],
+          [34, 40],
+        ])
+          g.fillRect(x, y, 2, 2);
+        g.fillStyle = hex(PAL.pink);
+        g.globalAlpha = 0.5;
+        for (const [x, y, w, h] of [
+          [22, 18, 1, 5],
+          [20, 20, 5, 1],
+          [21, 19, 3, 3],
+        ])
+          g.fillRect(x, y, w, h);
+        g.globalAlpha = 1;
+        c.refresh();
+        c.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+      for (const y of [0, AH - bandH]) this.add.tileSprite(0, y, AW, Math.ceil(bandH), BAND).setOrigin(0).setDepth(-2);
+      // the film's edges: a line of tape in the game's pink above, its cyan below
+      this.add
+        .rectangle(0, bandH - 3, AW, 3, PAL.pink)
+        .setOrigin(0)
+        .setDepth(-1);
+      this.add
+        .rectangle(0, AH - bandH, AW, 3, PAL.cyan)
+        .setOrigin(0)
+        .setDepth(-1);
+      if (this.textures.exists(LOGO_KEY)) {
+        const src = this.textures.get(LOGO_KEY).getSourceImage(),
+          room = bandH - V.safeT - 3,
+          h = Math.min(room * 0.72, 150);
+        if (h >= 40)
+          this.topLogo = this.add
+            .image(AW / 2, V.safeT + room / 2, LOGO_KEY)
+            .setDisplaySize((h * src.width) / src.height, h)
+            .setDepth(5);
+      }
+    }
     this.add.image(AW / 2, AH / 2, KEY).setDisplaySize(SW * k, SH * k);
     // UI-13: the title's logo is drawn over the film at the screen's own sharpness, where and as big as the film's sprite says
     this.filmK = k;
@@ -77,21 +138,22 @@ export class IntroScene extends Phaser.Scene {
     this.paint(0);
 
     // skip: small and out of the way, but a thumb-sized target
-    const skip = graf(this, AW - 10 - V.safeR, AH - 7 - V.safeB, 'skip >>', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(1, 1);
-    skip.alpha = 0.75;
+    // (UI-14: the lettering was too small to read on a phone: 11 everywhere before, now 20 on a phone and 14 elsewhere, and brighter)
+    const say = IS_PHONE ? 20 : 14,
+      edge = IS_PHONE ? 14 : 10,
+      foot = AH - (IS_PHONE ? 12 : 7) - V.safeB;
+    const skip = graf(this, AW - edge - V.safeR, foot, 'skip >>', { size: say, fill: PAL.white, outlineWidth: 3 }).setOrigin(1, 1);
+    skip.alpha = 0.9;
     // a browser plays no sound before the first tap or key of a visit, so the first launch starts silent: say how to get it
     this.soundHint = null;
     if (!sfx.audible && !sfx.isMuted) {
-      const hint = graf(this, 10 + V.safeL, AH - 7 - V.safeB, 'tap for sound', { size: 11, fill: PAL.white, outlineWidth: 3 }).setOrigin(
-        0,
-        1,
-      );
-      hint.alpha = 0.75;
+      const hint = graf(this, edge + V.safeL, foot, 'tap for sound', { size: say, fill: PAL.white, outlineWidth: 3 }).setOrigin(0, 1);
+      hint.alpha = 0.9;
       this.soundHint = hint;
     }
     const leave = (): void => this.leave();
     this.add
-      .zone(AW - 120 - V.safeR, AH - 48 - V.safeB, 120 + V.safeR, 48 + V.safeB)
+      .zone(AW - 170 - V.safeR, AH - 72 - V.safeB, 170 + V.safeR, 72 + V.safeB)
       .setOrigin(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', leave);
@@ -116,6 +178,7 @@ export class IntroScene extends Phaser.Scene {
     if (this.logoPic) {
       const S = this.over.length ? this.over[this.over.length - 1] : null;
       this.logoPic.setVisible(!!S);
+      this.topLogo?.setVisible(!S); // one logo at a time: the band's steps aside for the title's
       if (S) {
         const k = this.filmK * (S.scale ?? 1);
         this.logoPic

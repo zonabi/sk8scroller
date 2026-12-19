@@ -131,6 +131,7 @@ const DEF = {
   // P-22 no points for just rolling along
   // T-37 nothing to hit where you come down from a high rail
   dropClear: 0.5, // seconds to see the street and react after landing from a rail 60 or more up: no cone, barrier or ledge is laid nearer than that. 0 = off, as before
+  dropHigh: 2, // T-37b: after a rail a whole storey higher still (150 or more up: a third floor) that clear time is this many times as long — the camera is up there with you and the street comes into view late. 1 = as before
   // T-23b buildings on a stage
   // T-34b a tablet held upright: the pads' buttons a little further apart, and the pads a little further in from the sides (their height is unchanged)
   padSpreadTabletUp: 0.88, // distance from the pad's centre to each button, as a share of the button's size (0.76 before, and everywhere else)
@@ -197,7 +198,7 @@ export const RETIRED: Readonly<Record<string, number>> = {
  * recording of ruleset 2 carries every key there was on the day it began.
  */
 // `stairSlam` (T-41): no recording made before it ever met a stair, so either value replays them; 1 is the rule as TERRAIN.md wrote it.
-export const TRIAL_OFF: Partial<Record<CfgKey, number>> = { stageLedges: 0, starSet: 0, stairSlam: 1 };
+export const TRIAL_OFF: Partial<Record<CfgKey, number>> = { stageLedges: 0, starSet: 0, dropHigh: 1, stairSlam: 1 };
 
 /** A control shown in the tuning panel. */
 export interface Knob {
@@ -228,6 +229,7 @@ export const KNOBS: Knob[] = [
   { key: 'pickupReach', group: 'T-26 Pick-ups', label: 'How near counts as collected', kind: 'slider', min: 6, max: 24, step: 1, hint: 'World px from the skater\'s body' },
   { key: 'pickupLives', group: 'T-26 Pick-ups', label: 'Most lives an extra life can take you to', kind: 'slider', min: 3, max: 6, step: 1 },
   { key: 'dropClear', group: 'T-37 Clear street under a big drop', label: 'Seconds of clear street after a high rail', kind: 'slider', min: 0, max: 1.5, step: 0.1, hint: 'After a rail 60 or more up, nothing you can hit is laid where you could land, plus this long to see it coming. 0 = off (before). Changes where things stand, so it applies to the next run' },
+  { key: 'dropHigh', group: 'T-37 Clear street under a big drop', label: 'Times as long after a third floor', kind: 'slider', min: 1, max: 3, step: 0.25, hint: 'After a rail 150 or more up (a third-floor balcony) the clear street is this many times the seconds above. 1 = the same as any high rail (before). Changes where things stand, so it applies to the next run' },
   { key: 'soundSet', group: 'A-01 Sounds for points', label: 'New sounds for tricks and combos', kind: 'toggle', hint: 'On = lower and grittier. Off = the first set (high chimes)' },
   { key: 'padColors', group: 'P-13e Coloured trick buttons', label: 'A colour per trick button', kind: 'toggle', hint: 'X cyan · A pink · B yellow · Y green. Off = all yellow' },
   { key: 'padSpreadTabletUp', group: 'T-34b Pads on a tablet held upright', label: 'How far apart the buttons are', kind: 'slider', min: 0.7, max: 1.1, step: 0.02, hint: 'Centre of the pad to each button, as a share of the button size. 0.76 = before' },

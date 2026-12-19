@@ -109,7 +109,9 @@ for (const [name, [width, height, dsf, touch]] of Object.entries(SIZES)) {
   await tap('card:rob');
   await expect("a tap on ROB's tag in the row", { screen: 'skater', skater: 'rob' });
   await tap('card:shea');
-  await expect("a tap on SHEA's tag in the fan", { screen: 'skater', skater: 'shea' });
+  await expect("a tap on SHEA's tag in the fan (the way back: it picks nobody)", { screen: 'crew', skater: 'rob' });
+  await tap('card:shea');
+  await expect("a tap on SHEA's tag in the row", { screen: 'skater', skater: 'shea' });
   await tap('pin:atx');
   await tap('chip:3');
   await expect("Austin's pin, then its third ticket", { course: 'stage', stage: 'atx3' });

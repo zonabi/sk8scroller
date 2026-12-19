@@ -37,6 +37,7 @@ import {
   railY,
   type Feature,
   type Pickup,
+  DROP_HIGH,
 } from '../src/core/level';
 import {
   botPlay,
@@ -58,6 +59,7 @@ import {
   stageSubject,
   thirds,
   type Subject,
+  landingReach,
 } from '../src/core/review';
 
 const press = (p: Partial<Input>): Input => ({ ...NO_INPUT, jumpHeld: true, ...p });
@@ -870,16 +872,18 @@ describe('T-27b: the second set', () => {
     };
     const sum = (fs: Feature[]) => fs.reduce((k, f) => k + f.id * 7 + f.x + f.w * 3 + f.h * 5, 0),
       pk = (lv: Level) => lv.pickups.map(p => `${p.x}:${p.y}`).join(',');
-    // (Barcelona's stages were laid after T-32d: there is no before to hold them to)
+    // (Barcelona's stages were laid after T-32d: there is no before to hold them to; and T-37b's longer clear street after a
+    // third floor came later still, so it is switched off for the comparison: `before`)
+    const before = (id: string) => withTuning({ ...CFG, dropHigh: 1 }, () => level(id));
     for (const def of STAGES.filter(d => was[d.id])) {
-      const on = level(def.id),
+      const on = before(def.id),
         rest = on.features.filter(f => f.look !== 'planter-tub');
       expect([rest.length, pk(on)], def.id).toEqual([was[def.id][0], was[def.id][2]]);
       expect(sum(rest), def.id).toBeCloseTo(was[def.id][1], 1);
       expect(on.features.length, def.id).toBeGreaterThan(rest.length);
       for (let i = 1; i < on.features.length; i++) expect(on.features[i].x, def.id).toBeGreaterThanOrEqual(on.features[i - 1].x);
       expect(new Set(on.features.map(f => f.id)).size, `${def.id}: ids are unique`).toBe(on.features.length);
-      withTuning({ ...CFG, planterTubs: 0 }, () => {
+      withTuning({ ...CFG, dropHigh: 1, planterTubs: 0 }, () => {
         const off = level(def.id);
         expect(geometry(off.features), def.id).toEqual(geometry(rest));
         expect(
@@ -1268,5 +1272,34 @@ describe('T-32e: on a stage every ledge is one of the two new designs, recessed 
     expect(meet('raised', false)).toContain('bail');
     expect(meet('setback', true)).toContain('grindStart');
     expect(meet('raised', true)).toContain('grindStart');
+  });
+});
+
+describe('T-37b: a longer clear street after a third floor', () => {
+  it('a rail 150 or more up keeps the street clear `dropHigh` times as many seconds as a lower high rail; 1 is as before', () => {
+    const v = (CFG.baseSpeed + CFG.maxSpeedBonus) * 1.1,
+      air = (h: number) => CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity);
+    expect(CFG.dropHigh).toBeGreaterThan(1);
+    expect(landingReach(DROP_HIGH)).toBeCloseTo(v * (air(DROP_HIGH) + CFG.dropClear * CFG.dropHigh), 6);
+    expect(landingReach(DROP_HIGH - 1)).toBeCloseTo(v * (air(DROP_HIGH - 1) + CFG.dropClear), 6);
+    withTuning({ ...CFG, dropHigh: 1 }, () => expect(landingReach(216)).toBeCloseTo(v * (air(216) + CFG.dropClear), 6));
+  });
+  it('on every stage, past the end of a third-floor rail that lets you down, nothing with a face stands inside that reach', () => {
+    for (const def of STAGES) {
+      const fs = level(def.id).features;
+      for (const r of fs) {
+        const h = r.h2 ?? r.h,
+          end = r.x + r.w;
+        if (r.kind !== 'rail' || h < DROP_HIGH) continue;
+        if (fs.some(g => g !== r && (g.kind === 'rail' || g.kind === 'ledge') && g.x < end + 80 && g.x + g.w > end + 1)) continue; // the line carries on
+        const hit = fs.find(
+          o =>
+            (o.kind === 'cone' || o.kind === 'barrier' || (o.kind === 'ledge' && o.step !== 'setback')) &&
+            o.x >= end &&
+            o.x < end + landingReach(h) - 1,
+        );
+        expect(hit && `${hit.kind} at ${hit.x}`, `${def.id}: after the rail ending at ${end}`).toBeUndefined();
+      }
+    }
   });
 });

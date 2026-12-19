@@ -2,6 +2,22 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — His notes from the phone, upright (0.42.0: UI-14, T-37b)
+- *Crew screen:* the tags and the two buttons sit higher (the rows start 38 art px higher and the buttons take less of the
+  spare height), and the logo upright is the 64 size, not 72 — on both screens, since the top bar is one bar.
+- *A skater's screen:* no "< crew" link. A tap on any tag there, picked or fanned, goes back and picks nobody. That takes
+  away swapping skaters by tapping the fan: it is two taps now (back, then the other tag); the arrow keys still swap.
+- *Intro, upright:* the bands above and below the film carry a slanted-stripe pattern in the game's dark purples with taped
+  edges, and the logo stands in the top band, stepping aside while the film's own title logo is up. "skip" and "tap for
+  sound" went from 11 to 20 on a phone (14 elsewhere), brighter, with a bigger skip target.
+- *T-37b, a third-floor drop.* His run: off a third floor on BARCELONA 2, onto an obstacle. The stage obeyed T-37 to the
+  pixel — the tower's rail ended 473 before a ledge, the rule's landing (329) plus half a second (143) — so the rule was
+  too short, not broken: from 216 up the camera is up there too and the street comes into view late. Now a rail 150 or
+  more up keeps `dropHigh` (2) times the seconds clear: a full second after the furthest landing. A layout switch, so
+  every stage was re-baked (those with third floors moved: what follows a block stands further on); BARCELONA 2 needed a
+  new seed (1769) because its tall block no longer fitted before the finale; targets re-worked (bcn2 24500). Not checked
+  against his recording — his runs can only be pulled on his Mac. Would change our mind: his next run off a third floor.
+
 ## 2026-12-18 — Barcelona's cycle-lane humps, as scenery (T-41d, 0.41.1)
 His word, with two photographs: the "Rollie Pollie pill shaped lane dividers" of Barcelona's cycle lanes, "have them come
 in and out here and there". Built as a strip on the road — a white line off the kerb with black humps banded in white —

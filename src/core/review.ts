@@ -12,6 +12,7 @@ import {
   ALLEY,
   BLOCK_EDGE,
   DROP_FROM,
+  DROP_HIGH,
   HILL_GRID,
   HILL_MAX,
   HILL_TOP,
@@ -106,7 +107,12 @@ export const MIN_ALLEY = ALLEY - BLOCK_EDGE - 0.5;
 /** T-37's own arithmetic (`Level.clearLanding`): how far past the end of a rail this high nothing with a face may stand. */
 export const landingReach = (h: number): number => {
   const v = (CFG.baseSpeed + CFG.maxSpeedBonus) * 1.1;
-  return v * (CFG.jumpV / CFG.gravity + Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity) + CFG.dropClear);
+  return (
+    v *
+    (CFG.jumpV / CFG.gravity +
+      Math.sqrt((2 * (h + (CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity))) / CFG.gravity) +
+      CFG.dropClear * (h >= DROP_HIGH ? CFG.dropHigh : 1))
+  );
 };
 
 /** T-41: is `f` the rail that runs down beside the stair `s` (its handrail)? */
