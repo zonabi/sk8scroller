@@ -1,3 +1,4 @@
+import { LANE_UNIT, bcnLane } from '../src/game/art/bcnStreet';
 import { describe, expect, it } from 'vitest';
 import { Level, type Feature } from '../src/core/level';
 import { Rng } from '../src/core/rng';
@@ -119,5 +120,24 @@ describe('Barcelona street art (T-41b)', () => {
   it("is Barcelona's alone", () => {
     expect(NYC_LOOK.block ?? NYC_LOOK.dress).toBeUndefined();
     expect(ATX_LOOK.block ?? ATX_LOOK.dress).toBeUndefined();
+  });
+});
+
+describe('T-41d: the cycle lane along the road', () => {
+  it('is one picture a unit long that sits on the road between the kerb and the lane dashes, with nothing over the lamp line', () => {
+    const s = bcnLane();
+    expect(s.pix.w).toBe(LANE_UNIT);
+    // the street tile's road starts at row 21 and its dashes at row 38: the strip lies wholly between
+    expect(s.oy).toBeGreaterThanOrEqual(21);
+    expect(s.oy + s.pix.h).toBeLessThanOrEqual(38);
+    for (let y = 0; y < s.pix.h; y++)
+      for (let x = 0; x < s.pix.w; x++) {
+        const c = s.pix.get(x, y);
+        if (c < 0) continue;
+        const r = (c >> 16) & 255,
+          g = (c >> 8) & 255,
+          b = c & 255;
+        expect(r > 196 && g > 128 && b < 190 && r - b > 56, `${x},${y}`).toBe(false);
+      }
   });
 });

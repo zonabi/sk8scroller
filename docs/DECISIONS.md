@@ -2,6 +2,13 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — Barcelona's cycle-lane humps, as scenery (T-41d, 0.41.1)
+His word, with two photographs: the "Rollie Pollie pill shaped lane dividers" of Barcelona's cycle lanes, "have them come
+in and out here and there". Built as a strip on the road — a white line off the kerb with black humps banded in white —
+that the view lays in stretches (two blocks of 240 m-ish in five, by the world's grid, so a stretch is always in the
+same place) on level road in every Barcelona stage and on PLAZA. Scenery, not obstacles: the skater is on the pavement
+and the road is not a place in the rules; making them something to hop would move three baked stages. Offered to him.
+
 ## 2026-12-18 — Full plazas on the Barcelona stages (T-41c, 0.41.0)
 His words after opening PLAZA: "I don't really see full plazas like the mockups", then "let's build out the full plazas on
 the Barca stages", and of the stair: the back wall "steps instead of smooth ramp like we fixed on street slopes". He was

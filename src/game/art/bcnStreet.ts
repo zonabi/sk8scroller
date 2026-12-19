@@ -565,3 +565,38 @@ export function bcnPlaza(look: CityLook): Sprite {
   });
   return { pix: p, ox: 1, oy: H - 1 };
 }
+
+/** T-41d: one picture of `bcnLane` is this long, art px; the game lays whole ones, on the world's own grid. */
+export const LANE_UNIT = 320;
+/**
+ * T-41d (his word and his two photographs, 2026-12-18: the "Rollie Pollie pill shaped lane dividers" of Barcelona's cycle
+ * lanes): a stretch of cycle lane along the road, just off the kerb — a white line with a row of low black humps on it,
+ * each banded in white. Scenery on the road, seen side on; nothing here can be touched. `oy` is the road row the white
+ * line's top lies on, counted from the street tile's top.
+ */
+export function bcnLane(): Sprite {
+  const H = 11,
+    L = 24,
+    p = new Pix(LANE_UNIT, H),
+    line = 0xe4e4dc,
+    hump = [0x16161e, 0x2c2c38, 0x4a4a58];
+  p.rect(0, H - 2, LANE_UNIT, 2, line);
+  p.rect(0, H - 1, LANE_UNIT, 1, mix(line, INK, 0.3));
+  for (let x = 8; x + L <= LANE_UNIT; x += 40)
+    p.part(q => {
+      // a hump: a flattened dome, 24 long and 9 tall, lit from the upper left, with white bands that lean back as it curves
+      for (let i = 0; i < L; i++) {
+        const t = (i - (L - 1) / 2) / (L / 2),
+          h = Math.max(1, Math.round(9 * Math.sqrt(1 - t * t)));
+        for (let j = 0; j < h; j++) {
+          const band = (i + (j >> 1)) % 6 < 2 && i > 1 && i < L - 2 && j > 0;
+          q.set(
+            x + i,
+            H - 2 - j,
+            band ? (j > 4 ? 0xf2f2ea : 0xc4c4c0) : j === h - 1 && i < L * 0.6 ? hump[2] : i > L - 6 || j === 0 ? hump[0] : hump[1],
+          );
+        }
+      }
+    });
+  return { pix: p, ox: 0, oy: 31 - (H - 2) };
+}

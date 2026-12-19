@@ -1,6 +1,6 @@
 import { Rng } from '../../core/rng';
 import { INK, Pix, bayer, mix } from './pixel';
-import { BCN_BLOCK, bcnDress, PLAZA_UNIT, bcnPlaza } from './bcnStreet';
+import { BCN_BLOCK, bcnDress, LANE_UNIT, PLAZA_UNIT, bcnLane, bcnPlaza } from './bcnStreet';
 import type { CityLook, StreetPal, WallSeg } from './world';
 
 /**
@@ -824,5 +824,7 @@ export const BCN_LOOK: CityLook = {
   block: BCN_BLOCK,
   plazaDecor: bcnPlaza,
   plazaUnit: PLAZA_UNIT,
+  lane: bcnLane,
+  laneUnit: LANE_UNIT,
   dress: bcnDress,
 };

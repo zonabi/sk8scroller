@@ -34,6 +34,7 @@ import {
   pickupTextures,
   skaterTex,
   slopeArt,
+  laneTexture,
   plazaDecorTexture,
   plazaKey,
   streetHighKey,
@@ -201,6 +202,10 @@ export class GameScene extends Phaser.Scene {
   private decorImgs: Phaser.GameObjects.Image[] = [];
   private decor: { key: string; ox: number; oy: number; unit: number } | null = null;
   private nDecor = 0;
+  /** T-41d: the strip along the road that comes and goes (Barcelona's cycle lane), placed each frame like the plaza's scenery. */
+  private laneImgs: Phaser.GameObjects.Image[] = [];
+  private lane: { key: string; ox: number; oy: number; unit: number } | null = null;
+  private nLane = 0;
   /** T-18: the city whose art this run is drawn in. */
   private city!: CityArt;
   /** T-26: the sprites that show pick-ups, the pick-up each one is showing this frame, and the HUD's count of boosts held. */
@@ -421,6 +426,8 @@ export class GameScene extends Phaser.Scene {
     this.highTiles = [];
     this.decorImgs = [];
     this.decor = null;
+    this.laneImgs = [];
+    this.lane = null;
     this.wallTiles = [];
     this.wallSlopes = [];
 
@@ -555,6 +562,10 @@ export class GameScene extends Phaser.Scene {
         highKey = (this.highKey = streetHighKey(this.city));
       this.deckKey = plazaKey(this.city);
       this.decor = ter.some(sl => sl.plaza) ? plazaDecorTexture(this, this.city) : null;
+      this.lane = laneTexture(this, this.city);
+      if (this.lane)
+        for (let i = 0, n = Math.ceil(MAX_W / this.lane.unit) + 2; i < n; i++)
+          this.laneImgs.push(this.bg.add(this.add.image(0, 0, this.lane.key).setOrigin(0).setDepth(-0.4).setVisible(false)));
       if (this.decor)
         for (let i = 0, n = Math.ceil(MAX_W / this.decor.unit) + 2; i < n; i++)
           this.decorImgs.push(this.bg.add(this.add.image(0, 0, this.decor.key).setOrigin(0).setDepth(1).setVisible(false)));
@@ -827,6 +838,7 @@ export class GameScene extends Phaser.Scene {
     this.nHigh = 0;
     this.nWall = 0;
     this.nDecor = 0;
+    this.nLane = 0;
     // T-24d: any run of slopes, of any lengths and gradients, one after another or with flats between: a flat is a strip of
     // wall and (when raised) of street at its height; a slope is its own sheared street and the piece of wall standing on it
     for (let i = 0; i < ter.length; i++) {
@@ -857,6 +869,7 @@ export class GameScene extends Phaser.Scene {
     }
     for (let i = this.nHigh; i < this.highTiles.length; i++) this.highTiles[i].setVisible(false);
     for (let i = this.nDecor; i < this.decorImgs.length; i++) this.decorImgs[i].setVisible(false);
+    for (let i = this.nLane; i < this.laneImgs.length; i++) this.laneImgs[i].setVisible(false);
     for (let i = this.nWall; i < this.wallTiles.length; i++) this.wallTiles[i].setVisible(false);
   }
   /**
@@ -889,6 +902,18 @@ export class GameScene extends Phaser.Scene {
         .setSize(x1 - x0, STREET_H + up)
         .setVisible(true);
       high.tilePositionX = scroll;
+    }
+    // T-41d: the road's lane strip, in stretches (two blocks in five, three pictures to a block, on the world's own grid so it
+    // never moves), and only where a whole picture lies on level road: under a plaza the road is the street's, on a hill's top it is up there
+    const ln = this.lane;
+    if (ln) {
+      const cam = Math.floor(camW * K),
+        lo = Math.max(Math.ceil((Math.max(a, -1e6) * K) / ln.unit), Math.floor(cam / ln.unit)),
+        hi = Math.min(Math.floor((Math.min(b, 1e9) * K) / ln.unit) - 1, Math.floor((cam + V.ww) / ln.unit));
+      for (let u = lo; u <= hi && this.nLane < this.laneImgs.length; u++) {
+        if (u < 0 || (Math.floor(u / 3) * 7 + 3) % 5 > 1) continue;
+        this.laneImgs[this.nLane++].setPosition(u * ln.unit - cam - ln.ox, (plaza ? sy : sy - up) + ln.oy).setVisible(true);
+      }
     }
     // T-41c: a plaza's scenery stands along its back, whole pictures only, the same distance in from each end
     const dec = this.decor;

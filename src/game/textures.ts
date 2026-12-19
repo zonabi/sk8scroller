@@ -382,6 +382,19 @@ export function plazaDecorTexture(scene: Phaser.Scene, city: CityArt = NYC): { k
   }
   return m;
 }
+/** T-41d: the strip a city paints along its road in stretches (`CityLook.lane`), re-lit for the hour; null where a city has none. */
+export function laneTexture(scene: Phaser.Scene, city: CityArt = NYC): { key: string; ox: number; oy: number; unit: number } | null {
+  const look = city.look;
+  if (!look.lane || !look.laneUnit) return null;
+  const key = cityKey('road-lane', city);
+  let m = plazaDecors.get(key);
+  if (!m || !scene.textures.exists(key)) {
+    const s = look.lane(look);
+    pixTex(scene, key, lit(s.pix, city));
+    plazaDecors.set(key, (m = { key, ox: s.ox, oy: s.oy, unit: look.laneUnit }));
+  }
+  return m;
+}
 const plazaDecors = new Map<string, { key: string; ox: number; oy: number; unit: number }>();
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 

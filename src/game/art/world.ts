@@ -423,6 +423,9 @@ export interface CityLook {
   /** T-41c: what dresses a plaza in this city: one picture `plazaUnit` art px long, laid end to end along a plaza's back (absent: a bare plaza). Scenery only. */
   plazaDecor?: (look: CityLook) => Sprite;
   plazaUnit?: number;
+  /** T-41d: a strip painted along the road in stretches (Barcelona: a cycle lane's line and humps), `laneUnit` art px long; its `oy` is the row of the street tile its top sits on. Scenery only. */
+  lane?: (look: CityLook) => Sprite;
+  laneUnit?: number;
 }
 /** A feature's picture: `ox` art px from its left edge to the feature's x, `oy` rows from its top to the street's line. */
 export type Sprite = { pix: Pix; ox: number; oy: number };
