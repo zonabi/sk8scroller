@@ -1308,6 +1308,37 @@ export function featureSpriteIn(f: Feature, look: CityLook): { pix: Pix; ox: num
     });
     return { pix: p, ox: 2, oy: H };
   }
+  if (f.kind === 'rail' && f.skin === 'lights' && f.h2 === undefined) {
+    // T-41e: a string of lights between lamp poles. You grind the cable; the bulbs hang under it. The bulbs are over the
+    // re-lighting's lamp line on purpose (art/daytime.ts): at night they are what lights the plaza.
+    const H = Math.round(f.h * K) + 4,
+      p = new Pix(w + 4, H + 2),
+      iron = look.iron === undefined ? STEEL : [STEEL[0], ...ramp(look.iron).reverse()],
+      BULB = 0xffe9a8,
+      n = Math.max(1, Math.round(w / 150));
+    p.part(q => {
+      // the poles: one at each end and every 150 or so between, with a finial above the cable and a foot on the ground
+      for (let i = 0; i <= n; i++) {
+        const px = Math.min(w - 1, Math.round((i * (w - 1)) / n)) + 1;
+        q.rect(px, 0, 1, H, iron[1]);
+        q.rect(px + 1, 0, 1, H, iron[2]);
+        q.rect(px + 2, 0, 1, H, iron[3]);
+        q.rect(px - 1, H - 2, 5, 2, iron[3]);
+        q.rect(px, 0, 3, 1, iron[1]);
+      }
+      // the cable: the line you grind, the same four rows as any rail's bar
+      for (let x = 2; x < w + 2; x++)
+        for (let i = 0; i < 4; i++) q.set(x, 2 + i, i === 0 ? STEEL[1] : i === 3 ? INK : mix(INK, 0x4a4a5a, 0.5));
+    });
+    // the bulbs, a socket and a drop of light each, every 12 px clear of the poles
+    for (let x = 9; x < w - 5; x += 12) {
+      p.rect(x, 6, 2, 1, INK);
+      p.rect(x - 1, 7, 4, 4, INK);
+      p.rect(x, 7, 2, 3, BULB);
+      p.set(x, 7, 0xffffff);
+    }
+    return { pix: p, ox: 2, oy: H };
+  }
   if (f.kind === 'rail' && f.skin === 'awning' && f.h2 === undefined) return shopfront(f, w, look);
   if (f.kind === 'rail') {
     const h1 = Math.round(f.h * K),

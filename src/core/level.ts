@@ -87,7 +87,7 @@ export interface Slope {
  */
 export const SLOPE_RUN = 192,
   SLOPE_RISE = 30;
-export type RailSkin = 'fence' | 'awning' | 'fireescape';
+export type RailSkin = 'fence' | 'awning' | 'fireescape' | 'lights';
 
 export const isGrindable = (f: Feature): boolean => f.kind === 'rail' || f.kind === 'ledge';
 export const isObstacle = (f: Feature): boolean => f.kind === 'cone' || f.kind === 'barrier';
@@ -375,7 +375,22 @@ const tub = (f: Feature): Feature => {
   f.look = 'planter-tub';
   return f;
 };
+/** T-41e: how high a plaza's string of lights hangs (the line you grind), and the pattern's name. A plain jump reaches it. */
+export const LIGHTS_H = 34;
+const LIGHTS = 'light-string';
 const STAGE_EXTRA: typeof PATTERNS = [
+  // T-41e (his word, 2026-12-18: "grind rails on the string light ... that would be so cool"): a string of lights between lamp
+  // poles, hung low enough to jump onto. A rail in the rules; the first thing on every plaza of a stage (`layOutActs`), in no pool.
+  {
+    name: LIGHTS,
+    weight: 1,
+    minD: 0,
+    make: (lv, x) => {
+      const w = lv.rng.int(7, 9) * 48;
+      lv.add('rail', x, w, LIGHTS_H, undefined, 'lights');
+      return w + 60;
+    },
+  },
   // T-32c: a shop whose front step is a row of planter tubs: short ledges with gaps, hopped or ground one by one. The pop off the end
   // of one carries onto the next at any rolling speed (TUB_GAP is set from that). With planters off it is the plain long step.
   {
@@ -1136,11 +1151,15 @@ export class Level {
         );
       let open = offer.filter(c => variety(c.p.name));
       if (!open.length) open = offer.filter(c => c.p.name !== last);
+      // T-41e: a plaza opens with its string of lights (the act's own patterns follow, and take its place if it does not fit)
+      if (plaza && this.elev > 0 && onTop === 0 && st.plazas !== undefined) open = [{ p: NAMED[LIGHTS], weight: 1 }, ...open];
+      const forced = open.length && open[0].p.name === LIGHTS;
       let done = false,
         blocked: number | undefined;
       while (open.length && !done) {
         let r = this.rng.next() * open.reduce((n, c) => n + c.weight, 0),
           k = 0;
+        if (forced && open[0].p.name === LIGHTS) r = 0; // the lights are tried first, whatever the dice say
         for (; k < open.length - 1; k++) {
           r -= open[k].weight;
           if (r <= 0) break;

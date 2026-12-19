@@ -10,7 +10,9 @@ import {
   HILL_MAX,
   HILL_TOP,
   Level,
+  LIGHTS_H,
   PLAZA_H,
+  isStreetLine,
   PLAZA_SPAN,
   PLAZA_START,
   STAIR_LEAD,
@@ -107,6 +109,42 @@ describe('the ground of a stair', () => {
       // a hill's slopes are never marked: they stay sheared street
       for (const s of lv.terrain) if (!s.plaza) expect(s.stair, `${id} ${s.x}`).toBe(undefined);
     }
+  });
+});
+
+describe('T-41e: a string of lights is a rail you grind', () => {
+  it('every plaza of a stage opens with one: a level rail LIGHTS_H up on the plaza, on the street`s line, between its ramp and its stair', () => {
+    for (const def of STAGES) {
+      const lv = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: def.id }).level,
+        lights = lv.features.filter(f => f.skin === 'lights'),
+        stairs = lv.terrain.filter(t => t.stair);
+      if (def.plazas === undefined) {
+        expect(lights.length, def.id).toBe(0);
+        continue;
+      }
+      expect(lights.length, def.id).toBe(stairs.length);
+      for (const st of stairs) {
+        const i = lv.terrain.indexOf(st),
+          top = lv.terrain[i - 1].x + lv.terrain[i - 1].w,
+          on = lv.features.filter(f => f.x >= top && f.x < st.x && (f.kind === 'rail' || f.kind === 'ledge')),
+          l = lights.find(f => f.x >= top && f.x + f.w <= st.x)!;
+        expect(l, `${def.id}: the plaza before the stair at ${st.x}`).toBeDefined();
+        expect([l.kind, l.h, l.h2, l.base], `${def.id} ${l.x}`).toEqual(['rail', LIGHTS_H, undefined, PLAZA_H]);
+        expect(isStreetLine(l), `${def.id} ${l.x}`).toBe(true);
+        expect(on[0], `${def.id}: first on the plaza at ${top}`).toBe(l);
+      }
+    }
+  });
+  it('a plain jump from the plaza lands on it, and the bot grinds it', () => {
+    expect((CFG.jumpV * CFG.jumpV) / (2 * CFG.gravity)).toBeGreaterThan(LIGHTS_H + 15);
+    const sim = new Sim({ seed: 1, skater: SKATERS[0], playerLevel: 1, course: 'stage', stage: 'bcn2' }),
+      l = sim.level.features.find(f => f.skin === 'lights')!;
+    let ground = false;
+    for (let i = 0; i < 60 * 60 && sim.s.x < l.x + l.w + 50; i++) {
+      sim.step(botInput(sim));
+      if (sim.s.grind === l) ground = true;
+    }
+    expect(ground).toBe(true);
   });
 });
 

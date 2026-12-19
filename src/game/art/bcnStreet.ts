@@ -498,40 +498,19 @@ export function bcnDress(f: Feature, w: number, look: CityLook): Sprite | null {
   return null;
 }
 
-/** T-41c: how far apart a plaza's lamp poles stand, art px (240 world px): one `bcnPlaza` picture is one such stretch. */
-export const PLAZA_UNIT = 320;
+/** T-41c: how far apart a plaza's orange trees stand, art px (180 world px): one `bcnPlaza` picture is one such stretch. */
+export const PLAZA_UNIT = 240;
 /**
- * T-41c: what dresses a plaza, as the stage 2 mock-up has it: a string of bulbs sagging from one iron pole to the next, and
- * an orange tree in a terracotta tub between them. Scenery only — it stands at the back of the plaza, against the wall,
- * behind everything that can be skated — and the game lays as many of these end to end as a plaza is long (the poles at
- * the two ends of the picture are the same pole as the next picture's). The bulbs are the one thing here over the lamp
- * line, on purpose: they stay lit at night. The oranges are kept under it.
+ * T-41c: what dresses a plaza, as the stage 2 mock-up has it: an orange tree in a terracotta tub. Scenery only — it stands
+ * at the back of the plaza, against the wall, behind everything that can be skated — and the game lays as many of these
+ * end to end as a plaza is long. (Until T-41e the picture also had a string of bulbs between lamp poles. A string of lights
+ * is now a rail you grind — `skin: 'lights'`, painted in art/world.ts — so none is painted as scenery: what looks like one
+ * can be skated.) The oranges are kept under the lamp line.
  */
-export function bcnPlaza(look: CityLook): Sprite {
-  const W = PLAZA_UNIT + 3,
-    H = 84,
-    p = new Pix(W, H),
-    iron = ironOf(look),
-    wire = mix(INK, 0x8a8a9a, 0.3);
-  // the string first, so the poles and the tree's crown stand in front of it
-  for (let x = 2; x <= PLAZA_UNIT; x++) {
-    const t = (x - 1) / PLAZA_UNIT,
-      y = Math.round(5 + Math.sin(t * Math.PI) * 13);
-    p.set(x, y, wire);
-    if (x % 16 === 8) {
-      p.rect(x - 1, y + 1, 3, 4, INK);
-      p.rect(x, y + 1, 1, 1, wire);
-      p.rect(x - 1, y + 2, 2, 2, LANTERN);
-      p.set(x, y + 3, 0xf6cc78);
-    }
-  }
-  for (const x of [0, PLAZA_UNIT])
-    p.part(q => {
-      q.rect(x, 3, 3, H - 4, iron[1]);
-      q.rect(x, 3, 1, H - 4, iron[2]);
-      q.rect(x - 1 < 0 ? 0 : x - 1, H - 3, x - 1 < 0 || x + 4 > W ? 3 : 5, 2, iron[0]);
-      q.rect(x, 2, 3, 2, iron[2]);
-    });
+export function bcnPlaza(): Sprite {
+  const W = PLAZA_UNIT,
+    H = 62,
+    p = new Pix(W, H);
   // the tree: a tub, a thin trunk, a round crown with fruit
   const cx = PLAZA_UNIT >> 1,
     tub = [0x7a3a2c, 0xb05a3a, 0xc47a52],

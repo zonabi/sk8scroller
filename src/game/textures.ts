@@ -434,7 +434,7 @@ const featCache = new Map<string, { ox: number; oy: number }>();
 function featureKey(f: Feature, city: CityArt, shared: boolean, stair?: Slope): string {
   if (f.kind === 'cone' || f.kind === 'barrier') return `feat${city.sfx}-${f.kind}-0`;
   if (stair) return `feat${city.sfx}-handrail-${Math.round(f.w * K)}-${Math.round(f.h * K)}-${stair.stair}`; // T-41: every handrail of one shape is one picture
-  if (shared && f.kind === 'rail' && (!f.skin || (f.skin === 'fence' && f.h2 === undefined)))
+  if (shared && f.kind === 'rail' && (!f.skin || ((f.skin === 'fence' || f.skin === 'lights') && f.h2 === undefined)))
     return `feat${city.sfx}-rail-s-${f.skin ?? ''}-${Math.round(f.w * K)}-${Math.round(f.h * K)}-${f.h2 === undefined ? '' : Math.round(f.h2 * K)}`;
   return `feat${city.sfx}-${f.kind}-${f.id}`;
 }

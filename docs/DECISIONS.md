@@ -2,6 +2,19 @@
 
 Newest first. Keep entries to a few lines: what, why, what would change our mind.
 
+## 2026-12-18 — The string lights are rails (T-41e, 0.43.0)
+His word: "can we make it possible to grind rails on the string light like in Barca level 3? That would be so cool".
+A string of lights is now a rail in the rules (`skin: 'lights'`), and every plaza of a stage opens with one, 336–432 long.
+- *All or none.* The scenery strings are gone from the plaza's backdrop (orange trees stay): if one string could be
+  ground and the one behind it could not, nobody could tell which. Whatever looks like a string of lights can be skated.
+- *34 up, not overhead.* A real festoon hangs over your head; one that high (60 is all a jump clears) would need
+  something to climb from, and the generator only counts a rail under 36 as the street's line (cover, bots, the review).
+  So it hangs at chest height between lamp poles: reached by a plain jump from the plaza. Overhead strings reached from
+  a ledge are the next step if he likes this one.
+- *Level, not sagging:* the line you grind has to be the line you see.
+- BARCELONA 2 and 3 laid out again for it (seeds 1101 and 2835, re-baked, targets 29000 and 31000, golden runs replayed):
+  the fourth layout of stage 2 today. The PLAZA test course is unchanged (its layout is fixed in code and has recordings).
+
 ## 2026-12-18 — His notes from the phone, upright (0.42.0: UI-14, T-37b)
 - *Crew screen:* the tags and the two buttons sit higher (the rows start 38 art px higher and the buttons take less of the
   spare height), and the logo upright is the 64 size, not 72 — on both screens, since the top bar is one bar.
